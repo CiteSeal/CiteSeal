@@ -1,17 +1,17 @@
 import type { FileIndex, FileNote } from '../../shared/types';
 import { termPattern } from '../../shared/searchTerms';
-import { MONTHS } from '../../shared/chronology';
+import { factDateLabel } from '../../shared/chronology';
 import { Icon } from './ui';
 
 // What the views of a project's files share: the files themselves as handed to each view, and how a file's name and date are shown.
 
 export const MOD_KEY = /mac/i.test(navigator.platform) ? '⌘' : 'Ctrl';
 
-/** "2024-03-14" -> "14 March 2024"; "2024-03" -> "March 2024"; "2024" -> "2024". */
-export const sayDate = (d: string) => {
-  const [y, m, day] = d.split('-');
-  return [day && String(Number(day)), m && MONTHS[Number(m) - 1], y].filter(Boolean).join(' ');
-};
+/**
+ * "2024-03-14" -> "March 14, 2024"; "2024-03" -> "March 2024"; "2024" -> "2024": a document's date, written as
+ * the chronology writes a fact's.
+ */
+export const sayDate = factDateLabel;
 
 /** What the graph and timeline's empty state suggests asking. */
 export const LABEL_PROMPT =

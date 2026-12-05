@@ -213,7 +213,7 @@ export function ModelChoice({
   const profile: ModelProfile | undefined = usable.find((p) => p.id === value?.profileId);
   if (usable.length === 0)
     return (
-      <div className="banner">
+      <div className={ready.length === 0 ? 'banner info' : 'banner'}>
         {ready.length === 0
           ? 'Set up an AI model under Settings › AI models first.'
           : 'None of your AI models can read pictures. Add one under Settings › AI models, or use the scanned text.'}

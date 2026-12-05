@@ -13,7 +13,7 @@ import {
 import { plainTools, TOOL_LABEL } from '../../shared/toolLabels';
 import { SEAL_PATH } from '../../shared/brand';
 import { api } from './api';
-import { Icon, Markdown, SealCheck, SealTrace, useNow, warnFailed } from './ui';
+import { count, Icon, Markdown, SealCheck, SealTrace, useNow, warnFailed } from './ui';
 import { Mentions } from './Mention';
 
 // What has been said in a session, as it is drawn: the person's messages, the assistant's answers,
@@ -334,7 +334,7 @@ export const HelperRow = memo(function HelperRow({
   if (run) {
     const took = run.startedAt && run.endedAt ? Date.parse(run.endedAt) - Date.parse(run.startedAt) : NaN;
     flag = [
-      `${steps} step${steps === 1 ? '' : 's'}`,
+      count(steps, 'step', 'steps'),
       Number.isFinite(took) ? span(took).replace(/^(\d+):\d\d$/, '$1 min') : '',
       OUTCOME[run.outcome] ?? '',
     ]
@@ -356,7 +356,7 @@ export const HelperRow = memo(function HelperRow({
       list.length === 0
         ? // From an engine that does not report its steps: the model's turns are all there is to count.
           `step ${status.steps + (status.doing ? 0 : 1)} · ${doing}${clock ? ` ${since(clock)}` : ''}`
-        : `${at >= 0 ? `step ${at + 1} of ${list.length}` : `${list.length} step${list.length === 1 ? '' : 's'} done`} · ${doing}${clock ? ` · ${since(clock)}` : ''}`;
+        : `${at >= 0 ? `step ${at + 1} of ${list.length}` : `${count(list.length, 'step', 'steps')} done`} · ${doing}${clock ? ` · ${since(clock)}` : ''}`;
     if (status.startedAt) title = `Working on this for ${since(status.startedAt)}`;
   }
   // Each step the helper took, with what it returned: from its history once it has finished, and while it works, from
@@ -539,7 +539,7 @@ export function RunStatus({
     text = [
       asking
         ? `${asking === 1 ? 'A helper is' : `${asking} helpers are`} waiting for your answer`
-        : `${working.length} helper${working.length === 1 ? '' : 's'} at work`,
+        : `${count(working.length, 'helper', 'helpers')} at work`,
       queuedCount > 0 ? `${queuedCount} queued` : '',
       finished > 0 ? `${finished} of ${handed.length} done` : '',
     ]

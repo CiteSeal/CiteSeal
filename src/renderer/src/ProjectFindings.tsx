@@ -7,7 +7,7 @@ import { useLoader } from './useLoader';
 import { MentionArea, Mentions } from './Mention';
 import type { Ctx } from './App';
 import { memberName } from './derived';
-import { count, Empty, errorText, Field, fmtDate, Icon, Loading, SealCheck, shortHash, StatusBadge } from './ui';
+import { Busy, count, Empty, errorText, Field, fmtDate, Icon, Loading, SealCheck, shortHash, StatusBadge } from './ui';
 import type { Jump } from './Project';
 import { SecondCheckDialog, SecondCheckResult } from './SecondCheck';
 import { Picker } from './Picker';
@@ -393,7 +393,9 @@ function FindingForm({
         <div className="row">
           <button onClick={onClose}>Cancel</button>
           <button className="primary" disabled={busy || !title.trim() || !summary.trim()} onClick={() => void save()}>
-            Save
+            <Busy on={busy} label="Checking the quotes…">
+              Add to findings
+            </Busy>
           </button>
         </div>
       </div>

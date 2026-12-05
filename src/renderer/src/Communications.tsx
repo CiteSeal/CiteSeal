@@ -3,7 +3,7 @@ import type { Communications, MailMessage, MailParty, Project } from '../../shar
 import { api } from './api';
 import type { Ctx } from './App';
 import { PeopleTab } from './ProjectPeople';
-import { FoldMark, Empty, Icon, Loading, Segmented } from './ui';
+import { FoldMark, count, Empty, Icon, Loading, Segmented } from './ui';
 import { useLoader } from './useLoader';
 import { initials } from './ViewerEmail';
 
@@ -187,9 +187,9 @@ export function CommunicationsView({
   return (
     <div className="scroll pad-lg stack mail-view">
       <p className="muted small">
-        {data.messages.length} {data.messages.length === 1 ? 'message' : 'messages'} in {data.documents}{' '}
-        {data.documents === 1 ? 'document' : 'documents'}, between {data.parties.length} people and addresses, in{' '}
-        {data.conversations.length} {data.conversations.length === 1 ? 'conversation' : 'conversations'}
+        {count(data.messages.length, 'message', 'messages')} in {count(data.documents, 'document', 'documents')},
+        between {data.parties.length} people and addresses, in{' '}
+        {count(data.conversations.length, 'conversation', 'conversations')}
         {repeated > 0 && `; ${repeated} found in more than one place, counted once`}. A message quoted or forwarded in
         another is counted as that email gives it.
       </p>

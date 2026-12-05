@@ -9,7 +9,7 @@ import { type QuoteDraft, quoteCitations, QuoteRows, ReviewFoot } from './FactFi
 import { CitationQuote } from './ProjectFindings';
 import { useDrawMore, useLoader } from './useLoader';
 import { memberName } from './derived';
-import { count, Empty, errorText, Field, Icon, Loading, StatusBadge } from './ui';
+import { Busy, count, Empty, errorText, Field, Icon, Loading, StatusBadge } from './ui';
 import { Picker } from './Picker';
 
 // The People tab: who's who in the documents, each entry with the chronology's facts that name them.
@@ -788,7 +788,9 @@ function PersonForm({
             disabled={busy || !draft.name.trim()}
             onClick={() => void save()}
           >
-            Add to who's who
+            <Busy on={busy} label="Checking the quotes…">
+              Add to who's who
+            </Busy>
           </button>
         </div>
       </div>
@@ -841,7 +843,9 @@ function EditPerson({
           disabled={busy || !draft.name.trim()}
           onClick={() => void save()}
         >
-          Save changes
+          <Busy on={busy} label="Saving…">
+            Save changes
+          </Busy>
         </button>
       </div>
     </section>

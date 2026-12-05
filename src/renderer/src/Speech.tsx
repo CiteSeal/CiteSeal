@@ -458,7 +458,12 @@ export function SpeechTray({
                 <span style={share === null ? undefined : { width: `${share * 100}%` }} />
               </span>
             ) : (
-              <button className="tray-dismiss" title="Dismiss" aria-label={`Dismiss ${j.name}`} onClick={() => put(j)}>
+              <button
+                className="icon-btn ghost small-icon"
+                title="Dismiss"
+                aria-label={`Dismiss ${j.name}`}
+                onClick={() => put(j)}
+              >
                 <Icon name="close" size={12} />
               </button>
             )}

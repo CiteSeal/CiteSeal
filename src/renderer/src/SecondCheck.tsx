@@ -38,15 +38,15 @@ export function SecondCheckDialog(props: { ctx: Ctx; finding: Finding; onClose()
     }
   };
   return (
-    <Modal title="Second check" onClose={props.onClose}>
+    <Modal title="Second check" onClose={() => !busy && props.onClose()}>
       <div className="stack">
-        <p>
+        <p className="muted">
           An AI model reads the finding and each of its {props.finding.citations.length} quotations with the words
           around it, and says whether they support what the finding says, and what the other side would point to. Its
           answer is kept beside the finding as its reading, for you to weigh. It does not confirm or reject anything.
         </p>
         {ready.length === 0 ? (
-          <div className="banner">Set up an AI model under Settings › AI models first.</div>
+          <div className="banner info">Set up an AI model under Settings › AI models first.</div>
         ) : (
           <>
             <Field label="AI model">

@@ -30,7 +30,20 @@ import { CitationQuote } from './ProjectFindings';
 import { ExportChoices } from './ProjectMenu';
 import { useDrawMore, useLoader } from './useLoader';
 import { memberName } from './derived';
-import { Busy, ConfirmButton, count, Empty, errorText, Field, fmtDate, Icon, Loading, Modal, SealCheck } from './ui';
+import {
+  ConfirmDialog,
+  Busy,
+  ConfirmButton,
+  count,
+  Empty,
+  errorText,
+  Field,
+  fmtDate,
+  Icon,
+  Loading,
+  Modal,
+  SealCheck,
+} from './ui';
 import { Picker } from './Picker';
 
 // The Review tab (review tables): documents as rows, questions as columns, and in each cell one document's answer with the
@@ -425,7 +438,7 @@ export function ReviewTablesTab({
             {!readOnly && proposedShown.length > 0 && (
               <button onClick={() => setConfirming(true)}>
                 <Icon name="check" size={14} />{' '}
-                {filtered ? `Confirm ${proposedShown.length} proposed` : 'Confirm all proposed'}
+                {filtered ? `Confirm ${proposedShown.length} proposed…` : 'Confirm all proposed…'}
               </button>
             )}
             <Overflow
@@ -454,7 +467,7 @@ export function ReviewTablesTab({
             <input
               type="search"
               aria-label="Filter the documents"
-              placeholder="Filter documents by name"
+              placeholder="Filter by document name"
               value={words}
               onChange={(e) => setWords(e.target.value)}
             />
@@ -482,38 +495,25 @@ export function ReviewTablesTab({
           )}
         </div>
         {confirming && (
-          <Modal
+          <ConfirmDialog
+            tone="go"
             title={`Confirm ${count(proposedShown.length, 'proposed answer', 'proposed answers')}?`}
+            confirm={`Confirm ${count(proposedShown.length, 'answer', 'answers')}`}
+            onConfirm={confirmShown}
             onClose={() => setConfirming(false)}
           >
-            <div className="confirm-text stack tight">
-              <p>
-                {filtered
-                  ? `Every proposed answer the filters show (${proposedShown.length})`
-                  : `Every proposed answer in the table (${proposedShown.length})`}{' '}
-                will be recorded as confirmed by you, now. The audit log names each one and notes they were confirmed
-                together.
-              </p>
-              <p className="muted">
-                Confirm them only if you have read the passages they quote. You can undo this straight afterwards, or
-                put any answer back to proposed later on its own.
-              </p>
-            </div>
-            <div className="row end">
-              <button autoFocus onClick={() => setConfirming(false)}>
-                Cancel
-              </button>
-              <button
-                className="primary"
-                onClick={() => {
-                  setConfirming(false);
-                  void confirmShown();
-                }}
-              >
-                Confirm {count(proposedShown.length, 'answer', 'answers')}
-              </button>
-            </div>
-          </Modal>
+            <p>
+              {filtered
+                ? `Every proposed answer the filters show (${proposedShown.length})`
+                : `Every proposed answer in the table (${proposedShown.length})`}{' '}
+              will be recorded as confirmed by you, now. The audit log names each one and notes they were confirmed
+              together.
+            </p>
+            <p className="muted">
+              Confirm them only if you have read the passages they quote. You can undo this straight afterwards, or put
+              any answer back to proposed later on its own.
+            </p>
+          </ConfirmDialog>
         )}
         <p className={`chron-span${allSealed ? ' rt-all-sealed' : ''}`}>
           {allSealed ? (
@@ -1002,9 +1002,13 @@ function CellPanel({
         ) : (
           !readOnly && (
             <div className="row wrap">
-              {cell && state !== 'changed' && state !== 'confirmed' && (
-                <button className="primary" disabled={busy} onClick={() => void decide('confirmed')}>
-                  <Icon name="check" size={14} /> Confirm
+              {/* In the order a fact's and a person's buttons take: change it, reopen, reject, confirm. */}
+              <button disabled={busy} onClick={() => setWriting(true)}>
+                <Icon name="pencil" size={14} /> {cell ? 'Write the answer' : 'Answer it yourself'}
+              </button>
+              {cell && (state === 'confirmed' || state === 'rejected') && (
+                <button disabled={busy} onClick={() => void decide('proposed')}>
+                  Reopen
                 </button>
               )}
               {cell && state !== 'rejected' && (
@@ -1012,14 +1016,11 @@ function CellPanel({
                   Reject
                 </button>
               )}
-              {cell && (state === 'confirmed' || state === 'rejected') && (
-                <button disabled={busy} onClick={() => void decide('proposed')}>
-                  Reopen
+              {cell && state !== 'changed' && state !== 'confirmed' && (
+                <button className="primary" disabled={busy} onClick={() => void decide('confirmed')}>
+                  <Icon name="check" size={14} /> Confirm
                 </button>
               )}
-              <button disabled={busy} onClick={() => setWriting(true)}>
-                <Icon name="pencil" size={14} /> {cell ? 'Write the answer' : 'Answer it yourself'}
-              </button>
             </div>
           )
         )}

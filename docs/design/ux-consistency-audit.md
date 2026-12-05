@@ -94,6 +94,60 @@ The first pass left these for a decision. All were then changed, the same day.
 Added to **The pattern to use**: `Segmented`, `Busy`, `FoldMark`, `FileCombo`, `KeepCopies`, `badge good | warn | bad`,
 `banner info`, a switch for a live setting, "…" on any button that asks before acting, "Close" and "Dismiss".
 
+## Third pass: a second audit
+
+A second audit, the same day, of what the first did not look at (dialogs, forms, headings, the buttons on each
+row, how dates and counts are written) and of whether the rules above held everywhere.
+
+### Rules above that had been missed
+
+| # | Where | Now |
+| --- | --- | --- |
+| 33 | The audit entry dialog still wrote `banner warn`, and its problem banner was not an alert | `banner`, and `banner bad` with `role="alert"` |
+| 34 | "Set up an AI model first" was still a warning in Second check and in the model choice; so were five other notes that only explain (connect storage first, only an owner can change this, nothing shows where to split, this file looks like it holds several documents) | `banner info` |
+| 35 | **Confirm all proposed** in Review tables and Chronology each built its own dialog; the Review one closed before it had confirmed anything | `ConfirmDialog` with `tone="go"` (a primary button, since nothing is taken away), and the buttons end in "…" |
+| 36 | Ten save buttons only went gray while saving | `Busy`: "Checking the quotes…" where a quote is checked, "Saving…" otherwise. Also Load older entries |
+| 37 | Second check could be closed with Esc while it was asking | Held until it answers, as the other dialogs are |
+| 38 | The chronology's count was not announced | `aria-live` |
+| 39 | **Export review** opens a dialog and had no "…"; a note's × said "Dismiss" but its tooltip "Put this note away" | "Export review…"; "Dismiss this note" |
+| 40 | The toast's and the tray's × were their own button styles; `small-icon` only worked in the viewer's header, though four other places used it | `icon-btn ghost small-icon` for every small ×, and `small-icon` is a general class |
+
+### New in this pass
+
+| # | What differed | Now |
+| --- | --- | --- |
+| 41 | The button that saves: "Save" and "Save changes" for an edit; "Save" and "Add to …" for something new | An edit is **Save changes** (project, document details, team member, a comment). Something new is **Add to …** (findings, chronology, who's who). **Save** stays where a setting or a name is saved in place |
+| 42 | A document's date was written "14 March 2024" in Files, the timeline and the viewer, and a fact's "March 14, 2024" | One helper (`factDateLabel`): "March 14, 2024" |
+| 43 | Counts written by hand ("1 reply" / "N replies", "step" + "s") in Messages, sessions, highlights, the audit log and the message box | `count()` |
+| 44 | The review panel's buttons ran Confirm, Reject, Reopen, Write; a fact's and a person's run Edit, Reopen, Reject, Confirm | The second order everywhere, with the confirming button last |
+| 45 | A field marked wrong with `aria-invalid` (context size, summarize-at in a model's settings) was not drawn red; only `input.invalid` was | Both are |
+| 46 | "Date written" explained its form as "YYYY, YYYY-MM or YYYY-MM-DD"; every other date field says "2019, 2019-03 or 2019-03-04" | The same words (`FACT_DATE_FORMS`) |
+| 47 | Sections inside Project settings were `h2`, under a dialog title that is already the `h2` | `h3` |
+| 48 | "Filter documents by name" | "Filter by document name", as the other filters are worded |
+| 50 | The Highlights bar's buttons were small buttons stretched to full height: a control's height with a small one's type and corners (found by measuring) | Ordinary buttons |
+| 49 | 80 lines of styles for the old model menu's rows, used by nothing | Removed |
+
+### Looked at and left
+
+- **Color choices** (a highlight's color in the viewer; the color filter on Highlights) say `aria-pressed`. The
+  filter is a toggle: pressing the chosen color again shows all. The viewer's is a choice of one and should be a
+  radio group; its look is drawn from the pressed state, so it is left for a change of its own.
+- **Removing a highlight, a frame, a link or a reply** acts at once, with no question and no undo, though a
+  highlight can carry a thread of comments. Every other removal asks. Not changed: it needs deciding whether to ask
+  or to offer Undo.
+- **Checkboxes** are `label.check` in most forms and `label.row` in Move and three places in Review tables, which
+  draw a little differently.
+- **Forms that do nothing on Enter**: adding or changing a finding, a fact or a person on their tabs is a
+  `<section>` with a button; the same forms beside a document are a `<form>`.
+- **"Change this fact"** and **"Change this entry"**, against **"Edit project"**, **"Edit the review table"**.
+- **Findings** have no Edit button and draw their Reject and Confirm at full size; facts and people use `ReviewFoot`
+  with small ones.
+- **Styles that repeat**: four classes for a row of actions at the end of a line (`item-actions`, `member-actions`,
+  `chat-actions`, `chron-actions`), four popover footers, eight ways to write a muted count, and seven popover
+  shells that differ in layer and animation. One base class each would do.
+- **"N of M"** is worded differently in Relocate, the label reader, the review table's foot, the reading tray and
+  the setup steps.
+
 ## Not seen running
 
 The second pass was checked by the tests, by type and by retaking Settings, Sources, Files and Search. These were

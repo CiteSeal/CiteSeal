@@ -160,7 +160,7 @@ sent to that model.
   own widths when you leave them.
 - **A project:** tabs for Sessions, Files, Highlights, Findings, Chronology, Review, People, Sources and Automated
   checks, plus a **⋯** menu at the top right with **Edit project**, **Project settings** (its models, its team and its
-  audit log), **Export review** and, for an owner, **Delete project…**. The same menu opens from **⋮** beside
+  audit log), **Export review…** and, for an owner, **Delete project…**. The same menu opens from **⋮** beside
   each project in the sidebar.
 - **A file:** click a file's name anywhere to open it on the document screen: the page or the video, its title and
   labels, the files it is linked to, the findings about it, and your highlights and comments. See

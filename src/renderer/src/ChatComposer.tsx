@@ -13,7 +13,7 @@ import { seesPictures } from '../../shared/vision';
 import type { Chat, ModelProfile, ProviderModels, QueuedMessage, Thinking } from '../../shared/types';
 import { BETWEEN_MESSAGES_SHARE } from '../../shared/context';
 import type { Section } from './Settings';
-import { AccessMark, Icon } from './ui';
+import { AccessMark, count, Icon } from './ui';
 import { placeBy, PickerPopover, type PickerPlace, type PickOption } from './Picker';
 import { MentionArea, type MentionDoc, type MentionPerson } from './Mention';
 import { shownMentions } from '../../shared/mentions';
@@ -21,7 +21,7 @@ import { shownMentions } from '../../shared/mentions';
 // The message box of a session: the text, the files just added, the model that answers and how hard
 // it thinks, and the messages waiting their turn above it.
 
-const times = (n: number) => `${n} ${n === 1 ? 'time' : 'times'}`;
+const times = (n: number) => count(n, 'time', 'times');
 
 /** What is known about a profile, in a line: who can read what it is sent, whether its provider screens it, and how often it refused here. */
 function profileTraits(p: ModelProfile, refused: number | undefined): string {

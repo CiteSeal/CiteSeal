@@ -200,7 +200,7 @@ export function HighlightsTab({
           </Picker>
         </label>
         <button
-          className="small"
+          className="hl-fold-all"
           disabled={ids.length === 0}
           onClick={() => setFolded(allFolded ? new Set() : new Set([...folded, ...ids]))}
         >
@@ -208,7 +208,7 @@ export function HighlightsTab({
         </button>
         <div className="row hl-colors" role="group" aria-label="Show highlights of one color">
           <button
-            className={`small${color === null ? ' on' : ''}`}
+            className={color === null ? 'on' : ''}
             aria-pressed={color === null}
             onClick={() => narrow({ color: null })}
           >
@@ -217,7 +217,7 @@ export function HighlightsTab({
           {HIGHLIGHT_COLORS.filter((c) => colorCounts.has(c)).map((c) => (
             <button
               key={c}
-              className={`small hl-color${color === c ? ' on' : ''}`}
+              className={`hl-color${color === c ? ' on' : ''}`}
               aria-pressed={color === c}
               aria-label={`${c}, ${count(colorCounts.get(c) ?? 0, 'highlight', 'highlights')}`}
               title={`${c[0].toUpperCase()}${c.slice(1)} · ${colorCounts.get(c)}`}
@@ -317,7 +317,7 @@ export function HighlightsTab({
                       </span>{' '}
                       · {h.unit} {h.page} · {by(h.by)} · {fmtDate(h.updatedAt ?? h.at)}
                       {h.origin && <> · on a copy of {h.origin.name}</>}
-                      {h.replies > 0 && <> · {h.replies === 1 ? '1 reply' : `${h.replies} replies`}</>}
+                      {h.replies > 0 && <> · {count(h.replies, 'reply', 'replies')}</>}
                       {h.resolved && <> · resolved</>}
                     </span>
                   </button>

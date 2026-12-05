@@ -133,6 +133,8 @@ export function ConfirmDialog(props: {
   children: ReactNode;
   onConfirm(): Promise<unknown> | void;
   onClose(): void;
+  /** `go` for a question about going ahead with something that takes nothing away (confirming many at once). */
+  tone?: 'danger' | 'go';
 }) {
   const [busy, setBusy] = useState(false);
   const go = async () => {
@@ -151,8 +153,10 @@ export function ConfirmDialog(props: {
         <button autoFocus disabled={busy} onClick={props.onClose}>
           Cancel
         </button>
-        <button className="danger" disabled={busy} onClick={() => void go()}>
-          {props.confirm}
+        <button className={props.tone === 'go' ? 'primary' : 'danger'} disabled={busy} onClick={() => void go()}>
+          <Busy on={busy} label={props.confirm}>
+            {props.confirm}
+          </Busy>
         </button>
       </div>
     </Modal>,
@@ -1309,7 +1313,7 @@ export function Toast({ notice, onDismiss }: { notice: Notice; onDismiss(): void
           </button>
         )}
       </div>
-      <button className="ghost toast-close" aria-label="Dismiss" onClick={onDismiss}>
+      <button className="icon-btn ghost small-icon toast-close" aria-label="Dismiss" onClick={onDismiss}>
         <Icon name="close" size={14} />
       </button>
       {info && (

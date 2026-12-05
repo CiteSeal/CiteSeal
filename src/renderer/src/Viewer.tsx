@@ -1652,7 +1652,7 @@ function DocumentPane(
               </p>
             )}
             {canSplit && (doc.holdsDocuments ?? 0) > parts.length && (
-              <div className="banner row between">
+              <div className="banner info row between">
                 <span>This file looks like it holds {doc.holdsDocuments} documents.</span>
                 <button className="small" onClick={() => setSplitting(true)}>
                   Review

@@ -129,7 +129,7 @@ the *conclusion* is fair.
 
 ## Step 8: Share the result
 
-Open the **⋯** menu at the top right of the project and choose **Export review**, then **PDF report**. The report
+Open the **⋯** menu at the top right of the project and choose **Export review…**, then **PDF report**. The report
 holds the confirmed findings with their quotes and pages, which documents were read, and the audit log. You
 can hand it to a colleague, a client or the court.
 

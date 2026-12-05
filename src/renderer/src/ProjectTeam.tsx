@@ -48,7 +48,7 @@ export function TeamTab({
     <div className="scroll pad-lg stack">
       <div className="row between team-head">
         <div>
-          <h2 className="h3">Who can open this project</h2>
+          <h3>Who can open this project</h3>
           <p className="muted small">
             {isOwner ? 'Switch someone on to let them in.' : 'Only an owner can change who is in.'}
             {shared && isOwner && " A colleague's computer needs checking first, in Settings › Team."}

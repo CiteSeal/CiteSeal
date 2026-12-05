@@ -159,9 +159,7 @@ button:is(
   .filter-toggle,
   .new-review,
   .search-button,
-  .xc-more,
-  .mm-row,
-  .mm-provider
+  .xc-more
 ),
 a.button {
   min-height: var(--control);
@@ -2123,9 +2121,7 @@ button.browser-row .row .icon {
   background: color-mix(in srgb, var(--tone) 9%, transparent);
 }
 .toast-close {
-  padding: 4px;
   margin-top: -1px;
-  color: var(--muted);
 }
 /* How long a confirmation has left, drawn along the bottom edge; it waits while the pointer or focus is on it. */
 .toast-time {
@@ -5851,7 +5847,8 @@ button.fact-more {
 .side-form .fact-dates {
   grid-template-columns: minmax(0, 1fr);
 }
-input.invalid {
+input.invalid,
+:is(input, textarea)[aria-invalid='true'] {
   border-color: var(--bad);
 }
 /* A narrow window: the line of time stays at the left, and each fact's date and status sit above its text. */
@@ -6472,6 +6469,8 @@ table[style*='fixed'] th .sort-head {
   gap: 4px;
   min-width: 0;
 }
+/* An icon button the size of a small control, wherever it sits. */
+.icon-btn.small-icon,
 .viewer-name .small-icon {
   width: var(--control-sm);
   height: var(--control-sm);
@@ -6782,67 +6781,6 @@ body.resizing-split * {
   position: relative;
   min-width: 0;
 }
-.mm-provider,
-.mm-row {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 8px;
-  border: none;
-  background: none;
-  border-radius: 0;
-  font: inherit;
-  color: var(--text);
-  cursor: pointer;
-  text-align: left;
-}
-.mm-provider {
-  padding: 4px 12px;
-}
-.mm-row {
-  padding: 4px 12px;
-  flex: none;
-}
-.mm-provider:hover,
-.mm-row:hover,
-.mm-row:focus-visible {
-  background: var(--hover);
-}
-.mm-provider:focus-visible,
-.mm-row:focus-visible {
-  outline-offset: -2px;
-}
-.mm-provider-name {
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.mm-chevron {
-  display: grid;
-  color: var(--muted);
-  transition: transform 0.12s;
-}
-/* The profile at the top of the model menu reads as a choice: a caption, its name and traits, then Change. */
-.mm-caption {
-  padding: 4px 12px 0;
-  font-size: 11px;
-  color: var(--muted);
-}
-.mm-row-text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.mm-row-text .mm-row-note {
-  white-space: normal;
-}
-.mm-provider-change {
-  margin-left: auto;
-  flex: none;
-  font-size: 12px;
-  color: var(--accent);
-}
 .composer-refused {
   display: flex;
   align-items: baseline;
@@ -6855,9 +6793,6 @@ body.resizing-split * {
 .composer-refused > svg {
   flex: none;
   align-self: center;
-}
-.mm-chevron.open {
-  transform: rotate(90deg);
 }
 .mm-sep {
   height: 1px;
@@ -6883,23 +6818,6 @@ body.resizing-split * {
 .mm-search input:focus {
   outline: none;
   box-shadow: none;
-}
-.mm-list {
-  display: flex;
-  flex-direction: column;
-  max-height: 216px;
-  overflow-y: auto;
-}
-.mm-row-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  min-width: 0;
-}
-.mm-row-note {
-  color: var(--muted);
-  font-size: 12px;
-  white-space: nowrap;
 }
 .mm-vision {
   font-size: 10px;
@@ -7277,23 +7195,6 @@ body.resizing-split * {
 .tray-bar.indeterminate > span {
   width: 30%;
   animation: speech-slide 1.6s cubic-bezier(0.45, 0, 0.2, 1) infinite;
-}
-.tray-dismiss {
-  all: unset;
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: var(--r-sm);
-  color: var(--muted);
-  cursor: pointer;
-}
-.tray-dismiss:hover {
-  background: var(--hover);
-  color: var(--text);
-}
-.tray-dismiss:focus-visible {
-  outline: 2px solid var(--accent);
 }
 
 @media (prefers-reduced-motion: reduce) {

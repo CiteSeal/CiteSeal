@@ -107,7 +107,7 @@ export function Thread(props: {
           ariaLabel={label}
           onChange={(body) => setEditing({ id, body })}
           onSubmit={save}
-          submitLabel="Save"
+          submitLabel="Save changes"
           // The comment may be emptied; a reply is deleted instead.
           canSubmit={!busy && (id === OPENING || editing.body.trim() !== '')}
           onCancel={() => setEditing(null)}

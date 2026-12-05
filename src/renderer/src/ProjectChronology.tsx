@@ -24,7 +24,7 @@ import { CitationQuote } from './ProjectFindings';
 import { ExportChoices } from './ProjectMenu';
 import { useDrawMore, useLoader } from './useLoader';
 import { memberName } from './derived';
-import { count, Empty, errorText, Icon, Loading, Modal, SealCheck, StatusBadge } from './ui';
+import { Busy, ConfirmDialog, count, Empty, errorText, Icon, Loading, SealCheck, StatusBadge } from './ui';
 import { Picker } from './Picker';
 
 // The Chronology tab: the project's dated events, each with the passages that show it.
@@ -363,7 +363,7 @@ export function ChronologyTab({
         <div className="chron-actions">
           {!readOnly && waiting > 0 && (
             <button onClick={() => setConfirmingAll(true)}>
-              <Icon name="check" size={14} /> {filtered ? `Confirm ${waiting} proposed` : 'Confirm all proposed'}
+              <Icon name="check" size={14} /> {filtered ? `Confirm ${waiting} proposed…` : 'Confirm all proposed…'}
             </button>
           )}
           <button onClick={() => setExporting(true)}>Export…</button>
@@ -444,7 +444,7 @@ export function ChronologyTab({
       )}
       {shown.length > 0 && (
         // How much is shown, or, filtered to a person or an issue, the span of time their facts run over.
-        <p className="chron-span">
+        <p className="chron-span" aria-live="polite">
           {span ??
             `${
               filtered
@@ -767,7 +767,9 @@ function FactForm({
         <div className="row">
           <button onClick={onClose}>Cancel</button>
           <button id="fact-save" className="primary" disabled={busy || !draftReady(draft)} onClick={() => void save()}>
-            Add to chronology
+            <Busy on={busy} label="Checking the quotes…">
+              Add to chronology
+            </Busy>
           </button>
         </div>
       </div>
@@ -816,7 +818,9 @@ function EditFact({
           disabled={busy || !draftReady(draft)}
           onClick={() => void save()}
         >
-          Save changes
+          <Busy on={busy} label="Saving…">
+            Save changes
+          </Busy>
         </button>
       </div>
     </section>
@@ -842,42 +846,31 @@ function ConfirmAll({
   onClose(): void;
   onDone(ids: string[]): void;
 }) {
-  const [busy, setBusy] = useState(false);
   const go = async () => {
-    setBusy(true);
     try {
       await api.setFactsStatus(project.id, ids, 'confirmed');
       onDone(ids);
     } catch (err) {
       ctx.notify(errorText(err));
-      setBusy(false);
     }
   };
   return (
-    <Modal
+    <ConfirmDialog
+      tone="go"
       title={`Confirm ${count(ids.length, 'proposed fact', 'proposed facts')}?`}
-      onClose={() => !busy && onClose()}
+      confirm={`Confirm ${count(ids.length, 'fact', 'facts')}`}
+      onConfirm={go}
+      onClose={onClose}
     >
-      <div className="confirm-text stack tight">
-        <p>
-          {filtered ? `Every proposed fact the filters show (${ids.length})` : `Every proposed fact (${ids.length})`}{' '}
-          will be recorded as confirmed by you, now. The audit log names each one and notes they were confirmed
-          together.
-        </p>
-        <p className="muted">
-          Confirm them only if you have read the passages they quote. You can undo this straight afterwards, or reopen
-          any fact later on its own.
-        </p>
-      </div>
-      <div className="row end">
-        <button autoFocus disabled={busy} onClick={onClose}>
-          Cancel
-        </button>
-        <button id="confirm-all" className="primary" disabled={busy} onClick={() => void go()}>
-          Confirm {count(ids.length, 'fact', 'facts')}
-        </button>
-      </div>
-    </Modal>
+      <p>
+        {filtered ? `Every proposed fact the filters show (${ids.length})` : `Every proposed fact (${ids.length})`} will
+        be recorded as confirmed by you, now. The audit log names each one and notes they were confirmed together.
+      </p>
+      <p className="muted">
+        Confirm them only if you have read the passages they quote. You can undo this straight afterwards, or reopen any
+        fact later on its own.
+      </p>
+    </ConfirmDialog>
   );
 }
 

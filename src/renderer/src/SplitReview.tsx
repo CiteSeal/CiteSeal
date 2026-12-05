@@ -466,7 +466,7 @@ export function SplitReview({
           </span>
         </div>
         {found.parts.length === 0 && (
-          <div className="banner">
+          <div className="banner info">
             Nothing in the text shows where one document ends and the next begins. The whole file is one document below.
             Use Split at a page… where you know the pages divide.
           </div>

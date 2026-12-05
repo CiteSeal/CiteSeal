@@ -50,7 +50,7 @@ the question, the answer, the passage it quotes and who gave it. There you can *
 which puts it back to proposed; Escape closes the cell. After a decision the next proposed answer opens, reading across and then
 down.
 
-**Confirm all proposed** confirms every proposed answer the table shows (with a filter on, only those), and **Undo**,
+**Confirm all proposed…** confirms every proposed answer the table shows (with a filter on, only those), and **Undo**,
 on the line above the table, puts that batch back right afterward; it works as it does for
 [the chronology](06-chronology.md).
 

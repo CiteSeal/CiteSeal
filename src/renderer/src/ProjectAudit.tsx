@@ -23,7 +23,19 @@ import { api } from './api';
 import { FileFilter } from './FileFilter';
 import { useLoader } from './useLoader';
 import type { Ctx } from './App';
-import { CopyButton, CopyValue, count, fmtDate, Icon, Loading, Modal, SealCheck, useSort, warnFailed } from './ui';
+import {
+  Busy,
+  CopyButton,
+  CopyValue,
+  count,
+  fmtDate,
+  Icon,
+  Loading,
+  Modal,
+  SealCheck,
+  useSort,
+  warnFailed,
+} from './ui';
 import { Picker } from './Picker';
 
 // Project settings › Audit log: the project's audit log.
@@ -247,7 +259,7 @@ export function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
           {result.ok && <SealCheck size={20} pressed />}
           {result.ok ? (
             <span>
-              Chain intact: all {result.count} {result.count === 1 ? 'entry' : 'entries'} of this project verify.
+              Chain intact: all {count(result.count, 'entry', 'entries')} of this project verify.
               {result.unlinked ? (
                 <span className="muted">
                   {' '}
@@ -450,7 +462,12 @@ function AuditEntryDetails(props: {
     <Modal title={`Audit entry ${e.seq}`} onClose={props.onClose} wide>
       <div className="stack audit-entry" onKeyDown={keys}>
         {status !== 'ok' && (
-          <div className={`banner ${status === 'problem' ? 'bad' : 'warn'}`}>{AUDIT_STATUS_LABEL[status]}</div>
+          <div
+            className={`banner${status === 'problem' ? ' bad' : ''}`}
+            role={status === 'problem' ? 'alert' : 'status'}
+          >
+            {AUDIT_STATUS_LABEL[status]}
+          </div>
         )}
         <p className="audit-entry-sentence">{describeAudit(e, names)}</p>
         <dl className="doc-details">
@@ -585,7 +602,9 @@ function AuditEntryDetails(props: {
 function LoadOlder(props: { onClick(): void; loading?: boolean; className?: string; children: ReactNode }) {
   return (
     <button className={props.className} onClick={props.onClick} disabled={props.loading}>
-      {props.loading ? 'Loading older entries…' : props.children}
+      <Busy on={props.loading === true} label="Loading older entries…">
+        {props.children}
+      </Busy>
     </button>
   );
 }

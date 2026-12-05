@@ -146,7 +146,7 @@ export function UnreadPassages({
           <button
             className="icon-btn ghost small-icon unread-dismiss"
             aria-label="Dismiss"
-            title="Put this note away. It comes back if a provider refuses a passage again; who reads refused passages is also in Project settings."
+            title="Dismiss this note. It comes back if a provider refuses a passage again; who reads refused passages is also in Project settings."
             onClick={dismiss}
           >
             <Icon name="close" size={14} />

@@ -35,7 +35,7 @@ export function SettingsModal({ ctx, onClose, initial }: { ctx: Ctx; onClose(): 
     <Modal title="Settings" onClose={onClose} wide fixed>
       <TabList label="Settings sections" className="tabs" tabs={SECTIONS} value={section} onChange={setSection} />
       {section !== 'Your profile' && section !== 'This computer' && !isOwner && !ctx.state.sync.signedIn && (
-        <div className="banner">Only a workspace owner can change these settings.</div>
+        <div className="banner info">Only a workspace owner can change these settings.</div>
       )}
       {section === 'Your profile' && <ProfileSection ctx={ctx} />}
       {section === 'This computer' && <ComputerSection ctx={ctx} />}
@@ -724,7 +724,7 @@ function LocalTeam({ ctx }: { ctx: Ctx }) {
                 if (await ctx.act(() => api.saveMember(draft))) setDraft(null);
               }}
             >
-              Save
+              Save changes
             </button>
           </div>
         </div>

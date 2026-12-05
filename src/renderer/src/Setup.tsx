@@ -436,7 +436,7 @@ export function Home(props: {
 
         <Steps>
           {!isOwner && !done.model && (
-            <div className="banner">
+            <div className="banner info">
               Only a workspace owner can add AI models. Ask an owner to finish the first step.
             </div>
           )}

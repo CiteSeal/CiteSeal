@@ -1,5 +1,6 @@
 import { MENTION_REMOVAL, mentionPlaceCapital } from '../../shared/mentionLinks';
 import { clip } from '../../shared/text';
+import { FACT_DATE_FORMS } from '../../shared/chronology';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import {
   type Annotation,
@@ -16,7 +17,7 @@ import {
 } from '../../shared/types';
 import { MentionArea, type MentionDoc, Mentions } from './Mention';
 import { clock } from '../../shared/time';
-import { Field, fmtDate, Icon, Loading, shortHash } from './ui';
+import { Busy, Field, fmtDate, Icon, Loading, shortHash } from './ui';
 import { sayDate } from './filesShared';
 import { draftInput, draftReady, EMPTY_DRAFT, type FactDraft, FactFields } from './FactFields';
 import { Picker } from './Picker';
@@ -143,7 +144,7 @@ export function DetailsForm({
       <Field label="Tags" hint="Separated by commas.">
         <input id="details-tags" value={tags} onChange={(e) => setTags(e.target.value)} />
       </Field>
-      <Field label="Date written" hint="YYYY, YYYY-MM or YYYY-MM-DD: the date on the document, not the file's.">
+      <Field label="Date written" hint={`${FACT_DATE_FORMS}: the date on the document, not the file's.`}>
         <input
           id="details-date"
           value={authoredAt}
@@ -165,7 +166,9 @@ export function DetailsForm({
           Cancel
         </button>
         <button id="details-save" type="submit" className="primary" disabled={busy}>
-          Save
+          <Busy on={busy} label="Saving…">
+            Save changes
+          </Busy>
         </button>
       </div>
     </form>
@@ -510,7 +513,9 @@ export function FindingBox(props: {
           className="primary"
           disabled={busy || !title.trim() || !summary.trim()}
         >
-          Save
+          <Busy on={busy} label="Checking the quote…">
+            Add to findings
+          </Busy>
         </button>
       </div>
     </form>
@@ -554,7 +559,9 @@ export function FactBox(props: {
           Cancel
         </button>
         <button id="doc-fact-save" type="submit" className="primary" disabled={busy || !draftReady(draft)}>
-          Add to chronology
+          <Busy on={busy} label="Checking the quotes…">
+            Add to chronology
+          </Busy>
         </button>
       </div>
     </form>

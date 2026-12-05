@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { type ExportFormat, type ExportResult, type Project } from '../../shared/types';
 import { api } from './api';
 import type { Ctx } from './App';
-import { ConfirmDialog, CopyValue, errorText, Field, fmtSize, Modal, SealCheck } from './ui';
+import { Busy, ConfirmDialog, CopyValue, errorText, Field, fmtSize, Modal, SealCheck } from './ui';
 import { Overflow, type OverflowItem } from './Overflow';
 import { ProjectSettingsModal } from './ProjectSettings';
 import type { Section } from './Settings';
@@ -184,7 +184,9 @@ function EditProject({ ctx, project, onClose }: { ctx: Ctx; project: Project; on
             Cancel
           </button>
           <button className="primary" disabled={busy || !name.trim()} onClick={() => void save()}>
-            Save
+            <Busy on={busy} label="Saving…">
+              Save changes
+            </Busy>
           </button>
         </div>
       </div>
@@ -240,7 +242,7 @@ export function ProjectMenu({
   const items: OverflowItem[] = [
     ...(canEdit ? [{ label: 'Edit project', icon: 'pencil' as const, onSelect: () => setDialog('edit') }] : []),
     { label: 'Project settings', icon: 'gear', onSelect: () => setDialog('settings') },
-    { label: 'Export review', icon: 'external', onSelect: () => setDialog('export') },
+    { label: 'Export review…', icon: 'external', onSelect: () => setDialog('export') },
     ...(canDelete
       ? [
           {

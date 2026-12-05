@@ -177,7 +177,7 @@ project it covers every member's calls, because the audit log is shared.
 
 ## Exporting a review
 
-**Export review** asks which kind of file you want: a PDF report, an Excel workbook of the findings, or JSON data.
+**Export review…** asks which kind of file you want: a PDF report, an Excel workbook of the findings, or JSON data.
 Whichever you choose, the export is written to the audit log with the file's fingerprint, so a copy can later be
 checked against the log. None of them contains the documents themselves.
 

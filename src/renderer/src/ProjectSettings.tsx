@@ -63,7 +63,7 @@ function ModelsSection({
   if (ready.length === 0)
     return (
       <div className="scroll pad-lg stack">
-        <h2 className="h3">Models for this project</h2>
+        <h3>Models for this project</h3>
         <div className="banner info">
           <span>
             Set up an AI model first.{' '}
@@ -78,7 +78,7 @@ function ModelsSection({
   return (
     <div className="scroll pad-lg stack project-settings">
       <div>
-        <h2 className="h3">Models for this project</h2>
+        <h3>Models for this project</h3>
         <p className="muted small">
           Each is one of a provider's models, listed under the provider. Kept on this computer, as your AI models are.
           Teammates choose their own on theirs. Each change is recorded in the audit log.

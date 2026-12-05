@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { ModelKind, ModelList, ModelProfile } from '../../shared/types';
 import { api } from './api';
 import type { Ctx } from './App';
-import { ConfirmButton, Field, fmtDate } from './ui';
+import { Busy, ConfirmButton, Field, fmtDate } from './ui';
 import { Picker } from './Picker';
 
 type Draft = Omit<ModelProfile, 'id' | 'hasKey'>;
@@ -299,7 +299,9 @@ export function WorkspaceProviderSetup({ ctx }: { ctx: Ctx }) {
               Cancel
             </button>
             <button className="primary" disabled={busy || !draft.model.trim()} onClick={() => void save()}>
-              Save for the workspace
+              <Busy on={busy} label="Saving…">
+                Save for the workspace
+              </Busy>
             </button>
           </div>
         </div>

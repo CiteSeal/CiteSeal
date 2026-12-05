@@ -28,7 +28,7 @@ date and quote is refused. When two documents give different dates or accounts o
 its document gives it and records a finding about the conflict, quoting both.
 
 **Checking it.** Each fact has **Confirm**, **Reject** and **Reopen**, as a finding has, and who decided and when is
-recorded. **Confirm all proposed** confirms every proposed fact the list shows (with a filter on, it says how many,
+recorded. **Confirm all proposed…** confirms every proposed fact the list shows (with a filter on, it says how many,
 and confirms only those). It asks first: each fact is recorded as confirmed by you, and the audit log names each one
 and notes they were confirmed together, so use it only for facts whose passages you have read. **Undo**, on the line
 under the filters, puts that batch back to proposed right afterward. Click a document's name under a quote to open

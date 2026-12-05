@@ -175,7 +175,9 @@ function MoveModal({
               choose that folder here. The app finds each document by its fingerprint, not its name, and changes
               nothing.
             </p>
-            {noCloud && <div className="banner">Connect Dropbox or OneDrive under Settings › Cloud storage first.</div>}
+            {noCloud && (
+              <div className="banner info">Connect Dropbox or OneDrive under Settings › Cloud storage first.</div>
+            )}
             {local.map((s) => (
               <div key={s.id} className="item">
                 <div className="item-icon">

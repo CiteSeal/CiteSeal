@@ -84,7 +84,7 @@ export function FileTimeline({ files, tallySlot }: { files: FilesProps; tallySlo
                         title={f.authoredBasis ? `From: ${f.authoredBasis}` : undefined}
                       >
                         {f.authoredAt!.length > 4
-                          ? sayDate(f.authoredAt!).replace(` ${year}`, '')
+                          ? sayDate(f.authoredAt!).replace(new RegExp(`,? ${year}$`), '')
                           : 'sometime in the year'}
                       </time>
                     )}
