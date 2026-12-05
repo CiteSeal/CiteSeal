@@ -4,7 +4,7 @@ import { withoutLineNumbers } from './forensics/transcript';
 import { tagPages, type PageLayout } from './forensics/layout';
 import { encodePng } from './forensics/heic';
 import { imageSize } from './forensics/imagesize';
-import { pictureFacts } from './forensics/pdfpage';
+import { pictureFacts, type Matrix } from './forensics/pdfpage';
 import { readingRule, type PageReading } from './forensics/pagekind';
 import { readPage } from './forensics/readpage';
 import { suspectTextLayer } from './forensics/textlayer';
@@ -143,6 +143,31 @@ export async function pdfPageScanIn(
   const best = images.sort((a, b) => b.width * b.height - a.width * a.height)[0];
   if (!best || best.width * best.height < 200 * 200) return null;
   return { image: encodePng(best.width, best.height, onWhite(best.data), 6), width: best.width, height: best.height };
+}
+
+/**
+ * Where the picture a scanned page is made of sits on each of `pages` (from 1), in the page's own coordinates: the
+ * same picture `pdfPageScan` hands to OCR, so a word's place in the picture can be carried to its place on the page.
+ * A page with no such picture, or whose drawing instructions cannot be read, is left out.
+ */
+export async function pdfPicturePlacements(bytes: Buffer, pages: number[]): Promise<Map<number, Matrix>> {
+  const { getDocumentProxy, getResolvedPDFJS, registerImageDecoders } = await import('unpdf');
+  registerImageDecoders();
+  const pdf = await getDocumentProxy(new Uint8Array(bytes), PICTURE_OPTIONS);
+  const placed = new Map<number, Matrix>();
+  try {
+    const { OPS } = await getResolvedPDFJS();
+    for (const n of pages) {
+      const seen = await pdf
+        .getPage(n)
+        .then(async (page) => pictureFacts(await page.getOperatorList(), OPS, page.view))
+        .catch(() => null);
+      if (seen?.placement) placed.set(n, seen.placement);
+    }
+  } finally {
+    await pdf.loadingTask.destroy();
+  }
+  return placed;
 }
 
 /**

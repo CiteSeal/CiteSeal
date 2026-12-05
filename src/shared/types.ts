@@ -838,7 +838,7 @@ export interface ViewedDocument extends DocumentHints {
   frozenId?: string;
   /** The plain-text version the recognizer in use now made of this document, if there is one: shown beside it on request. */
   textVersionId?: string;
-  /** The searchable PDF copy already made of this document (its pages laid over with the OCR text), if there is one. */
+  /** The searchable PDF copy the recognizer in use now made of this document (its pages laid over with the OCR text), if there is one. */
   searchableId?: string;
   /** The newest speech transcript made of this recording or video, if there is one: shown beside the player. */
   speechId?: string;
