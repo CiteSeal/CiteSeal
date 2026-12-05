@@ -273,7 +273,13 @@ shot('review-table-documents', async () => {
 shot('files-list', async () => {
   await openProject();
   await tab('Files');
+  // The copy is cut off from cloud storage on purpose; the note that its folder could not be listed again is not
+  // part of the screen, any more than the "server cannot be reached" banner is.
   await w.locator('.files-table').waitFor({ timeout: 30_000 });
+  await w.evaluate(() => {
+    for (const b of document.querySelectorAll('.banner'))
+      if (b.textContent?.startsWith('Not listed:')) b.style.display = 'none';
+  });
 });
 shot('linked-files', async () => {
   await openProject();

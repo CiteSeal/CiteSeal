@@ -31,7 +31,7 @@ belong together." It fills in the labels and links the views show.
   - A note above the list names any folder this computer cannot read (no account connected for it). Very large
     projects list the first 5,000 files.
 
-  ![The Files list: every file in the project, each trial exhibit PDF with the folder's own .txt copy of it listed under it](../screens/files-list.png)
+  ![The Files list: every file in the project with its title and folder under its name, its category and its tags](../screens/files-list.png)
 
 - **Graph:** the files joined by their recorded relationships ("is a later version of", "is attached to", "replies
   to"), with a table below giving each link's grounds. The assistant records links when asked; you can add one on

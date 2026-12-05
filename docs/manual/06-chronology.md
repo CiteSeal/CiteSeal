@@ -17,7 +17,7 @@ the seal and the heading says so ("7 facts, all confirmed"). A fact that quotes 
 first; **Show 2 more passages** (or as many as there are) shows the rest. A line under the filters says how many facts
 are shown and how many of them are proposed.
 
-![The chronology: facts in date order beside a line of time, a seal on the confirmed ones, and a dashed stretch marking seven months with nothing on record](../screens/chronology.png)
+![The chronology: proposed facts in date order beside a line of time, each with its people, its quote and where the quote is, and a dashed stretch marking about eight months with nothing on record](../screens/chronology.png)
 
 **Building one.** Ask the assistant, for example "Build a chronology of the events in these documents", or press
 **Ask the assistant to build one** on the empty tab. While an assistant is already at work in one of the project's

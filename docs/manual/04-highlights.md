@@ -75,7 +75,7 @@ quotes are held to the same rule, and it applies to the assistant's highlights t
 
 ## Every highlight in the project
 
-![The Highlights tab: highlights grouped by trial transcript, each with its quote, comment, color and page](../screens/highlights.png)
+![The Highlights tab: the file filter, the order and the colors on its bar, and one document with a highlighted area of a page](../screens/highlights.png)
 
 The project's **Highlights** tab lists every highlight, grouped by document: the quoted words (or "An area of the
 page", or "Point 3 on the page"), the comment, the page, who made it and when, how many replies it has and whether its

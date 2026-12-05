@@ -123,7 +123,7 @@ from another window, always shows the latest message.
 
 **The model menu.**
 
-![The model menu searched for "flash": 5 of Qwen Token Plan's 16 models and 1 of DeepSeek's 2, each provider headed by what is known about it, the letters typed underlined, and under the list the Thinking slider for deepseek-flash set to High](../screens/model-menu.png)
+![The model menu: the profiles connected, each headed by what is known about it, with its default model and whether it reads pictures, the one in use ticked, and under the list the Thinking setting for glm-5.3-flash and the keys that move, choose and close](../screens/model-menu.png)
 
 Click the model's name in the message box. It opens on a search, over every profile you have connected, each with all
 the models its provider offers. Under each profile's name is what is known about it: whether it is private or public,
@@ -186,7 +186,7 @@ model, what the assistant reads from them is sent to that model, as with any doc
 
 ## Reading a session
 
-![A finished session: the steps the assistant took, then its answer](../screens/review.png)
+![A session under way: the tasks the assistant handed to helpers, the documents it opened, and what it says it will do next](../screens/review.png)
 
 Each step the assistant takes is a line you can expand: the folder it listed, the document it opened, the picture it
 looked at, the finding it recorded. Its answer follows. You can ask follow-up questions in the same session; it keeps

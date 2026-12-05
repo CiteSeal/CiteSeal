@@ -22,7 +22,7 @@ What the check does and does not tell you:
 - It does not tell you the summary is a fair reading of them, or that an OCR quote matches the picture. That is
   what confirming is for.
 
-![Findings: a person's note, a person's finding with a quote, and one from the AI assistant](../screens/findings.png)
+![Findings from the AI assistant waiting for a decision: each with its summary, its quotes checked against the document and marked as read by OCR, and Second check, Reject and Confirm](../screens/findings.png)
 
 Each finding carries a severity, a label that is one of info, low, medium or high. Each finding on the tab shows its
 title, severity, summary and quotes. Under each quote: the file, the page (or section, video frame and time, or sheet and
