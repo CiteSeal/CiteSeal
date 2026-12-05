@@ -14,7 +14,7 @@ import { CLOUD_LABEL } from '../../shared/types';
 import { termPattern } from '../../shared/searchTerms';
 import { api } from './api';
 import type { Ctx } from './App';
-import { ConfirmButton, count, errorText, fmtDate, Icon, fmtSize, SealTrace, warnFailed } from './ui';
+import { ConfirmButton, count, errorText, fmtDate, Icon, fmtSize, SealTrace, StatusBadge, warnFailed } from './ui';
 import { type FilesProps, FileName, Marked } from './filesShared';
 import { pagesText } from './reviewParts';
 
@@ -329,7 +329,7 @@ export function FileSearch({
                     <li key={f.id}>
                       <button className="hit" disabled={!to} onClick={() => to && openDocument(to, c?.page)}>
                         <span className="hit-where">
-                          <strong>{f.title}</strong> · <span className={`badge status-${f.status}`}>{f.status}</span>
+                          <strong>{f.title}</strong> · <StatusBadge status={f.status} />
                           {c && (
                             <>
                               {' '}
@@ -403,8 +403,7 @@ export function FileSearch({
                         }
                       >
                         <span className="hit-where">
-                          <strong>{table.name}</strong> · {label} · {row} ·{' '}
-                          <span className={`badge status-${cell.status}`}>{cell.status}</span>
+                          <strong>{table.name}</strong> · {label} · {row} · <StatusBadge status={cell.status} />
                         </span>
                         <span className="hit-text">
                           <Marked text={answerLabel(cell)} terms={result.terms} />

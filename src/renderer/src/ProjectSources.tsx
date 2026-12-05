@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { CLOUD_LABEL, type EvidenceRecord, type Project, type Source } from '../../shared/types';
 import { api } from './api';
 import { useLoader } from './useLoader';
-import { basedOnText, derivedKind, hasParent, currentMember } from './derived';
+import { basedOnText, derivedKind, hasParent, currentMember, isTextVersion } from './derived';
 import type { Ctx } from './App';
 import { SpeechDialog, SPOKEN } from './Speech';
 import { BatchList, TRANSCRIBABLE, TranscribeDialog } from './Transcribe';
@@ -137,7 +137,7 @@ export function SourcesTab({
             )}
           </div>
           {(() => {
-            const made = (records ?? []).filter((r) => r.derivedFrom && r.sourceId === s.id);
+            const made = (records ?? []).filter((r) => r.derivedFrom && !isTextVersion(r) && r.sourceId === s.id);
             if (made.length === 0) return null;
             return (
               <div className="source-derived">
@@ -302,7 +302,7 @@ function EvidenceTab({
         </div>
       )}
       {conflicts > 0 && (
-        <div className="banner bad">
+        <div className="banner bad" role="alert">
           {conflicts} records disagree: the same file looks different on different computers. Open the file again and
           compare before relying on findings that cite it.
         </div>

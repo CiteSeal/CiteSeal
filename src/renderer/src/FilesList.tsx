@@ -121,6 +121,7 @@ function TagPicker({
         <div className="tag-pop" role="dialog" aria-label="Filter by tag">
           {tags.length > 6 && (
             <input
+              type="search"
               value={find}
               onChange={(e) => setFind(e.target.value)}
               placeholder="Find a tag"
@@ -486,6 +487,7 @@ export function FileList({
             <div className="filter-search">
               <Icon name="search" />
               <input
+                type="search"
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
                 placeholder="Filter by name, title, category or tag"

@@ -103,9 +103,64 @@ export function Modal(props: {
 }
 
 /**
- * A button for an action that cannot simply be taken back. It asks first: the dialog names the
- * action on its own button, says what follows, and starts on Cancel so Enter does no harm.
+ * Where a finding, a fact or an entry in who's who stands: proposed, confirmed or rejected, in that status's color.
+ * Confirmed carries the seal wherever it is shown; `pressed` presses it in once, at the moment of confirming.
  */
+export function StatusBadge(props: {
+  status: 'proposed' | 'confirmed' | 'rejected';
+  label?: string;
+  pressed?: boolean;
+}) {
+  return (
+    <span className={`badge status-${props.status}`}>
+      {props.status === 'confirmed' && <SealCheck size={14} pressed={props.pressed} />}
+      {props.label ?? props.status}
+    </span>
+  );
+}
+
+/**
+ * The question asked before an action that cannot simply be taken back: the dialog names the action on its own
+ * button, says what follows, and starts on Cancel so Enter does no harm. It stays, with its buttons held, until
+ * the action is over. `ConfirmButton` draws it under its own button; a menu item opens it directly.
+ */
+export function ConfirmDialog(props: {
+  /** The question, e.g. "Remove this folder from the project?" */
+  title: string;
+  /** The confirming button, naming the action again. */
+  confirm: string;
+  /** What happens, and what can or cannot be undone. */
+  children: ReactNode;
+  onConfirm(): Promise<unknown> | void;
+  onClose(): void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    setBusy(true);
+    try {
+      await props.onConfirm();
+    } finally {
+      setBusy(false);
+      props.onClose();
+    }
+  };
+  return createPortal(
+    <Modal title={props.title} onClose={() => !busy && props.onClose()}>
+      <div className="confirm-text">{props.children}</div>
+      <div className="row end">
+        <button autoFocus disabled={busy} onClick={props.onClose}>
+          Cancel
+        </button>
+        <button className="danger" disabled={busy} onClick={() => void go()}>
+          {props.confirm}
+        </button>
+      </div>
+    </Modal>,
+    document.body,
+  );
+}
+
+/** A button for an action that cannot simply be taken back. It asks first, with a `ConfirmDialog`. */
 export function ConfirmButton(props: {
   /** The trigger, e.g. "Remove folder". */
   label: ReactNode;
@@ -123,16 +178,6 @@ export function ConfirmButton(props: {
   hint?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const go = async () => {
-    setBusy(true);
-    try {
-      await props.onConfirm();
-    } finally {
-      setBusy(false);
-      setOpen(false);
-    }
-  };
   return (
     <>
       {/* Never a submit: inside a form, a button without a type would send the form instead of asking. */}
@@ -146,21 +191,16 @@ export function ConfirmButton(props: {
       >
         {props.label}
       </button>
-      {open &&
-        createPortal(
-          <Modal title={props.title} onClose={() => !busy && setOpen(false)}>
-            <div className="confirm-text">{props.children}</div>
-            <div className="row end">
-              <button autoFocus disabled={busy} onClick={() => setOpen(false)}>
-                Cancel
-              </button>
-              <button className="danger" disabled={busy} onClick={() => void go()}>
-                {props.confirm}
-              </button>
-            </div>
-          </Modal>,
-          document.body,
-        )}
+      {open && (
+        <ConfirmDialog
+          title={props.title}
+          confirm={props.confirm}
+          onConfirm={props.onConfirm}
+          onClose={() => setOpen(false)}
+        >
+          {props.children}
+        </ConfirmDialog>
+      )}
     </>
   );
 }

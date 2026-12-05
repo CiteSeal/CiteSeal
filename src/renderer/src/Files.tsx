@@ -128,7 +128,7 @@ export function FilesTab({
         ) : (
           <div ref={setTallySlot} className="files-bar-slot">
             {shown === 'Graph' && (
-              <span className="filter-tally muted small">
+              <span className="filter-tally muted small" aria-live="polite">
                 {copies > 0
                   ? `${count(listed - copies, 'file', 'files')} · ${count(copies, 'text copy', 'text copies')}`
                   : count(listed, 'file', 'files')}

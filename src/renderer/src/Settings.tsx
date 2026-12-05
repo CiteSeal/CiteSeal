@@ -552,7 +552,7 @@ function SharedTeam({ ctx }: { ctx: Ctx }) {
               <span className="member-who">
                 <strong>{m.name || m.email}</strong> <span className="muted">{m.email}</span>{' '}
                 <span className="badge">{m.role}</span>
-                {m.status === 'invited' && <span className="badge status-proposed">has not joined yet</span>}
+                {m.status === 'invited' && <span className="badge status-proposed">invited, not joined yet</span>}
               </span>
               <div className="row wrap member-actions">
                 {(isOwner || m.id === workspace.currentMemberId) && (

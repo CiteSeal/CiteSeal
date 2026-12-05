@@ -270,7 +270,9 @@ export function SpeechDialog({
               It does not say who is speaking, and it can mishear. Listen to the recording before relying on it.
             </p>
             {model && !model.available && (
-              <div className="banner bad">Speech cannot be written out in this session.</div>
+              <div className="banner bad" role="alert">
+                Speech cannot be written out in this session.
+              </div>
             )}
             {model?.available && (
               <>
@@ -296,7 +298,7 @@ export function SpeechDialog({
                   </Field>
                 )}
                 {server ? (
-                  <div className="banner warn">
+                  <div className="banner">
                     <span>
                       The speech is sent to <strong>{server.host}</strong>, in pieces of up to half a minute, and
                       written out there by {server.label} with the access key of <strong>{server.name}</strong>. Quiet

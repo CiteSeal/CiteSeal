@@ -168,7 +168,7 @@ const measureControls = () =>
     });
 const openProject = async () => {
   await w
-    .locator('.sidebar button.nav-item', { hasText: /SFFA v/ })
+    .locator('.sidebar button.nav-item', { hasText: new RegExp(process.env.SCREENS_PROJECT ?? 'SFFA v') })
     .first()
     .click();
   await w.waitForTimeout(600);

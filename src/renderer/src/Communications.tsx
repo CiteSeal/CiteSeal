@@ -200,12 +200,20 @@ export function CommunicationsView({
         {repeated > 0 && `; ${repeated} found in more than one place, counted once`}. A message quoted or forwarded in
         another is counted as that email gives it.
       </p>
-      <div className="chron-bar">
+      <div className="filter-bar">
         <span className="segmented" role="group" aria-label="Group by">
-          <button className={by === 'people' ? 'active' : ''} onClick={() => setBy('people')}>
+          <button
+            className={by === 'people' ? 'active' : ''}
+            aria-pressed={by === 'people'}
+            onClick={() => setBy('people')}
+          >
             By people
           </button>
-          <button className={by === 'conversations' ? 'active' : ''} onClick={() => setBy('conversations')}>
+          <button
+            className={by === 'conversations' ? 'active' : ''}
+            aria-pressed={by === 'conversations'}
+            onClick={() => setBy('conversations')}
+          >
             By conversation
           </button>
         </span>
@@ -213,7 +221,7 @@ export function CommunicationsView({
           <Icon name="search" />
           <input
             type="search"
-            aria-label="Filter"
+            aria-label={by === 'people' ? 'Filter the people' : 'Filter the conversations'}
             placeholder={by === 'people' ? 'Filter by name or address' : 'Filter by subject, name or address'}
             value={words}
             onChange={(e) => setWords(e.target.value)}
@@ -260,7 +268,14 @@ export function CommunicationsView({
               </li>
             );
           })}
-          {links.length === 0 && <p className="muted">Nobody matches.</p>}
+          {links.length === 0 && (
+            <li className="filter-none">
+              No one matches this filter.{' '}
+              <button className="link" onClick={() => setWords('')}>
+                Clear filter
+              </button>
+            </li>
+          )}
         </ul>
       )}
 
@@ -309,7 +324,14 @@ export function CommunicationsView({
               </li>
             );
           })}
-          {conversations.length === 0 && <p className="muted">No conversation matches.</p>}
+          {conversations.length === 0 && (
+            <li className="filter-none">
+              No conversation matches this filter.{' '}
+              <button className="link" onClick={() => setWords('')}>
+                Clear filter
+              </button>
+            </li>
+          )}
         </ul>
       )}
     </div>

@@ -166,10 +166,11 @@ export function Welcome({ ctx }: { ctx: Ctx }) {
           <div className="welcome-body">
             <h1 className="display">Where will you work, {name.trim().split(/\s+/)[0]}?</h1>
             <p className="lede">You can change this at any time. Your documents stay where they are either way.</p>
-            <div className="choices">
+            <div className="choices" role="radiogroup" aria-label="Where you will work">
               <button
+                role="radio"
                 className={`choice${mode === 'local' ? ' selected' : ''}`}
-                aria-pressed={mode === 'local'}
+                aria-checked={mode === 'local'}
                 onClick={() => setMode('local')}
               >
                 <span className="choice-title">On this computer</span>
@@ -178,8 +179,9 @@ export function Welcome({ ctx }: { ctx: Ctx }) {
                 </span>
               </button>
               <button
+                role="radio"
                 className={`choice${mode === 'team' ? ' selected' : ''}`}
-                aria-pressed={mode === 'team'}
+                aria-checked={mode === 'team'}
                 onClick={() => setMode('team')}
               >
                 <span className="choice-title">With a team workspace</span>

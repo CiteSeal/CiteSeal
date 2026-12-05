@@ -321,7 +321,8 @@ copy shows the last workspace data fetched and cannot change anything on a works
 provider. A document in cloud storage cannot be opened in the copy unless a sealed copy of it is kept, so pictures of
 the file review screen need one. Your name, email and workspace name are
 replaced with "John Q. Public" and "My workspace" in the copy and on screen. `SCREENS_ONLY=review,findings` takes
-only those; `SCREENS_OUT` saves elsewhere. Look at every picture before committing it.
+only those; `SCREENS_OUT` saves elsewhere; `SCREENS_PROJECT='Some name'` opens the project whose name has those
+words (a pattern; the default is the demo project). Look at every picture before committing it.
 
 Renaming rewrites the copy's audit log, so in the pictures **Verify the audit log** reports the chain broken at the
 first renamed entry (your own log is untouched), and a folder on this computer whose path is renamed cannot be read.
@@ -334,6 +335,8 @@ For checking the design rather than illustrating the manual: `SCREENS_FORMS=1` a
 size, and `SCREENS_MEASURE=controls.json` writes the height, corner radius and type size of every button and field
 on each screen, so controls of one kind can be checked to be drawn one way. Colors, corner sizes, control heights
 and shadows are named once at the top of `src/renderer/src/styles.css`; use those names rather than new values.
+`docs/design/ux-consistency-audit.md` lists each repeated control (menus, filter bars, type-to-choose lists, confirm
+dialogs, status badges, banners), the one implementation to use for it, and the differences still open.
 
 ## Demo video
 

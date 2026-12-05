@@ -315,7 +315,7 @@ export function App() {
         <div className="drag-region" />
         {/* Only a real problem: while the first fetch is under way, there is nothing to report yet. */}
         {state.sync.signedIn && (state.sync.status === 'offline' || state.sync.status === 'error') && (
-          <div className="banner bad sync-banner">
+          <div className="banner bad sync-banner" role="alert">
             {state.sync.status === 'offline'
               ? 'The workspace server cannot be reached. You are seeing the last copy fetched; changes to projects and members will fail until it is back.'
               : state.sync.message || 'The workspace server refused the request and gave no reason.'}

@@ -174,7 +174,7 @@ export function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
 
   return (
     <div className="scroll pad-lg stack">
-      <div className="audit-bar">
+      <div className="filter-bar audit-bar">
         <Picker
           className={`fit${status ? ' set' : ''}`}
           aria-label="Status"
@@ -284,7 +284,9 @@ export function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
         <div className="filter-none stack">
           <span>No entry {more ? 'among those loaded ' : ''}matches these filters.</span>
           <span className="row audit-none-actions">
-            <button onClick={clear}>Clear filters</button>
+            <button className="link" onClick={clear}>
+              Clear filters
+            </button>
             {more && loadButton('Look in older entries')}
           </span>
         </div>

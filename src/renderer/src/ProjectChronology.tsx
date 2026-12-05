@@ -24,7 +24,7 @@ import { CitationQuote } from './ProjectFindings';
 import { ExportChoices } from './ProjectMenu';
 import { useDrawMore, useLoader } from './useLoader';
 import { memberName } from './derived';
-import { count, Empty, errorText, Icon, Loading, Modal, SealCheck } from './ui';
+import { count, Empty, errorText, Icon, Loading, Modal, SealCheck, StatusBadge } from './ui';
 import { Picker } from './Picker';
 
 // The Chronology tab: the project's dated events, each with the passages that show it.
@@ -340,7 +340,7 @@ export function ChronologyTab({
 
   return (
     <div ref={scroller} className="scroll pad-lg stack chronology">
-      <div className="chron-bar">
+      <div className="filter-bar">
         <div className="filter-search">
           <Icon name="search" />
           <input
@@ -435,9 +435,9 @@ export function ChronologyTab({
         />
       )}
       {shown.length === 0 && (
-        <div className="row">
-          <span className="muted">No fact matches these filters.</span>
-          <button className="small" onClick={clearFilters}>
+        <div className="filter-none">
+          No fact matches these filters.{' '}
+          <button className="link" onClick={clearFilters}>
             Clear filters
           </button>
         </div>
@@ -644,7 +644,7 @@ function FactRow({
           <span className="fact-date">{when.text}</span>
         )}
         <span className="row tight">
-          <span className={`badge status-${f.status}`}>{withdrawnByAssistant(f) ? 'withdrawn' : f.status}</span>
+          <StatusBadge status={f.status} label={withdrawnByAssistant(f) ? 'withdrawn' : undefined} />
           {f.author && f.citations.length === 0 && (
             <span className="badge kind-note" title="Written by a person. No document passage is attached.">
               note

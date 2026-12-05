@@ -4,7 +4,7 @@ import { count, Icon } from './ui';
 // A box to type part of a file's name and choose one file from a list: the Audit and Highlights tabs share it.
 
 /** A name with the letters typed into the filter marked where they occur. */
-function Marked({ text, query }: { text: string; query: string }) {
+export function Marked({ text, query }: { text: string; query: string }) {
   const at = query ? text.toLowerCase().indexOf(query.toLowerCase()) : -1;
   if (at < 0) return <>{text}</>;
   return (
@@ -132,7 +132,7 @@ export function FileFilter(props: {
             </li>
           ))}
           {matching.length > offered.length && (
-            <li className="muted small audit-file-more" role="presentation">
+            <li className="muted small list-more" role="presentation">
               {matching.length - offered.length} more. Type more of the name to narrow them.
             </li>
           )}

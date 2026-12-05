@@ -20,6 +20,7 @@ import { Field, fmtDate, Icon, Loading, shortHash } from './ui';
 import { sayDate } from './filesShared';
 import { draftInput, draftReady, EMPTY_DRAFT, type FactDraft, FactFields } from './FactFields';
 import { Picker } from './Picker';
+import { Marked } from './FileFilter';
 
 /** A frame's point is yellow until it is given a color. */
 const colorOf = (n: { color?: HighlightColor }): HighlightColor => n.color ?? 'yellow';
@@ -451,12 +452,14 @@ export function LinkForm(props: {
                   }}
                   onMouseEnter={() => setAt(i)}
                 >
-                  <span>{f.name}</span>
+                  <span>
+                    <Marked text={f.name} query={query.trim()} />
+                  </span>
                   <span className="muted small">{f.title ? `${f.title} · ${f.path}` : f.path}</span>
                 </li>
               ))}
               {matching.length > offered.length && (
-                <li className="muted small" role="presentation" style={{ cursor: 'default' }}>
+                <li className="muted small list-more" role="presentation">
                   {matching.length - offered.length} more. Type more of the name to narrow them.
                 </li>
               )}

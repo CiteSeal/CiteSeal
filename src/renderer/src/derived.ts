@@ -22,6 +22,12 @@ export function basedOnText(r: EvidenceRecord, nameOf: (id: string) => string): 
 }
 
 /** What a document the app made is, in the words used wherever one is listed. */
+/**
+ * A plain-text version text recognition made of a scan. It is kept as evidence (quotes are checked against it, and
+ * search reads it), but not listed: the scan itself, and a formatted transcript, are what a person reads.
+ */
+export const isTextVersion = (r: EvidenceRecord) => r.derivedFrom?.method === 'ocr-text';
+
 export function derivedKind(r: EvidenceRecord): string {
   const d = r.derivedFrom!;
   if (d.method === 'frozen-pdf') return 'Frozen copy for highlighting';

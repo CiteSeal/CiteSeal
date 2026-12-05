@@ -2,6 +2,7 @@ import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { factWhen } from '../../shared/chronology';
 import type { ChatMeta, EvidenceRecord, Fact, Finding, Person } from '../../shared/types';
 import { api } from './api';
+import { isTextVersion } from './derived';
 import type { Ctx } from './App';
 import type { ProjectTab } from './Project';
 import type { Section } from './Settings';
@@ -237,6 +238,7 @@ export function Palette({
       });
     }
     for (const e of loaded?.evidence ?? []) {
+      if (isTextVersion(e)) continue;
       out.push({
         id: `e-${e.id}`,
         group: 'Documents',
@@ -371,7 +373,7 @@ export function Palette({
             aria-activedescendant={shown[at] ? `palette-${shown[at].id}` : undefined}
             aria-label="Search"
           />
-          <kbd>esc</kbd>
+          <kbd>Esc</kbd>
         </div>
         <div className="palette-results" id="palette-results" role="listbox" aria-label="Results" ref={list}>
           {shown.length === 0 && (
@@ -397,7 +399,7 @@ export function Palette({
                 <span className="palette-title">
                   {row.marks
                     ? markWords(row.title, row.marks).map((p, j) =>
-                        p.hit ? <strong key={j}>{p.text}</strong> : <span key={j}>{p.text}</span>,
+                        p.hit ? <mark key={j}>{p.text}</mark> : <span key={j}>{p.text}</span>,
                       )
                     : row.title}
                 </span>
@@ -412,7 +414,7 @@ export function Palette({
             <kbd>↓</kbd> to move
           </span>
           <span>
-            <kbd>↵</kbd> to open
+            <kbd>Enter</kbd> to open
           </span>
           {query.trim() !== '' && !(loaded && said) && (
             <span>Still reading sessions, findings, the chronology, who's who and documents…</span>

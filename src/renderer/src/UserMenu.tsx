@@ -3,6 +3,7 @@ import { currentMember } from './derived';
 import { api } from './api';
 import type { Ctx } from './App';
 import { MOD } from './Palette';
+import { menuKeys } from './Overflow';
 import { avatarTone, Icon } from './ui';
 
 /**
@@ -34,28 +35,7 @@ export function UserMenu({ ctx, openSettings, openSearch }: { ctx: Ctx; openSett
     setOpen(false);
     if (refocus) trigger.current?.focus();
   };
-  const keys = (e: KeyboardEvent<HTMLDivElement>) => {
-    const items = [...(menu.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? [])];
-    const i = items.indexOf(document.activeElement as HTMLElement);
-    const to =
-      e.key === 'ArrowDown'
-        ? i + 1
-        : e.key === 'ArrowUp'
-          ? i - 1
-          : e.key === 'Home'
-            ? 0
-            : e.key === 'End'
-              ? items.length - 1
-              : null;
-    if (e.key === 'Escape') {
-      e.stopPropagation();
-      close();
-    } else if (e.key === 'Tab') close(false);
-    else if (to !== null) {
-      e.preventDefault();
-      items[(to + items.length) % items.length]?.focus();
-    }
-  };
+  const keys = (e: KeyboardEvent<HTMLDivElement>) => menuKeys(e, menu.current, close);
   const run = (fn: () => void) => () => {
     close(false);
     fn();

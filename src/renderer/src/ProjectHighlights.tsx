@@ -174,7 +174,7 @@ export function HighlightsTab({
   const narrowed = color !== null || file !== '';
   return (
     <div className="scroll pad-lg stack" ref={scroller}>
-      <div className="row hl-bar">
+      <div className="filter-bar hl-bar">
         <FileFilter
           files={fileChoices}
           value={file}
@@ -227,7 +227,7 @@ export function HighlightsTab({
             </button>
           ))}
         </div>
-        <span className="muted small hl-tally" aria-live="polite">
+        <span className="filter-tally muted small" aria-live="polite">
           {narrowed ? `${groups.length} of ${count(fileCount, 'file', 'files')}` : count(fileCount, 'file', 'files')}
           {narrowed && (
             <>

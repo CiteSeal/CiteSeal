@@ -448,7 +448,7 @@ export function ReviewTablesTab({
             />
           </div>
         </div>
-        <div className="chron-bar">
+        <div className="filter-bar">
           <div className="filter-search">
             <Icon name="search" />
             <input
@@ -626,10 +626,10 @@ export function ReviewTablesTab({
             add them.
           </p>
         ) : rows.length === 0 ? (
-          <div className="row">
-            <span className="muted">No document matches these filters.</span>
+          <div className="filter-none">
+            No document matches these filters.{' '}
             <button
-              className="small"
+              className="link"
               onClick={() => {
                 setWords('');
                 setOpenOnly(false);

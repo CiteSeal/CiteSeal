@@ -53,9 +53,12 @@ export function FileTimeline({ files, tallySlot }: { files: FilesProps; tallySlo
           tallySlot,
         )}
       {shown.length === 0 && (
-        <Empty icon="file" title="No file name has those words">
-          <button onClick={() => setWords('')}>Clear the filter</button>
-        </Empty>
+        <div className="filter-none">
+          No file name matches this filter.{' '}
+          <button className="link" onClick={() => setWords('')}>
+            Clear filter
+          </button>
+        </div>
       )}
       {shown.length > 0 && (
         <ol className="chron-list card file-timeline">

@@ -9,7 +9,7 @@ import { type QuoteDraft, quoteCitations, QuoteRows, ReviewFoot } from './FactFi
 import { CitationQuote } from './ProjectFindings';
 import { useDrawMore, useLoader } from './useLoader';
 import { memberName } from './derived';
-import { count, Empty, errorText, Field, Icon, Loading, SealCheck } from './ui';
+import { count, Empty, errorText, Field, Icon, Loading, StatusBadge } from './ui';
 import { Picker } from './Picker';
 
 // The People tab: who's who in the documents, each entry with the chronology's facts that name them.
@@ -273,7 +273,7 @@ export function PeopleTab({
 
   return (
     <div ref={scroller} className="scroll pad-lg stack people">
-      <div className="chron-bar">
+      <div className="filter-bar">
         <div className="filter-search">
           <Icon name="search" />
           <input
@@ -318,7 +318,7 @@ export function PeopleTab({
         </div>
       )}
       {form}
-      <p className="chron-span">
+      <p className={shown.length === 0 ? 'filter-none' : 'chron-span'} aria-live="polite">
         {shown.length === 0
           ? 'No one matches these filters. '
           : `${filtered ? `${shown.length} of ${people.length}: ` : ''}${count(persons, 'person', 'people')} and ${count(orgs, 'organization', 'organizations')}${waiting > 0 && status === 'open' ? `, ${waiting} of them proposed` : ''}. `}
@@ -572,10 +572,7 @@ function PersonRow({
             <h3>{p.name}</h3>
             {p.role && <p className="person-role">{p.role}</p>}
           </div>
-          <span className={`badge status-${p.status}`}>
-            {p.status === 'confirmed' && <SealCheck size={14} pressed={pressed} />}
-            {p.status}
-          </span>
+          <StatusBadge status={p.status} pressed={pressed} />
         </div>
         {p.aliases.length > 0 && (
           <p className="person-aliases">
@@ -632,7 +629,7 @@ function PersonRow({
                   >
                     <span className="person-fact-date">{factWhen(f)}</span>
                     <span className="person-fact-text">{f.statement}</span>
-                    {f.status !== 'confirmed' && <span className={`badge status-${f.status}`}>{f.status}</span>}
+                    {f.status !== 'confirmed' && <StatusBadge status={f.status} />}
                   </button>
                 </li>
               ))}

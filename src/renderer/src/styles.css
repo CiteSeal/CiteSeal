@@ -898,10 +898,6 @@ h2.display {
   color: var(--good);
   flex: none;
 }
-.banner.warn {
-  border-color: var(--warn-line);
-  background: var(--warn-soft);
-}
 .banner.bad {
   border-color: var(--bad-line);
   background: var(--bad-soft);
@@ -5163,12 +5159,6 @@ kbd {
 .user-menu {
   position: relative;
 }
-button.icon-button {
-  padding: 0;
-  width: var(--control);
-  height: var(--control);
-  justify-content: center;
-}
 .menu.floating {
   position: fixed;
   left: auto;
@@ -5452,13 +5442,13 @@ button.icon-button {
  * and the text: a seal on it for a confirmed fact, an open ring for one still proposed. Where nothing is on record
  * for a long stretch, the line breaks into dashes.
  */
-.chron-bar {
+.filter-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
-.chron-bar .filter-search {
+.filter-bar .filter-search {
   flex: 1 1 260px;
   min-width: 180px;
   max-width: 440px;
@@ -5466,12 +5456,12 @@ button.icon-button {
 .filter-panel.two {
   grid-template-columns: repeat(2, minmax(220px, 1fr));
 }
-.chron-bar :is(select, .picker).fit {
+.filter-bar :is(select, .picker).fit {
   flex: none;
   min-width: 0;
   align-self: center;
 }
-.chron-bar .grow {
+.filter-bar .grow {
   flex: 1;
 }
 .chron-actions {
@@ -6179,12 +6169,6 @@ button.transcribe {
   width: fit-content;
 }
 /* The filters sit on one line with the log's own controls; the file menu gives way first. */
-.audit-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
 .audit-bar :is(select, .picker).fit {
   flex: none;
   width: auto;
@@ -6239,12 +6223,13 @@ button.transcribe {
   flex: none;
   font-variant-numeric: tabular-nums;
 }
-.audit-file .mention-list mark {
+.mention-list mark,
+.palette-title mark {
   background: none;
   color: var(--accent);
   font-weight: 600;
 }
-.audit-file .mention-list li.audit-file-more {
+.mention-list li.list-more {
   cursor: default;
 }
 .audit-bar .grow,
@@ -6608,7 +6593,7 @@ body.mac .viewer.standalone .viewer-head {
   flex: 1 0 100%;
 }
 .sbs-bar .icon-btn,
-.sbs-bar button.icon-button.compact {
+.sbs-bar button.icon-btn.compact {
   flex: none;
   width: 30px;
   height: 30px;
@@ -6792,22 +6777,6 @@ body.resizing-split * {
 .model-menu-wrap {
   position: relative;
   min-width: 0;
-}
-.model-menu {
-  position: absolute;
-  left: -6px;
-  bottom: calc(100% + 8px);
-  width: 288px;
-  max-width: calc(100vw - 32px);
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-pop);
-  z-index: 20;
-  display: flex;
-  flex-direction: column;
-  padding: 4px 0;
-  font-size: 13px;
 }
 .mm-provider,
 .mm-row {
@@ -8451,7 +8420,7 @@ mark.hl-ink {
 }
 .menu,
 .tag-pop,
-.model-menu,
+.picker-pop,
 .context-pop,
 .mention-list {
   animation: pop-in 0.16s var(--ease-out);
@@ -8479,7 +8448,6 @@ mark.hl-ink {
   .palette,
   .menu,
   .tag-pop,
-  .model-menu,
   .context-pop,
   .mention-list {
     animation: none;
@@ -10100,9 +10068,6 @@ details[open] > :not(summary) {
 }
 
 /* The Highlights tab: a document's heading holds its fold, its name, its count and its move buttons on one line. */
-.hl-bar {
-  flex-wrap: wrap;
-}
 .hl-colors {
   flex-wrap: wrap;
   gap: 6px;
@@ -10129,9 +10094,6 @@ details[open] > :not(summary) {
 
 .hl-order select {
   width: auto;
-}
-.hl-tally {
-  margin-left: auto;
 }
 .hl-doc-head {
   display: flex;

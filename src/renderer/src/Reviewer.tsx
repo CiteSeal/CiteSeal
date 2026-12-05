@@ -15,13 +15,14 @@ export function ReviewerForm({ value, onChange }: { value: ReviewerProfile; onCh
         <span className="field-label" id="field-label">
           What kind of forensic work do you do?
         </span>
-        <div className="choices three" role="group" aria-labelledby="field-label">
+        <div className="choices three" role="radiogroup" aria-labelledby="field-label">
           {FIELDS.map((f) => (
             <button
               key={f.id}
               type="button"
+              role="radio"
               className={`choice${value.field === f.id ? ' selected' : ''}`}
-              aria-pressed={value.field === f.id}
+              aria-checked={value.field === f.id}
               // A different field has different uses: the ones ticked for the last one no longer apply.
               onClick={() => set({ field: f.id, uses: value.field === f.id ? value.uses : [] })}
             >

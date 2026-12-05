@@ -7,7 +7,7 @@ import { useLoader } from './useLoader';
 import { MentionArea, Mentions } from './Mention';
 import type { Ctx } from './App';
 import { memberName } from './derived';
-import { count, Empty, errorText, Field, fmtDate, Icon, Loading, SealCheck, shortHash } from './ui';
+import { count, Empty, errorText, Field, fmtDate, Icon, Loading, SealCheck, shortHash, StatusBadge } from './ui';
 import type { Jump } from './Project';
 import { SecondCheckDialog, SecondCheckResult } from './SecondCheck';
 import { Picker } from './Picker';
@@ -131,10 +131,7 @@ export function FindingsTab({
                 </span>
               )}
               <span className={`badge sev-${f.severity}`}>{f.severity}</span>
-              <span className={`badge status-${f.status}`}>
-                {f.status === 'confirmed' && <SealCheck size={14} pressed={sealed === f.id} />}
-                {f.status}
-              </span>
+              <StatusBadge status={f.status} pressed={sealed === f.id} />
             </div>
           </div>
           <p className="pre-wrap">

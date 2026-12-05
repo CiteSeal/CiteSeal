@@ -61,7 +61,7 @@ describe("the files' timeline", () => {
 
     fireEvent.change(filter, { target: { value: 'zzzz' } });
     expect(rows()).toHaveLength(0);
-    fireEvent.click(screen.getByText('Clear the filter'));
+    fireEvent.click(screen.getByText('Clear filter'));
     expect(rows()).toHaveLength(4);
   });
 });

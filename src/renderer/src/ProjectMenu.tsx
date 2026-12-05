@@ -1,17 +1,10 @@
 import { currentMember } from './derived';
-import {
-  type KeyboardEvent,
-  type MouseEvent as ReactMouseEvent,
-  useEffect,
-  useRef,
-  useState,
-  useLayoutEffect,
-} from 'react';
-import { createPortal } from 'react-dom';
+import { useState } from 'react';
 import { type ExportFormat, type ExportResult, type Project } from '../../shared/types';
 import { api } from './api';
 import type { Ctx } from './App';
-import { CopyValue, errorText, Field, fmtSize, Icon, Modal, SealCheck } from './ui';
+import { ConfirmDialog, CopyValue, errorText, Field, fmtSize, Modal, SealCheck } from './ui';
+import { Overflow, type OverflowItem } from './Overflow';
 import { ProjectSettingsModal } from './ProjectSettings';
 import type { Section } from './Settings';
 
@@ -201,36 +194,23 @@ function EditProject({ ctx, project, onClose }: { ctx: Ctx; project: Project; on
 
 /** Asks before deleting a project, saying what goes and what stays. Starts on Cancel. */
 function DeleteProject({ ctx, project, onClose }: { ctx: Ctx; project: Project; onClose(): void }) {
-  const [busy, setBusy] = useState(false);
   const shared = ctx.state.sync.signedIn && !project.movedTo;
-  const go = async () => {
-    setBusy(true);
-    await ctx.act(() => api.deleteProject(project.id));
-    setBusy(false);
-    onClose();
-  };
   return (
-    <Modal title={`Delete "${project.name}"?`} onClose={() => !busy && onClose()}>
-      <div className="confirm-text">
-        <p>
-          Its sessions, findings, notes, evidence copies and uploaded files are deleted from this computer
-          {shared ? ', and the project is deleted from the team workspace for every member' : ''}. This cannot be
-          undone.
-        </p>
-        <p>
-          Folders you added from this computer or from cloud storage are not touched. The audit log keeps its entries
-          about the project, and records the deletion.
-        </p>
-      </div>
-      <div className="row end">
-        <button autoFocus disabled={busy} onClick={onClose}>
-          Cancel
-        </button>
-        <button className="danger" disabled={busy} onClick={() => void go()}>
-          Delete project
-        </button>
-      </div>
-    </Modal>
+    <ConfirmDialog
+      title={`Delete "${project.name}"?`}
+      confirm="Delete project"
+      onConfirm={() => ctx.act(() => api.deleteProject(project.id))}
+      onClose={onClose}
+    >
+      <p>
+        Its sessions, findings, notes, evidence copies and uploaded files are deleted from this computer
+        {shared ? ', and the project is deleted from the team workspace for every member' : ''}. This cannot be undone.
+      </p>
+      <p>
+        Folders you added from this computer or from cloud storage are not touched. The audit log keeps its entries
+        about the project, and records the deletion.
+      </p>
+    </ConfirmDialog>
   );
 }
 
@@ -252,124 +232,35 @@ export function ProjectMenu({
   /** Opens the app's settings at a section, for the project settings' Team section to invite someone. */
   openSettings(at: Section): void;
 }) {
-  const [open, setOpen] = useState<{ top: number; right: number } | null>(null);
   const [dialog, setDialog] = useState<'edit' | 'settings' | 'export' | 'delete' | null>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const menu = useRef<HTMLDivElement>(null);
   const me = currentMember(ctx.state.workspace);
   const canEdit = me?.role !== 'viewer' && !project.movedTo;
   const canDelete = me?.role === 'owner';
 
-  useEffect(() => {
-    if (!open) return;
-    menu.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
-    const outside = (e: MouseEvent) => {
-      if (!menu.current?.contains(e.target as Node) && !trigger.current?.contains(e.target as Node)) setOpen(null);
-    };
-    const away = () => setOpen(null);
-    document.addEventListener('mousedown', outside);
-    window.addEventListener('resize', away);
-    document.addEventListener('scroll', away, true);
-    return () => {
-      document.removeEventListener('mousedown', outside);
-      window.removeEventListener('resize', away);
-      document.removeEventListener('scroll', away, true);
-    };
-  }, [open]);
-
-  const toggle = (e: ReactMouseEvent) => {
-    e.stopPropagation();
-    if (open) return setOpen(null);
-    const r = trigger.current!.getBoundingClientRect();
-    setOpen({ top: r.bottom + 6, right: Math.max(8, window.innerWidth - r.right) });
-  };
-  const close = (refocus = true) => {
-    setOpen(null);
-    if (refocus) trigger.current?.focus();
-  };
-  // The menu hangs from the right edge of its button. Beside the sidebar that would run off the left of the
-  // window, so it is brought back inside before it is seen; likewise at the bottom.
-  useLayoutEffect(() => {
-    const el = menu.current;
-    if (!open || !el) return;
-    const EDGE = 8;
-    if (el.offsetLeft < EDGE) {
-      el.style.right = 'auto';
-      el.style.left = `${EDGE}px`;
-    }
-    if (el.offsetTop + el.offsetHeight > window.innerHeight - EDGE)
-      el.style.top = `${Math.max(EDGE, window.innerHeight - EDGE - el.offsetHeight)}px`;
-  }, [open]);
-  const keys = (e: KeyboardEvent<HTMLDivElement>) => {
-    const items = [...(menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
-    const i = items.indexOf(document.activeElement as HTMLElement);
-    const to =
-      e.key === 'ArrowDown'
-        ? i + 1
-        : e.key === 'ArrowUp'
-          ? i - 1
-          : e.key === 'Home'
-            ? 0
-            : e.key === 'End'
-              ? items.length - 1
-              : null;
-    if (e.key === 'Escape') {
-      e.stopPropagation();
-      close();
-    } else if (e.key === 'Tab') close(false);
-    else if (to !== null) {
-      e.preventDefault();
-      items[(to + items.length) % items.length]?.focus();
-    }
-  };
-  const pick = (d: 'edit' | 'settings' | 'export' | 'delete') => () => {
-    close(false);
-    setDialog(d);
-  };
+  const items: OverflowItem[] = [
+    ...(canEdit ? [{ label: 'Edit project', icon: 'pencil' as const, onSelect: () => setDialog('edit') }] : []),
+    { label: 'Project settings', icon: 'gear', onSelect: () => setDialog('settings') },
+    { label: 'Export review', icon: 'external', onSelect: () => setDialog('export') },
+    ...(canDelete
+      ? [
+          {
+            label: 'Delete project…',
+            icon: 'trash' as const,
+            danger: true,
+            apart: true,
+            onSelect: () => setDialog('delete'),
+          },
+        ]
+      : []),
+  ];
   return (
     <>
-      <button
-        ref={trigger}
-        className={`ghost icon-button ${className ?? ''}`}
-        aria-label={`Actions for ${project.name}`}
-        aria-haspopup="menu"
-        aria-expanded={open !== null}
-        onClick={toggle}
-      >
-        <Icon name={vertical ? 'kebab' : 'more'} />
-      </button>
-      {open &&
-        createPortal(
-          <div
-            className="menu floating"
-            role="menu"
-            aria-label={`Actions for ${project.name}`}
-            ref={menu}
-            onKeyDown={keys}
-            style={{ top: open.top, right: open.right }}
-          >
-            {canEdit && (
-              <button role="menuitem" onClick={pick('edit')}>
-                <Icon name="pencil" /> <span>Edit project</span>
-              </button>
-            )}
-            <button role="menuitem" onClick={pick('settings')}>
-              <Icon name="gear" /> <span>Project settings</span>
-            </button>
-            <button role="menuitem" onClick={pick('export')}>
-              <Icon name="external" /> <span>Export review</span>
-            </button>
-            {canDelete && (
-              <>
-                <div className="menu-sep" />
-                <button role="menuitem" className="danger-text" onClick={pick('delete')}>
-                  <Icon name="trash" /> <span>Delete project…</span>
-                </button>
-              </>
-            )}
-          </div>,
-          document.body,
-        )}
+      <Overflow
+        label={`Actions for ${project.name}`}
+        items={items}
+        icon={vertical ? 'kebab' : 'more'}
+        className={`ghost${className ? ` ${className}` : ''}`}
+      />
       {dialog === 'edit' && <EditProject ctx={ctx} project={project} onClose={() => setDialog(null)} />}
       {dialog === 'settings' && (
         <ProjectSettingsModal ctx={ctx} project={project} openSettings={openSettings} onClose={() => setDialog(null)} />

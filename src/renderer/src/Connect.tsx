@@ -40,7 +40,18 @@ import {
 } from '../../shared/context';
 import { api } from './api';
 import type { Ctx } from './App';
-import { ConfirmButton, CopyValue, errorText, Field, Flag, Icon, InfoTip, Modal, SealCheck, SealTrace } from './ui';
+import {
+  ConfirmButton,
+  ConfirmDialog,
+  CopyValue,
+  errorText,
+  Field,
+  Flag,
+  Icon,
+  InfoTip,
+  SealCheck,
+  SealTrace,
+} from './ui';
 import { Overflow } from './Overflow';
 import { Picker } from './Picker';
 
@@ -441,34 +452,22 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
         );
       })}
       {removing && (
-        <Modal title={`Remove ${removing.name}?`} onClose={() => setRemoving(null)}>
-          <div className="confirm-text">
-            <p>
-              {removing.hasKey
-                ? 'The profile and its API key are deleted from this computer.'
-                : 'The profile is deleted from this computer.'}
-            </p>
-            <p>
-              Sessions that used it cannot continue; start a new session with another model. The audit log still records
-              which model answered.
-            </p>
-          </div>
-          <div className="row end">
-            <button autoFocus onClick={() => setRemoving(null)}>
-              Cancel
-            </button>
-            <button
-              className="danger"
-              onClick={async () => {
-                const id = removing.id;
-                setRemoving(null);
-                await ctx.act(() => api.removeModelProfile(id));
-              }}
-            >
-              Remove model
-            </button>
-          </div>
-        </Modal>
+        <ConfirmDialog
+          title={`Remove ${removing.name}?`}
+          confirm="Remove model"
+          onConfirm={() => ctx.act(() => api.removeModelProfile(removing.id))}
+          onClose={() => setRemoving(null)}
+        >
+          <p>
+            {removing.hasKey
+              ? 'The profile and its API key are deleted from this computer.'
+              : 'The profile is deleted from this computer.'}
+          </p>
+          <p>
+            Sessions that used it cannot continue; start a new session with another model. The audit log still records
+            which model answered.
+          </p>
+        </ConfirmDialog>
       )}
 
       {!draft && (
