@@ -174,7 +174,8 @@ export function SideBySide(props: {
     : ({ left: 'the original', right: 'the transcription' } as const);
   const embedded = (side: Side): Embedded => ({
     side,
-    role: names[side],
+    // Two documents are each called by name; one document shown twice, by its side.
+    role: pairMode && !props.same && facts[side] ? facts[side]!.title : names[side],
     active: active === side,
     panelHost: host,
     panel,
@@ -194,9 +195,9 @@ export function SideBySide(props: {
   const name = pairMode
     ? facts.left && facts.right
       ? props.same
-        ? `${facts.left.title}, in two places`
-        : `${facts.left.title} beside ${facts.right.title}`
-      : 'Two documents side by side'
+        ? facts.left.title
+        : 'Side by side'
+      : 'Side by side'
     : facts.left?.title || 'The original beside its transcription';
   const heading = useRef<HTMLHeadingElement>(null);
   /** The name is cut short by the window: the whole of it is in a tooltip then, and not otherwise. */
@@ -264,7 +265,7 @@ export function SideBySide(props: {
   const bar = (side: Side) => (
     <div className={`sbs-bar ${barRoom(paneWidth(side), !pairMode && side === 'right' && props.versions.length > 1)}`}>
       <div className="sbs-lead">
-        {pairMode ? (
+        {pairMode && props.same ? null : pairMode ? (
           <span className="sbs-tag" title={facts[side]?.name}>
             {facts[side]?.title ?? (side === 'left' ? 'Left' : 'Right')}
           </span>
@@ -284,7 +285,6 @@ export function SideBySide(props: {
           </span>
         )}
         {identity(side)}
-        {panel && active === side && <span className="sbs-now muted small">Details shown</span>}
       </div>
       <span className="sbs-nav" ref={side === 'left' ? setNavLeft : setNavRight} />
       <span className="sbs-more" ref={side === 'left' ? setMoreLeft : setMoreRight} />

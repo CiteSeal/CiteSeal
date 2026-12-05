@@ -245,7 +245,7 @@ describe('a document beside its transcription', () => {
     await within(right).findByText('scan.pdf.transcript.md first page');
     await within(await screen.findByRole('region', { name: 'Original' })).findByText('scan.pdf first page');
     // The transcript's own pane is the one whose details are shown.
-    expect(await screen.findByText('These are the details of the transcription.')).toBeTruthy();
+    expect(await screen.findByText('Details of the transcription')).toBeTruthy();
   });
 
   it('lists each transcript in the right pane, in the order made, never the OCR text, and shows the one chosen', async () => {
@@ -371,12 +371,12 @@ describe('any two documents side by side', () => {
     open('ev_1');
     await screen.findByText('scan.pdf first page');
     fireEvent.click(screen.getByRole('button', { name: 'Side by side…' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'This document again' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'This document, twice' }));
     const left = await screen.findByRole('region', { name: 'Left document' });
     const right = await screen.findByRole('region', { name: 'Right document' });
     await within(left).findByText('scan.pdf first page');
     await within(right).findByText('scan.pdf first page');
-    expect(await screen.findByRole('heading', { name: 'scan.pdf, in two places' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'scan.pdf' })).toBeTruthy();
     // Two places in one document are not kept level unless asked.
     expect(screen.getByRole('button', { name: 'Link scrolling' }).getAttribute('aria-pressed')).toBe('false');
   });
@@ -396,7 +396,7 @@ describe('any two documents side by side', () => {
     const right = await screen.findByRole('region', { name: 'Right document' });
     await within(right).findByText('letter.txt first page');
     expect(calls.some(([n, , , ref]) => n === 'openSourceFile' && ref === '/Case/letter.txt')).toBe(true);
-    expect(await screen.findByRole('heading', { name: 'scan.pdf beside letter.txt' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Side by side' })).toBeTruthy();
   });
 
   it("lists a highlight's linked passage, and shows the two side by side at their pages", async () => {

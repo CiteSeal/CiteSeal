@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FileNote } from '../../shared/types';
 import { FileCombo } from './FileFilter';
-import { Field, Modal } from './ui';
+import { Field, Icon, Modal } from './ui';
 
 /**
  * What to show beside the document open: the same document again, to look at two places in it at once, or another of
@@ -67,12 +67,15 @@ export function BesideChooser(props: {
           void open();
         }}
       >
-        <p className="muted">
-          Show another document beside “{props.name}”, or this one twice, to read two places in it at once. Each side
-          scrolls on its own; <b>Link scrolling</b> at the top keeps them together.
-        </p>
+        {/* What will be shown: this document on the left, and on the right the one chosen, filled in as it is. */}
+        <div className="beside-sketch" aria-hidden="true">
+          <span className="beside-pane">{props.name}</span>
+          <span key={file?.key ?? ''} className={`beside-pane${file ? ' chosen' : ' empty'}`}>
+            {file?.name ?? '?'}
+          </span>
+        </div>
         <button type="button" className="beside-same" onClick={props.onSame}>
-          This document again
+          <Icon name="columns" size={14} /> This document, twice
         </button>
         <Field label="Another document">
           <FileCombo
@@ -89,7 +92,7 @@ export function BesideChooser(props: {
               setPicked(key);
               setFailed(null);
             }}
-            placeholder={files === null ? "Listing the project's files…" : 'Name, title or folder'}
+            placeholder={files === null ? "Listing the project's files…" : 'Find a file by name, title or folder'}
             disabled={files === null}
             listLabel="Documents to show beside this one"
             noMatch="No file in this project has that in its name, title or folder."

@@ -257,8 +257,8 @@ Opening a document from the Files tab, a citation or a search still shows it alo
   either pane, as on a document alone. A highlight made in the transcription is made on the transcription, and its card in
   the panel says it is also recorded against the original.
 - **The details panel** is one column shared by both. It shows the details of the pane you touched last: that pane's bar
-  reads **Details shown** (while the panel is shown) under a line in the accent color, and the panel's first line says **These are the details of
-  the original.** or **… the transcription.** The panel button at the top hides and shows it. It starts hidden in a
+  has a line in the accent color under it, and the panel's first line says **Details of the original** or **Details of
+  the transcription** (or the document's name, beside another document). The panel button at the top hides and shows it. It starts hidden in a
   window narrower than 1,400 pixels, opens when you highlight or write something, and in a window narrower than 1,000
   pixels it opens over the panes instead of beside them.
 - **Going between one document and two.** Pressing **View transcript**, or closing a pane, does not read the document
@@ -276,15 +276,16 @@ Opening a document from the Files tab, a citation or a search still shows it alo
 ### Any two documents side by side
 
 To read a document against another one, or two places in one document at once, press the columns button at the top
-of the document screen (**Side by side…**). Choose **This document again**, or type part of another file's name,
+of the document screen (**Side by side…**). The dialog sketches the two panes. Choose **This document, twice**, or type part of another file's name,
 title or folder under **Another document** and press **Show side by side** (or Enter once the file is chosen). A
 file nobody has opened yet is read first. If it cannot be opened (it is no longer in its folder, say), the dialog says
 why under the box and stays open. The document you were reading is on the left, at the page you were on.
 
 The screen is the one described above for a transcription, with these differences:
 
-- **The title** names both, "statement.pdf beside phone.xlsx", or "statement.pdf, in two places" for one document
-  shown twice. Each pane's bar shows its document's title or file name, and its **i** the file name, hash and length.
+- **The title** reads **Side by side**, and each pane's bar shows its document's title or file name; its **i** shows the
+  file name, hash and length. One document shown twice is named once, in the title, and its bars show only where each
+  pane is.
   A document in sections (a text or Word document, a workbook, an email) has no page buttons; its bar says where the
   pane is instead ("section 3 of 15"), which tells two places in one document apart.
 - **Each pane scrolls on its own.** **Link scrolling** starts off; press it to keep the two level, page for page, or

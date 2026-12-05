@@ -1952,7 +1952,7 @@ function DocumentPane(
             id={embedded ? `review-panel-${embedded.side}` : 'review-panel'}
             hidden={!panel}
           >
-            {embedded && <p className="panel-for small">These are the details of {embedded.role}.</p>}
+            {embedded && <p className="panel-for small">Details of {embedded.role}</p>}
             <div className="row between">
               <h2>File details</h2>
               <div className="row">
