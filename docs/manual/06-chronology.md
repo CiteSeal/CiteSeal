@@ -53,7 +53,7 @@ fact to show only the facts that name it; click it again to show them all. While
 facts says how many name it and the span they cover, for example "Ana Diaz is named in 3 facts, from January 14, 2019
 to November 18, 2019". **Clear filters**, on that line, shows every fact again.
 
-A long chronology is drawn as you scroll: the first 150 facts at once, more as you near their end. A fact you open from
+A long chronology is drawn as you scroll: the first 40 facts at once, then 100 more each time you near their end. A fact you open from
 search is drawn wherever it is.
 
 ## Pages a provider refused
