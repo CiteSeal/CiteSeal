@@ -14,7 +14,11 @@ import {
   type EvidenceRecord,
   type Finding,
   type Project,
+  type PassageLinkView,
 } from '../../shared/types';
+import { PassageLinks } from './PassageLinks';
+import { HighlightTagList } from './HighlightTags';
+import { BesideChooser } from './BesideChooser';
 import { api, onProjectChanged } from './api';
 import { mentionable, useViewedDocument } from './useViewedDocument';
 import { useFrames } from './useFrames';
@@ -90,26 +94,39 @@ export interface ViewerProps {
   standalone?: boolean;
 }
 
-/** A document and a version of it shown side by side: the original on the left, the version on the right. */
-interface Pair {
+/**
+ * Two documents side by side. A document and a version of it (the original on the left, the version on the right,
+ * scrolled together); or, as `pair`, any two of the project's documents, or one document twice, each pane scrolled on
+ * its own and opened at its own page.
+ */
+export interface Pair {
+  kind?: 'version' | 'pair';
   left: string;
   right: string;
-  /** Every version the right pane can show, and what each is called. */
+  /** Every version the right pane can show, and what each is called. Empty for a pair. */
   versions: ParsedVersion[];
   /** The side of the document the person started from. */
   start: Side;
   /** The page in view when the two were opened, for both panes to start at. */
   page?: number;
+  /** For a pair: the page each pane opens at. */
+  pages?: Partial<Record<Side, number>>;
 }
 
+/** Whether a document is one of the two shown. */
+const inPair = (p: Pair, id: string) =>
+  id === p.left || (p.kind === 'pair' ? id === p.right : p.versions.some((v) => v.id === id));
+
 /**
- * The document screen: one document, or a document beside a version of it (its text version or a model's formatted
- * transcript), which is shown by the same screen twice, each pane its own document with its own marks.
+ * The document screen: one document, or two side by side (see `Pair`), shown by the same screen twice, each pane its
+ * own document with its own marks.
  */
 export function DocumentViewer(props: ViewerProps) {
   const [pair, setPair] = useState<Pair | null>(null);
   /** A page asked for from inside a pane, for both panes to go to. */
   const [pin, setPin] = useState<number | undefined>();
+  /** In a pair, a page asked for from inside a pane, for that pane alone. */
+  const [pins, setPins] = useState<Partial<Record<Side, number>>>({});
   const { evidenceId } = props;
   // A document opened from elsewhere (a citation, a search) is shown on its own, unless it is one of these: then
   // both panes stay, the right one showing it if it is a version.
@@ -119,19 +136,40 @@ export function DocumentViewer(props: ViewerProps) {
       // The page the two were opened at gives way to a page asked for since.
       const fresh = p && p.page !== undefined ? { ...p, page: undefined } : p;
       if (!fresh || evidenceId === fresh.left || evidenceId === fresh.right) return fresh;
-      return fresh.versions.some((v) => v.id === evidenceId) ? { ...fresh, right: evidenceId } : null;
+      return fresh.kind !== 'pair' && fresh.versions.some((v) => v.id === evidenceId)
+        ? { ...fresh, right: evidenceId }
+        : null;
     });
   }, [evidenceId, props.page]);
-  const beside = pair && (evidenceId === pair.left || pair.versions.some((v) => v.id === evidenceId)) ? pair : null;
-  if (!beside) return <DocumentPane {...props} onBeside={setPair} />;
+  /** Shows two documents side by side; the screen is then the left one's, so it is opened if it was not. */
+  const showPair = (p: Pair) => {
+    setPins({});
+    setPin(undefined);
+    setPair(p);
+    if (!inPair(p, evidenceId)) props.onOpen(p.left);
+  };
+  const beside = pair && inPair(pair, evidenceId) ? pair : null;
+  if (!beside) return <DocumentPane {...props} onBeside={showPair} />;
 
   /** Close a pane: what is left is the other document, on its own screen, at the page it was scrolled to. */
   const closePane = (side: Side, page?: number) => {
     setPair(null);
     props.onOpen(side === 'left' ? beside.right : beside.left, page && page > 1 ? page : undefined);
   };
-  const open = (id: string, page?: number) => {
-    if (id === beside.left || id === beside.right) setPin(page);
+  const open = (side: Side) => (id: string, page?: number) => {
+    if (beside.kind === 'pair') {
+      // A page of a document shown goes to its own pane: this one, when both show the same document.
+      const at: Side | null =
+        id === (side === 'left' ? beside.left : beside.right)
+          ? side
+          : id === beside.left
+            ? 'left'
+            : id === beside.right
+              ? 'right'
+              : null;
+      if (at) setPins((p) => ({ ...p, [at]: page }));
+      else props.onOpen(id, page);
+    } else if (id === beside.left || id === beside.right) setPin(page);
     else if (beside.versions.some((v) => v.id === id)) {
       setPair({ ...beside, right: id });
       setPin(page);
@@ -139,6 +177,8 @@ export function DocumentViewer(props: ViewerProps) {
   };
   return (
     <SideBySide
+      mode={beside.kind === 'pair' ? 'pair' : 'version'}
+      same={beside.left === beside.right}
       start={beside.start}
       versions={beside.versions}
       right={beside.right}
@@ -150,16 +190,17 @@ export function DocumentViewer(props: ViewerProps) {
         const id = side === 'left' ? beside.left : beside.right;
         return (
           <DocumentPane
-            key={id}
+            key={`${side}:${id}`}
             ctx={props.ctx}
             project={props.project}
             evidenceId={id}
-            page={pin ?? beside.page ?? props.page}
+            page={beside.kind === 'pair' ? (pins[side] ?? beside.pages?.[side]) : (pin ?? beside.page ?? props.page)}
             readOnly={props.readOnly}
             embedded={embedded}
-            readingOf={beside.left}
+            readingOf={beside.kind === 'pair' ? undefined : beside.left}
             onClose={() => closePane(side)}
-            onOpen={open}
+            onOpen={open(side)}
+            onBeside={showPair}
           />
         );
       }}
@@ -494,6 +535,8 @@ function DocumentPane(
   };
   /** The choice of what to export the comments as is open. */
   const [exporting, setExporting] = useState(false);
+  /** Choosing what to show beside this document. */
+  const [choosingBeside, setChoosingBeside] = useState(false);
   const exportComments = async (format: 'pdf' | 'docx') => {
     if (!doc) return null;
     const words = doc.annotations.filter(
@@ -733,6 +776,64 @@ function DocumentPane(
   const onSpeech = useMemo(
     () => (doc && speechId ? doc.annotations.filter((a) => a.evidenceId === speechId) : []),
     [doc, speechId],
+  );
+  /** The passages this document's highlights are linked to, and the tags already given to the project's highlights. */
+  const [passageLinks, setPassageLinks] = useState<PassageLinkView[]>([]);
+  const [tagChoices, setTagChoices] = useState<string[]>([]);
+  const markKey = doc ? doc.annotations.map((a) => a.id).join(',') : '';
+  const loadPassageLinks = useCallback(() => {
+    const ids = markKey ? markKey.split(',') : [];
+    if (ids.length === 0) return setPassageLinks([]);
+    void api.listPassageLinks(project.id, ids).then((l) => setPassageLinks(l ?? []), warnFailed('Linked passages'));
+  }, [project.id, markKey]);
+  useEffect(loadPassageLinks, [loadPassageLinks]);
+  useEffect(() => {
+    if (readOnly) return;
+    void api.listHighlightTags(project.id).then((t) => setTagChoices((t ?? []).map((x) => x.tag)), warnFailed('Tags'));
+  }, [project.id, readOnly, doc]);
+  /** Under a highlight's card: the passages it is linked to, and linking it to another. */
+  const linksOf = (a: Annotation) => (
+    <PassageLinks
+      annotationId={a.id}
+      links={passageLinks}
+      readOnly={readOnly}
+      highlights={() => api.listHighlights(project.id)}
+      onOpen={(id, page) => props.onOpen(id, page)}
+      onSideBySide={
+        props.onBeside
+          ? (here, there) =>
+              props.onBeside!({
+                kind: 'pair',
+                left: here.evidenceId,
+                right: there.evidenceId,
+                versions: [],
+                start: 'left',
+                pages: { left: here.page, right: there.page },
+              })
+          : undefined
+      }
+      onLink={async (to, note) => {
+        try {
+          await api.linkPassages(project.id, a.id, to, note);
+          loadPassageLinks();
+          return true;
+        } catch (err) {
+          ctx.notify(errorText(err));
+          return false;
+        }
+      }}
+      onUnlink={(linkId) => {
+        setPassageLinks((all) => all.filter((l) => l.id !== linkId));
+        ctx.removeLater(
+          'Link removed.',
+          async () => {
+            await api.unlinkPassages(project.id, linkId);
+            loadPassageLinks();
+          },
+          loadPassageLinks,
+        );
+      }}
+    />
   );
   const speechMarks = useMemo(() => {
     const marks: Mark[] = [
@@ -1050,7 +1151,7 @@ function DocumentPane(
   const openFrame = openGrab === null ? undefined : doc.grabs.find((g) => g.id === openGrab);
   /** Changing or removing a highlight from its card in the panel. */
   const noteActions = (a: Annotation) => ({
-    onSave: (patch: { comment?: string; color?: HighlightColor }) =>
+    onSave: (patch: { comment?: string; color?: HighlightColor; tags?: string[] }) =>
       void save({
         id: a.id,
         evidenceId: editedOn(a),
@@ -1184,6 +1285,13 @@ function DocumentPane(
         onSelect: () => toggleTool('point'),
       },
     );
+  if (props.onBeside)
+    menu.push({
+      label: 'Side by side…',
+      icon: 'columns',
+      hint: 'Show this document beside another one, or beside itself, in place of the two shown now',
+      onSelect: () => setChoosingBeside(true),
+    });
   menu.push({
     label: 'Export…',
     icon: 'external',
@@ -1304,6 +1412,16 @@ function DocumentPane(
               }
             >
               {parsed.isVersion ? 'View original' : 'View transcript'}
+            </button>
+          )}
+          {props.onBeside && (
+            <button
+              className="icon-btn"
+              aria-label="Side by side…"
+              title="Show another document beside this one, or this one twice"
+              onClick={() => setChoosingBeside(true)}
+            >
+              <Icon name="columns" />
             </button>
           )}
           {pageNav}
@@ -1672,6 +1790,42 @@ function DocumentPane(
               onDone={(id) => {
                 setTranscribing(false);
                 props.onOpen(id);
+              }}
+            />
+          )}
+          {!readOnly && <HighlightTagList tags={tagChoices} />}
+          {choosingBeside && (
+            <BesideChooser
+              name={doc.note?.title || record.name}
+              fileKey={doc.fileKey}
+              files={() => api.listFileIndex(project.id).then((index) => [...index.files, ...index.others])}
+              onClose={() => setChoosingBeside(false)}
+              onSame={() => {
+                setChoosingBeside(false);
+                props.onBeside?.({
+                  kind: 'pair',
+                  left: record.id,
+                  right: record.id,
+                  versions: [],
+                  start: 'left',
+                  pages: { left: current, right: current },
+                });
+              }}
+              onFile={async (f) => {
+                try {
+                  const other = await api.openSourceFile(project.id, f.sourceId, f.fileRef);
+                  setChoosingBeside(false);
+                  props.onBeside?.({
+                    kind: 'pair',
+                    left: record.id,
+                    right: other,
+                    versions: [],
+                    start: 'left',
+                    pages: { left: current },
+                  });
+                } catch (err) {
+                  ctx.notify(errorText(err));
+                }
               }}
             />
           )}
@@ -2181,6 +2335,7 @@ function DocumentPane(
                 onPick={() => show(a.id, a.page)}
                 {...noteActions(a)}
                 where={picture ? 'the picture' : `${unit} ${a.page}`}
+                links={linksOf(a)}
                 thread={threadOf(
                   { kind: 'annotation', id: a.id },
                   a.resolved,
@@ -2216,6 +2371,7 @@ function DocumentPane(
                   onPick={() => showSaid(a.id, a.page, a.quote)}
                   {...noteActions(a)}
                   where={said(a.page, a.quote)}
+                  links={linksOf(a)}
                   thread={threadOf(
                     { kind: 'annotation', id: a.id },
                     a.resolved,

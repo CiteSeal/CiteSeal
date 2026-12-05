@@ -705,6 +705,76 @@ export interface Annotation {
   updatedAt?: string;
   /** Set when the thread under it is resolved. */
   resolved?: Resolution;
+  /** Words a person gave it to sort highlights by ("motive", "timeline"), as typed, each once. */
+  tags?: string[];
+}
+
+// ---------- Passages linked to each other ----------
+
+/**
+ * Two highlighted passages a person said belong together: a statement and the record that contradicts it, a clause and
+ * the email that relies on it. Each end is a highlight, so each passage is already checked against its page.
+ */
+export interface PassageLink {
+  id: string;
+  projectId: string;
+  /** The highlights at its two ends. */
+  from: string;
+  to: string;
+  /** Why they are linked, in a few words. */
+  note?: string;
+  by: string;
+  at: string;
+}
+
+/** One end of a passage link, as the screens show it: the highlight, and the document it is on. */
+export interface PassageEnd {
+  annotationId: string;
+  evidenceId: string;
+  fileName: string;
+  unit: 'page' | 'section' | 'frame' | 'sheet' | 'message';
+  page: number;
+  /** The highlighted words; empty for an area or a point. */
+  quote: string;
+  color: HighlightColor;
+  region?: boolean;
+  point?: number;
+}
+
+/** A passage link with both its ends. */
+export interface PassageLinkView extends PassageLink {
+  ends: [PassageEnd, PassageEnd];
+}
+
+// ---------- The board: highlights and notes laid out by hand ----------
+
+/** Where a card sits on a board, in the board's own units (pixels at full size), from its top left. */
+export interface BoardPlace {
+  x: number;
+  y: number;
+  /** Its width; left out, the usual width. */
+  w?: number;
+}
+
+/** A card on a board: a highlight brought onto it, a note written on it, or a box that groups cards under a heading. */
+export type BoardItem =
+  | ({ id: string; kind: 'excerpt'; annotationId: string } & BoardPlace)
+  | ({ id: string; kind: 'note'; text: string; color?: HighlightColor } & BoardPlace)
+  | ({ id: string; kind: 'group'; title: string; h: number } & BoardPlace);
+
+/**
+ * A board of a project: highlights from its documents and notes written beside them, laid out by hand and grouped, with
+ * the links between the passages drawn across it. A project has as many boards as people make.
+ */
+export interface Board {
+  id: string;
+  projectId: string;
+  name: string;
+  items: BoardItem[];
+  by: string;
+  at: string;
+  updatedAt?: string;
+  updatedBy?: string;
 }
 
 // ---------- Frames captured from a video ----------

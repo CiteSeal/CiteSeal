@@ -168,7 +168,21 @@ const annotation = shape({
   point: opt(shape({ x: num, y: num })),
   color: z.enum(HIGHLIGHT_COLORS),
   comment: text,
+  tags: opt(z.array(id).max(200)),
 });
+const boardItem = shape({
+  id: opt(id),
+  kind: z.enum(['excerpt', 'note', 'group']),
+  annotationId: opt(id),
+  text: opt(text),
+  title: opt(id),
+  color: opt(z.enum(HIGHLIGHT_COLORS)),
+  x: num,
+  y: num,
+  w: opt(num),
+  h: opt(num),
+});
+const boardItems = z.array(boardItem).max(5000);
 const threadTarget = shape({ kind: z.enum(['annotation', 'frame']), id });
 const reviewExtras = shape({
   pictures: opt(z.record(id, text)),
@@ -331,6 +345,14 @@ const ARGS: { [K in keyof Api]: z.ZodType[] } = {
   removeFrameGrab: [id, id],
   frameImage: [id, id],
   saveAnnotation: [id, annotation],
+  listHighlightTags: [id],
+  listPassageLinks: [id, opt(z.array(id).max(100_000))],
+  linkPassages: [id, id, id, opt(text)],
+  unlinkPassages: [id, id],
+  listBoards: [id],
+  createBoard: [id, id, opt(boardItems)],
+  saveBoard: [id, shape({ id, name: opt(id), items: opt(boardItems) })],
+  deleteBoard: [id, id],
   removeAnnotation: [id, id],
   replyToThread: [id, threadTarget, text],
   editThreadReply: [id, id, text],

@@ -1,6 +1,10 @@
 import type { ReviewerProfile } from './personas';
 import type {
   Annotation,
+  Board,
+  BoardItem,
+  PassageLink,
+  PassageLinkView,
   UnreadPassage,
   DocumentPartsFound,
   PartToSplit,
@@ -455,9 +459,30 @@ export interface Api {
       point?: { x: number; y: number };
       color: HighlightColor;
       comment: string;
+      /** All its tags. Left out, the tags it has stay. */
+      tags?: string[];
     },
   ): Promise<Annotation>;
   removeAnnotation(projectId: string, annotationId: string): Promise<void>;
+  /** The tags given to the project's highlights, with how many highlights have each, most used first. */
+  listHighlightTags(projectId: string): Promise<{ tag: string; count: number }[]>;
+  /** The project's passage links with both their ends; with highlight ids, only the links that touch one of them. */
+  listPassageLinks(projectId: string, annotationIds?: string[]): Promise<PassageLinkView[]>;
+  /** Link two highlighted passages, saying why if wished. Owners and reviewers only. */
+  linkPassages(
+    projectId: string,
+    fromAnnotationId: string,
+    toAnnotationId: string,
+    note?: string,
+  ): Promise<PassageLink>;
+  unlinkPassages(projectId: string, linkId: string): Promise<void>;
+  /** The project's boards of highlights and notes, oldest first. */
+  listBoards(projectId: string): Promise<Board[]>;
+  /** Make a board, empty or with the cards given. */
+  createBoard(projectId: string, name: string, items?: BoardItem[]): Promise<Board>;
+  /** Change a board's name, or its cards (all of them, as laid out). */
+  saveBoard(projectId: string, input: { id: string; name?: string; items?: BoardItem[] }): Promise<Board>;
+  deleteBoard(projectId: string, boardId: string): Promise<void>;
   /** Reply in the thread under a highlight or a captured frame. Owners and reviewers only. */
   replyToThread(projectId: string, target: ThreadTarget, body: string): Promise<ThreadReply>;
   /** Change one's own reply. */
@@ -612,6 +637,9 @@ export const API_READS: ReadonlySet<keyof Api> = new Set<keyof Api>([
   'listCommunications',
   'listMissingDocuments',
   'listHighlights',
+  'listHighlightTags',
+  'listPassageLinks',
+  'listBoards',
   'lastCrossCheck',
   'crossCheckProgress',
   'listEvidence',

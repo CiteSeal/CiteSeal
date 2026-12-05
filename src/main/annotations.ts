@@ -4,8 +4,10 @@ import type { AccessInfo, EvidenceStore } from './evidence';
 import type { Store } from './store';
 import { isMarkdownName, markdownText, quoteAppears } from './extract';
 import { dropThread } from './threads';
+import { dropPassageLinks } from './passages';
 import { newId, now } from './util';
 import { squash } from '../shared/text';
+import { cleanTags } from '../shared/tags';
 import { readingOrder } from '../shared/scanOrder';
 import { lineText } from './forensics/layout';
 
@@ -55,6 +57,8 @@ export interface AnnotationInput {
   point?: { x: number; y: number };
   color?: HighlightColor;
   comment?: string;
+  /** Its tags, all of them. Left out, the tags it has stay. */
+  tags?: string[];
 }
 
 /** An area must be on the page and big enough to see. Kept to four decimals, enough for any page. */
@@ -158,6 +162,7 @@ export async function saveAnnotation(
     );
   const existing = input.id ? db.annotations.find((a) => a.id === input.id && a.projectId === project.id) : undefined;
   if (input.id && !existing) throw new Error('That highlight no longer exists.');
+  const tags = input.tags ? cleanTags(input.tags) : (existing?.tags ?? []);
   const annotation: Annotation = {
     id: existing?.id ?? newId('ann'),
     projectId: project.id,
@@ -176,6 +181,7 @@ export async function saveAnnotation(
     ...(existing ? { updatedAt: now() } : {}),
     // Resolving is its own step; changing the color or comment leaves the thread as it was.
     ...(existing?.resolved ? { resolved: existing.resolved } : {}),
+    ...(tags.length ? { tags } : {}),
   };
   db.annotations = [...db.annotations.filter((a) => a.id !== annotation.id), annotation];
   if (annotation.point) db.pointsUsed[rec.id] = Math.max(db.pointsUsed[rec.id] ?? 0, annotation.point.n);
@@ -195,6 +201,7 @@ export async function saveAnnotation(
       ...(region ? { region } : {}),
       ...(annotation.point ? { point: annotation.point } : {}),
       comment: annotation.comment,
+      ...(tags.length ? { tags } : {}),
       ...(origin
         ? { originEvidenceId: origin.evidenceId, originName: origin.name, originPage: origin.page ?? null }
         : {}),
@@ -215,6 +222,8 @@ export function removeAnnotation(
   if (!gone) return;
   db.annotations = db.annotations.filter((a) => a.id !== annotationId);
   const replies = dropThread(deps.store, project.id, { kind: 'annotation', id: annotationId });
+  // A link to a passage that is no longer marked goes with it; what it joined stays in the log.
+  const links = dropPassageLinks(deps.store, project.id, annotationId);
   deps.store.save();
   // The words and the comment stay in the log: removing a highlight does not erase that it was made.
   deps.audit.append({
@@ -230,6 +239,8 @@ export function removeAnnotation(
       ...(gone.point ? { point: gone.point } : {}),
       comment: gone.comment,
       ...(replies ? { replies } : {}),
+      ...(links ? { links } : {}),
+      ...(gone.tags?.length ? { tags: gone.tags } : {}),
       madeBy: gone.by,
     },
   });

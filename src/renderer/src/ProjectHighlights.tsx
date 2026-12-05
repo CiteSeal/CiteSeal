@@ -47,11 +47,13 @@ const orderStore = {
   },
 };
 
-/** What narrows the list: any of a color, a file, who marked, and words. */
+/** What narrows the list: any of a color, a file, who marked, a tag, and words. */
 interface Narrowing {
   color: HighlightColor | null;
   file: string;
   who: Who;
+  /** A tag the highlight has; empty for any. */
+  tag: string;
   tests: RegExp[];
 }
 const passes = (h: HighlightEntry, by: Narrowing): boolean => {
@@ -59,7 +61,8 @@ const passes = (h: HighlightEntry, by: Narrowing): boolean => {
   if (by.file && h.evidenceId !== by.file) return false;
   const ai = h.by.startsWith('agent:');
   if (by.who === 'ai' ? !ai : by.who === 'people' ? ai : by.who && h.by !== by.who) return false;
-  return by.tests.every((re) => re.test(h.quote) || re.test(h.comment));
+  if (by.tag && !(h.tags ?? []).includes(by.tag)) return false;
+  return by.tests.every((re) => re.test(h.quote) || re.test(h.comment) || (h.tags ?? []).some((t) => re.test(t)));
 };
 
 /**
@@ -198,6 +201,25 @@ export function HighlightsTab({
   const [manual, setManual] = useState<string[] | null>(() => orderStore.read(project.id).manual);
   useEffect(() => orderStore.write(project.id, order, manual), [project.id, order, manual]);
   const [who, setWho] = useState<Who>('');
+  const [tag, setTag] = useState('');
+  /** How many passages each highlight is linked to. */
+  const [linkCounts, setLinkCounts] = useState<Map<string, number>>(new Map());
+  useEffect(() => {
+    if (!highlights) return;
+    let gone = false;
+    void api.listPassageLinks(project.id).then(
+      (links) => {
+        if (gone) return;
+        const n = new Map<string, number>();
+        for (const l of links ?? []) for (const id of [l.from, l.to]) n.set(id, (n.get(id) ?? 0) + 1);
+        setLinkCounts(n);
+      },
+      () => {},
+    );
+    return () => {
+      gone = true;
+    };
+  }, [project.id, highlights]);
   const [words, setWords] = useState('');
   const wordsBox = useRef<HTMLInputElement>(null);
   const typed = useDeferredValue(words);
@@ -225,9 +247,15 @@ export function HighlightsTab({
   // choosing it would show.
   const tests = useMemo(() => terms.map((t) => new RegExp(termPattern(t), 'iu')), [terms]);
   const scoped = useMemo(
-    () => all.filter((h) => passes(h, { color: null, file, who, tests })),
-    [all, file, who, tests],
+    () => all.filter((h) => passes(h, { color: null, file, who, tag, tests })),
+    [all, file, who, tag, tests],
   );
+  /** Each tag given to a highlight, with how many have it, most used first, for the Tag menu. */
+  const tagChoices = useMemo(() => {
+    const n = new Map<string, number>();
+    for (const h of all) for (const t of h.tags ?? []) n.set(t, (n.get(t) ?? 0) + 1);
+    return [...n].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  }, [all]);
   const colorCounts = useMemo(() => {
     const counts = new Map<HighlightColor, number>();
     for (const h of scoped) counts.set(h.color, (counts.get(h.color) ?? 0) + 1);
@@ -291,7 +319,7 @@ export function HighlightsTab({
     highlights !== null,
   );
 
-  const narrow = (next: { color?: HighlightColor | null; file?: string; who?: Who; words?: string }) => {
+  const narrow = (next: { color?: HighlightColor | null; file?: string; who?: Who; tag?: string; words?: string }) => {
     setLimit(ROWS_AT_ONCE);
     if ('color' in next) {
       // Choosing a color draws the marks again, left to right, like a highlighter: only after a choice, never on arrival.
@@ -300,11 +328,12 @@ export function HighlightsTab({
     }
     if (next.file !== undefined) setFile(next.file);
     if (next.who !== undefined) setWho(next.who);
+    if (next.tag !== undefined) setTag(next.tag);
     if (next.words !== undefined) setWords(next.words);
   };
   /** Every highlight again, with the place to type in ready: the button that did it is gone, so focus cannot stay on it. */
   const clear = () => {
-    narrow({ color: null, file: '', who: '', words: '' });
+    narrow({ color: null, file: '', who: '', tag: '', words: '' });
     wordsBox.current?.focus();
   };
   /**
@@ -367,10 +396,10 @@ export function HighlightsTab({
   if (highlights.length === 0) {
     return <FirstHighlights goFiles={goFiles} />;
   }
-  const narrowed = color !== null || file !== '' || who !== '' || terms.length > 0;
+  const narrowed = color !== null || file !== '' || who !== '' || tag !== '' || terms.length > 0;
   // With nothing to show: what was asked for, in words, and each single choice that, let go, would show something.
   const nothing = groups.length === 0;
-  const asked = { color, file, who, tests };
+  const asked = { color, file, who, tag, tests };
   const without = (drop: Partial<Narrowing>) => all.filter((h) => passes(h, { ...asked, ...drop })).length;
   const ways = !nothing
     ? []
@@ -378,11 +407,13 @@ export function HighlightsTab({
         color && { n: without({ color: null }), label: 'in any color', go: () => narrow({ color: null }) },
         terms.length > 0 && { n: without({ tests: [] }), label: 'with any words', go: () => narrow({ words: '' }) },
         who && { n: without({ who: '' }), label: 'marked by anyone', go: () => narrow({ who: '' }) },
+        tag && { n: without({ tag: '' }), label: 'with any tag', go: () => narrow({ tag: '' }) },
         file && { n: without({ file: '' }), label: 'in every file', go: () => narrow({ file: '' }) },
       ].filter((w): w is { n: number; label: string; go(): void } => Boolean(w) && (w as { n: number }).n > 0);
   const askedFor = [
     who === 'ai' ? 'by the AI assistant' : who === 'people' ? 'by people' : who ? `by ${by(who)}` : '',
     file ? `in ${fileChoices.find((f) => f.id === file)?.name ?? 'that file'}` : '',
+    tag ? `tagged “${tag}”` : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -395,7 +426,7 @@ export function HighlightsTab({
             ref={wordsBox}
             type="search"
             aria-label="Filter the highlights by their words"
-            placeholder="Filter by words in a quote or comment"
+            placeholder="Filter by words in a quote, comment or tag"
             value={words}
             onChange={(e) => narrow({ words: e.target.value })}
           />
@@ -423,6 +454,18 @@ export function HighlightsTab({
                   ]
                 : []),
               ...(markers.length > 1 ? markers.map((m) => ({ value: m.id, label: m.name })) : []),
+            ]}
+          />
+        )}
+        {tagChoices.length > 0 && (
+          <Picker
+            className={`fit${tag ? ' set' : ''}`}
+            aria-label="Tag"
+            value={tag}
+            onChange={(v) => narrow({ tag: v })}
+            options={[
+              { value: '', label: 'Any tag', quiet: true },
+              ...tagChoices.map(([t, n]) => ({ value: t, label: `${t} (${n})` })),
             ]}
           />
         )}
@@ -605,6 +648,15 @@ export function HighlightsTab({
                           <Marked text={h.comment} terms={terms} />
                         </span>
                       )}
+                      {(h.tags ?? []).length > 0 && (
+                        <span className="tag-cell hl-tags" aria-label="Tags">
+                          {h.tags!.map((t) => (
+                            <span key={t} className={`chip${t === tag ? ' on' : ''}`}>
+                              <Marked text={t} terms={terms} />
+                            </span>
+                          ))}
+                        </span>
+                      )}
                       <span className="muted small">
                         {h.by.startsWith('agent:') && (
                           <>
@@ -621,6 +673,9 @@ export function HighlightsTab({
                         · {h.unit} {h.page} · {by(h.by)} · {fmtDate(h.updatedAt ?? h.at)}
                         {h.origin && <> · on a copy of {h.origin.name}</>}
                         {h.replies > 0 && <> · {count(h.replies, 'reply', 'replies')}</>}
+                        {(linkCounts.get(h.id) ?? 0) > 0 && (
+                          <> · linked to {count(linkCounts.get(h.id)!, 'passage', 'passages')}</>
+                        )}
                         {h.resolved && <> · resolved</>}
                       </span>
                     </button>

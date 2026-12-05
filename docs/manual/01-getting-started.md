@@ -158,7 +158,7 @@ sent to that model.
   A column made narrower than what it holds cuts it short rather than letting it run into the next column. The
   Files list keeps the widths you give its columns, for each project, on this computer; other tables go back to their
   own widths when you leave them.
-- **A project:** tabs for Sessions, Files, Highlights, Findings, Chronology, Review, People, Sources and Automated
+- **A project:** tabs for Sessions, Files, Highlights, Board, Findings, Chronology, Review, People, Sources and Automated
   checks, plus a **⋯** menu at the top right with **Edit project**, **Project settings** (its models, its team and its
   audit log), **Export review…** and, for an owner, **Delete project…**. The same menu opens from **⋮** beside
   each project in the sidebar.

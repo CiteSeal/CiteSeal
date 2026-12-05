@@ -77,6 +77,33 @@ page over a part is not copied to the part.
 A highlight is tied to the page and the exact words, and is refused if those words are not on that page. Finding
 quotes are held to the same rule, and it applies to the assistant's highlights too.
 
+## Tags
+
+Give a highlight words to sort it by, such as "alibi" or "payments", with the **+ tag** box on its card in the panel:
+type a tag and press Enter, or separate several with commas. Tags already given to the project's highlights are
+offered as you type. Tags are kept in lower case, each once, up to 20 on a highlight. Press the **×** on a tag to take
+it off. Changing a highlight's color or comment keeps its tags. On the **Highlights** tab the **Tag** menu shows only
+the highlights with one tag, and the word filter finds tags as well as quotes and comments. Tags are shared with the
+project's members and written to the audit log with the highlight. A file's own tags (on the Files tab) are separate.
+
+## Linked passages
+
+Two passages that belong together, such as a statement and the record that contradicts it, can be linked. Both must
+be highlighted first: a link joins two highlights, so each end is a passage already checked against its page.
+
+1. On a highlight's card in the panel, press **Link to another passage**.
+2. Under **The other passage**, type some of its words, its document's name, its comment or a tag, and choose it from
+   the list. Any highlight in the project can be chosen, in any document.
+3. Under **Why (optional)**, say how they relate, for example "contradicts". Press **Link**.
+
+The link is listed under both highlights, each naming the other passage, where it is ("phone.xlsx, page 1") and why.
+Press the passage to open it at its page. The columns button beside it shows the two passages
+[side by side](03-files.md#any-two-documents-side-by-side), each at its page. The **×** takes the link away, with
+**Undo** on the notice for a few seconds. Two passages can be linked once. Removing a highlight removes its links too.
+On the **Highlights** tab a highlight says how many passages it is linked to. Owners and reviewers make and remove
+links; viewers see them. Links are shared with the project's members, and making or removing one is written to the
+audit log with the words at both ends.
+
 ## Every highlight in the project
 
 ![The Highlights tab: the word filter, the file picker and the colors with their counts, the count of highlights with the order under them, and one document with a highlighted area of a page](../screens/highlights.png)
@@ -88,8 +115,8 @@ Click one to open its document at that page; click a document's name to open it 
 five lines is cut short here with an ellipsis, and shown whole while you filter by words; its document always shows it
 whole.
 
-Above the list are the filters. Type in **Filter by words in a quote or comment** to show only the highlights with
-those words; each word typed must be in the quote or the comment, and is underlined where it occurs. The file picker
+Above the list are the filters. Type in **Filter by words in a quote, comment or tag** to show only the highlights with
+those words; each word typed must be in the quote, the comment or a tag, and is underlined where it occurs. The file picker
 is the same as the audit log's: type part of a file's name and choose it from the list (each file shows how many
 highlights it has) to show only that file; Escape closes the list, and again clears the choice. **Marked by** shows
 only what people marked, only what the assistant marked, or one member's own highlights; it appears when the
@@ -119,3 +146,36 @@ the tab says what was asked for ("No pink highlights by the AI assistant with �
 of one filter would show, such as **1 in any color** or **3 marked by anyone**; press one to let that filter go.
 
 ![An area highlight drawn around a trial exhibit sticker, listed in the panel as "An area of the page" with its comment](../screens/area-highlight.png)
+
+## The board
+
+The **Board** tab lays out highlights from any of the project's documents beside one another, with notes of your own
+and boxes to group them, the way you would on a table. A project can have several boards; each has a name.
+
+![The board: a statement's highlight in a group headed "Where he says he was", two highlights from phone records beside it, one joined to it by a dashed line labeled "contradicts", and a note under them](../screens/board.png)
+
+- **Making a board.** Press **Make a board** the first time, and **New board** after that. Press the pencil beside a
+  board's name to rename it, and the menu beside it to choose which board is shown when there is more than one. The bin
+  deletes the board, after asking: the highlights on it stay in their documents.
+- **Putting highlights on it.** The list at the left is every highlight in the project; type in **Words, document or
+  tag** to narrow it. Drag a highlight onto the board, or press **+** beside it to put it near the top left of what is
+  in view. A highlight already on the board is greyed in the list; its eye button shows where it is. A highlight is on
+  a board once.
+- **Each card** shows the quoted words in the highlight's color, its comment and tags, and where it is ("statement.pdf,
+  page 2"): press that to open the document at the passage. The **×** takes the card off the board; the highlight
+  stays. A card whose highlight was removed says so and can be taken off.
+- **Notes.** **Note** in the bar adds a card to write on. What you write is kept when you leave the box. The dots color
+  a note; press the color again for none.
+- **Groups.** **Group** adds a box with a heading. Drag its heading to move it and every card whose top left corner is
+  inside it; drag its bottom right corner to size it. The **×** on a group removes the box and leaves its cards.
+- **Moving cards.** Drag a card by the strip along its top. With the keyboard, tab to that strip (or a group's
+  heading) and press the arrow keys; hold Shift for larger steps. The new place is kept a moment after you stop.
+- **Linking on the board.** Press the link button on a card, then the card of the other passage. The two are
+  [linked](#linked-passages) as from the document screen, and a dashed line joins them, labeled with why when a reason
+  was given. Esc or **Cancel** stops. A line is drawn between any two linked passages that are both on the board.
+
+Owners and reviewers change boards; viewers see them without the controls. Boards are shared with the project's
+members. When two people move cards on the same board at once, the board as last saved is the one kept. Every change is
+written to the audit log: what was brought on or taken off, notes written, changed or removed (with their words),
+groups made or removed, and how many cards were moved. A card holds no words of its own: it shows its highlight, so
+what it quotes is what the highlight quotes.

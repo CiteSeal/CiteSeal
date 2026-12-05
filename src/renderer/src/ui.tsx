@@ -495,6 +495,21 @@ const ICONS = {
   ),
   hash: <path d="M9 4L7 20M17 4l-2 16M4.5 9h16M3.5 15h16" />,
   list: <path d="M8.5 6.5h11M8.5 12h11M8.5 17.5h11M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01" />,
+  link: <path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1" />,
+  columns: (
+    <>
+      <rect x="3.5" y="5" width="17" height="14" rx="2" />
+      <path d="M12 5v14" />
+    </>
+  ),
+  board: (
+    <>
+      <rect x="3.5" y="4.5" width="7" height="6" rx="1.2" />
+      <rect x="13.5" y="4.5" width="7" height="9" rx="1.2" />
+      <rect x="3.5" y="13.5" width="7" height="6" rx="1.2" />
+      <path d="M10.5 7.5h3M17 13.5v3h-6.5" />
+    </>
+  ),
   graph: (
     <>
       <circle cx="6" cy="6.5" r="2.2" />

@@ -13,6 +13,7 @@ import { ChronologyTab } from './ProjectChronology';
 import { PeopleViews } from './Communications';
 import { ReviewTablesTab } from './ProjectReviewTables';
 import { HighlightsTab } from './ProjectHighlights';
+import { BoardTab } from './ProjectBoard';
 import { ProjectMenu } from './ProjectMenu';
 import { SourcesTab } from './ProjectSources';
 import { useProjectWork } from './useSessions';
@@ -23,6 +24,7 @@ const TABS = [
   'Sessions',
   'Files',
   'Highlights',
+  'Board',
   'Findings',
   'Chronology',
   'Review',
@@ -192,6 +194,16 @@ export function ProjectView({
               openDocument={openDocument}
               changed={closedViewer}
               goFiles={() => setTab('Files')}
+            />
+          )}
+          {tab === 'Board' && (
+            <BoardTab
+              ctx={ctx}
+              project={project}
+              readOnly={readOnly}
+              openDocument={openDocument}
+              changed={closedViewer}
+              goHighlights={() => setTab('Highlights')}
             />
           )}
           {tab === 'Findings' && (

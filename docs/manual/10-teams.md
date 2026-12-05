@@ -9,6 +9,7 @@ This chapter covers who can do what in a project, and how a team shares projects
 | Read projects they belong to, their findings, evidence and sessions | Yes (on one computer: all projects) | Yes | Yes |
 | Start sessions, send in shared sessions, confirm or reject findings, answers in review tables, facts in the chronology and entries in who's who; set up review tables | Yes | Yes | No |
 | Reply under highlights and captured frames, and resolve their threads | Yes | Yes | No |
+| Tag highlights, link passages, and make or change boards | Yes | Yes | No |
 | Make transcripts, and delete a transcript or text version that came out wrong ([chapter 3](03-files.md#deleting-a-transcript-or-text-version)) | Yes | Yes | No |
 | Connect their own cloud account, create a project | Yes | Yes | No |
 | Rename a project or change its description | Yes | Yes | No |
@@ -224,7 +225,7 @@ use your operating system's notification settings for CiteSeal.
 | Evidence records (file, version, fingerprint, who acquired it) | The copies of the documents |
 | The project's audit log, including every document access and model call | Your computer's private keys |
 | Sessions (read-only to teammates unless shared) | Passwords that open [documents saved with one](14-file-types.md#documents-saved-with-a-password-to-open) |
-| Highlights, captured frames and the replies under them | |
+| Highlights with their tags, linked passages, boards, captured frames and the replies under them | |
 
 On CiteSeal Cloud, the workspace's AI model setup, with its access key, is shared with the workspace's owners and
 reviewers, locked the same way (see [chapter 13](13-ai-models.md#the-workspace-setup)).

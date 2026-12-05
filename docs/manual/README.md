@@ -17,7 +17,7 @@ then setting up models, what the assistant can read in each kind of file, the li
 |---|---|
 | [2. Projects and sessions](02-projects-and-sessions.md) | Create a project, ask the assistant questions, answer its questions, follow its work and keep what it writes. |
 | [3. Files](03-files.md) | Browse, label, link and search every file, and read a document, video or recording on the document screen. |
-| [4. Highlights](04-highlights.md) | Mark passages and discuss them in comments, and see every highlight in the project. |
+| [4. Highlights](04-highlights.md) | Mark, tag and link passages, discuss them in comments, see every highlight in the project, and lay them out on a board. |
 | [5. Findings](05-findings.md) | Confirm or reject the assistant's findings, and write your own. |
 | [6. Chronology](06-chronology.md) | Build the record of what happened and when, each fact with the passage that shows it. |
 | [7. Review tables](07-review-tables.md) | Ask the same questions of many documents in a table, and check each answer. |

@@ -46,7 +46,13 @@ const model = record('ev_m', 'scan.pdf.transcript.md', {
 /** What the main process answers: every document here is shown as text, in two pages, so no PDF has to be drawn. */
 const setup = (
   made: EvidenceRecord[],
-  shown: { citations?: unknown[]; about?: unknown[]; findings?: unknown[] } = {},
+  shown: {
+    citations?: unknown[];
+    about?: unknown[];
+    findings?: unknown[];
+    annotations?: unknown[];
+    passageLinks?: unknown[];
+  } = {},
 ) => {
   const all = [original, ...made];
   const calls: unknown[][] = [];
@@ -55,6 +61,34 @@ const setup = (
       calls.push([name, ...args]);
       if (name === 'listFindings') return { ok: true, value: shown.findings ?? [] };
       if (name === 'listEvidence') return { ok: true, value: all };
+      if (name === 'listFileIndex')
+        return {
+          ok: true,
+          value: {
+            files: [
+              {
+                key: 'k',
+                name: 'scan.pdf',
+                path: '/Case/scan.pdf',
+                sourceId: 's',
+                fileRef: '/Case/scan.pdf',
+                tags: [],
+              },
+              {
+                key: 'k2',
+                name: 'letter.txt',
+                path: '/Case/letter.txt',
+                sourceId: 's',
+                fileRef: '/Case/letter.txt',
+                tags: [],
+              },
+            ],
+            others: [],
+          },
+        };
+      if (name === 'openSourceFile') return { ok: true, value: 'ev_2' };
+      if (name === 'listPassageLinks') return { ok: true, value: shown.passageLinks ?? [] };
+      if (name === 'listHighlightTags') return { ok: true, value: [] };
       if (name === 'viewDocument') {
         const r = all.find((e) => e.id === args[1])!;
         return {
@@ -65,7 +99,7 @@ const setup = (
             unit: 'page',
             sections: [`${r.name} first page`, `${r.name} second page`],
             ...(r.id === 'ev_1' ? { textVersionId: 'ev_t' } : {}),
-            annotations: [],
+            annotations: r.id === 'ev_1' ? (shown.annotations ?? []) : [],
             citations: r.id === 'ev_1' ? (shown.citations ?? []) : [],
             about: r.id === 'ev_1' ? (shown.about ?? []) : [],
             facts: [],
@@ -308,7 +342,7 @@ describe('a document beside its transcription', () => {
       within(menu)
         .getAllByRole('menuitem')
         .map((i) => i.textContent?.trim()),
-    ).toEqual(['Export…']);
+    ).toEqual(['Side by side…', 'Export…']);
     // The transcription has a menu of its own.
     expect(screen.getByRole('button', { name: 'More for the transcription' })).toBeTruthy();
   });
@@ -322,5 +356,88 @@ describe('a document beside its transcription', () => {
     expect(toggle.getAttribute('aria-pressed')).toBe('true');
     // The two have two pages each here, so there is nothing to explain.
     expect(screen.queryByRole('note')).toBeNull();
+  });
+});
+
+describe('any two documents side by side', () => {
+  const letter = record('ev_2', 'letter.txt');
+
+  it('shows one document twice, each pane scrolled on its own, from the Side by side button', async () => {
+    const { open } = setup([letter]);
+    open('ev_1');
+    await screen.findByText('scan.pdf first page');
+    fireEvent.click(screen.getByRole('button', { name: 'Side by side…' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'This document again' }));
+    const left = await screen.findByRole('region', { name: 'Left document' });
+    const right = await screen.findByRole('region', { name: 'Right document' });
+    await within(left).findByText('scan.pdf first page');
+    await within(right).findByText('scan.pdf first page');
+    expect(await screen.findByRole('heading', { name: 'scan.pdf, in two places' })).toBeTruthy();
+    // Two places in one document are not kept level unless asked.
+    expect(screen.getByRole('button', { name: 'Link scrolling' }).getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it("opens another of the project's files beside the document, chosen by name", async () => {
+    const { open, calls } = setup([letter]);
+    open('ev_1');
+    await screen.findByText('scan.pdf first page');
+    fireEvent.click(screen.getByRole('button', { name: 'Side by side…' }));
+    const box = await screen.findByRole('combobox', { name: 'Another document' });
+    await waitFor(() => expect((box as HTMLInputElement).disabled).toBe(false));
+    fireEvent.change(box, { target: { value: 'lett' } });
+    // The open document itself is not offered.
+    expect(screen.queryByRole('option', { name: /scan\.pdf/ })).toBeNull();
+    fireEvent.mouseDown(screen.getByRole('option', { name: /letter\.txt/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show side by side' }));
+    const right = await screen.findByRole('region', { name: 'Right document' });
+    await within(right).findByText('letter.txt first page');
+    expect(calls.some(([n, , , ref]) => n === 'openSourceFile' && ref === '/Case/letter.txt')).toBe(true);
+    expect(await screen.findByRole('heading', { name: 'scan.pdf beside letter.txt' })).toBeTruthy();
+  });
+
+  it("lists a highlight's linked passage, and shows the two side by side at their pages", async () => {
+    const mark = {
+      id: 'ann_1',
+      evidenceId: 'ev_1',
+      page: 1,
+      quote: 'scan.pdf first page',
+      color: 'yellow',
+      comment: '',
+      by: 'mem_1',
+      at: '2026-12-01T00:00:00Z',
+    };
+    const end = (annotationId: string, evidenceId: string, fileName: string, page: number, quote: string) => ({
+      annotationId,
+      evidenceId,
+      fileName,
+      unit: 'page',
+      page,
+      quote,
+      color: 'yellow',
+    });
+    const { open } = setup([letter], {
+      annotations: [mark],
+      passageLinks: [
+        {
+          id: 'plink_1',
+          projectId: 'prj_1',
+          from: 'ann_1',
+          to: 'ann_2',
+          note: 'contradicts',
+          by: 'mem_1',
+          at: '2026-12-01T00:00:00Z',
+          ends: [
+            end('ann_1', 'ev_1', 'scan.pdf', 1, 'scan.pdf first page'),
+            end('ann_2', 'ev_2', 'letter.txt', 2, 'letter.txt second page'),
+          ],
+        },
+      ],
+    });
+    open('ev_1');
+    const links = await screen.findByRole('list', { name: 'Linked passages' });
+    expect(within(links).getByText('letter.txt, page 2 · contradicts')).toBeTruthy();
+    fireEvent.click(within(links).getByRole('button', { name: 'Show beside this: letter.txt, page 2' }));
+    const right = await screen.findByRole('region', { name: 'Right document' });
+    await within(right).findByText('letter.txt second page');
   });
 });

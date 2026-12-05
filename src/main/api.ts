@@ -37,6 +37,7 @@ import { factMethods } from './api/facts';
 import { reviewTableMethods } from './api/reviewTables';
 import { peopleMethods } from './api/people';
 import { exportMethods } from './api/exports';
+import { passageMethods } from './api/passages';
 
 // The composition root of the API the app's screens call. The helpers and state the methods share are
 // built in api/context.ts; the methods themselves, grouped by subject, are in the other files of api/.
@@ -128,6 +129,7 @@ export function createApi(deps: ApiDeps): Api {
     ...peopleMethods(ctx),
     ...exportMethods(ctx),
     ...meaningSearchMethods(ctx),
+    ...passageMethods(ctx),
   };
   ctx.api = api;
   // Whatever this computer changes may change what the server holds, so the next screen fetches before

@@ -511,7 +511,7 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
     case 'chronology.export':
       return `${who} exported the chronology as ${str(d.format) === 'csv' ? 'a CSV file' : str(d.format) === 'docx' ? 'a Word document' : 'a PDF'} (SHA-256 ${hash(d.sha256)}).`;
     case 'annotation.save':
-      return `${who} ${d.edited ? 'changed' : 'added'} a ${str(d.color) ?? ''} highlight on page ${num(d.page) ?? '?'} of ${doc(d.evidenceId, d.name)}: ${d.point ? `point ${num((d.point as { n?: number }).n) ?? ''}`.trim() : d.region ? 'an area of the page' : q(short(str(d.quote) ?? ''))}${str(d.comment) ? `, with the comment ${q(short(str(d.comment)!))}` : ''}.`.replace(
+      return `${who} ${d.edited ? 'changed' : 'added'} a ${str(d.color) ?? ''} highlight on page ${num(d.page) ?? '?'} of ${doc(d.evidenceId, d.name)}: ${d.point ? `point ${num((d.point as { n?: number }).n) ?? ''}`.trim() : d.region ? 'an area of the page' : q(short(str(d.quote) ?? ''))}${str(d.comment) ? `, with the comment ${q(short(str(d.comment)!))}` : ''}${list(d.tags).length ? `, tagged ${series(list(d.tags).map((t) => q(String(t))))}` : ''}.`.replace(
         'a  highlight',
         'a highlight',
       );
@@ -546,6 +546,47 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
       return `${who} linked ${q(str(d.fromName) ?? 'a file')} to ${q(str(d.toName) ?? 'a file')} as ${q(str(d.relation) ?? 'related')}.`;
     case 'file.unlink':
       return `${who} removed a ${q(str(d.relation) ?? '')} link between two files.`;
+    case 'passage.link':
+    case 'passage.unlink': {
+      const end = (x: unknown) => {
+        const e2 = (x ?? {}) as D;
+        const what = e2.point
+          ? `point ${num(e2.point) ?? ''}`.trim()
+          : e2.region
+            ? 'an area'
+            : str(e2.quote)
+              ? q(short(str(e2.quote)!, 60))
+              : 'a passage';
+        return e2.evidenceId
+          ? `${what} on page ${num(e2.page) ?? '?'} of ${doc(e2.evidenceId)}`
+          : 'a highlight since removed';
+      };
+      const why = str(d.note) ? `, because ${q(short(str(d.note)!))}` : '';
+      return e.action === 'passage.link'
+        ? `${who} linked ${end(d.from)} to ${end(d.to)}${why}.`
+        : `${who} removed the link between ${end(d.from)} and ${end(d.to)}.`;
+    }
+    case 'board.create':
+    case 'board.save':
+    case 'board.delete': {
+      const name = q(str(d.name) ?? 'a board');
+      if (e.action === 'board.delete') return `${who} deleted the board ${name}.`;
+      const n = (k: string) => num(d[k]) ?? 0;
+      const parts = [
+        str(d.renamedFrom) && `renamed it from ${q(str(d.renamedFrom)!)}`,
+        list(d.highlightsAdded).length && `brought on ${plural(list(d.highlightsAdded).length, 'highlight')}`,
+        list(d.highlightsRemoved).length && `took off ${plural(list(d.highlightsRemoved).length, 'highlight')}`,
+        n('notesAdded') && `wrote ${plural(n('notesAdded'), 'note')}`,
+        n('notesRemoved') && `removed ${plural(n('notesRemoved'), 'note')}`,
+        n('groupsAdded') && `made ${plural(n('groupsAdded'), 'group')}`,
+        n('groupsRemoved') && `removed ${plural(n('groupsRemoved'), 'group')}`,
+        n('edited') && `changed ${plural(n('edited'), 'note or heading', 'notes or headings')}`,
+        n('moved') && `moved ${plural(n('moved'), 'card')}`,
+      ].filter(Boolean) as string[];
+      if (e.action === 'board.create')
+        return `${who} made the board ${name}${parts.length ? ` and ${series(parts)}` : ''}.`;
+      return `${who} changed the board ${name}${parts.length ? `: ${series(parts)}` : ''}.`;
+    }
     default:
       return `${who}: ${e.action}.`;
   }

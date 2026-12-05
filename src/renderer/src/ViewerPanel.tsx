@@ -22,6 +22,7 @@ import { sayDate } from './filesShared';
 import { draftInput, draftReady, EMPTY_DRAFT, type FactDraft, FactFields } from './FactFields';
 import { Picker } from './Picker';
 import { FileCombo } from './FileFilter';
+import { HighlightTags } from './HighlightTags';
 
 /** A frame's point is yellow until it is given a color. */
 const colorOf = (n: { color?: HighlightColor }): HighlightColor => n.color ?? 'yellow';
@@ -834,10 +835,12 @@ export function Note(props: {
   /** What an area highlight is an area of: "page", or "picture" on a picture file. */
   areaOf?: string;
   onPick(): void;
-  onSave(patch: { comment?: string; color?: HighlightColor }): void;
+  onSave(patch: { comment?: string; color?: HighlightColor; tags?: string[] }): void;
   onRemove(): void;
   /** The replies under it. */
   thread?: ReactNode;
+  /** The passages it is linked to, and the way to link it to another. */
+  links?: ReactNode;
 }) {
   const { a } = props;
   const [comment, setComment] = useState(a.comment);
@@ -913,7 +916,14 @@ export function Note(props: {
           , page {a.markedOn.page}
         </span>
       )}
+      <HighlightTags
+        tags={a.tags ?? []}
+        of={`the highlight on ${props.where}`}
+        readOnly={props.readOnly}
+        onChange={(tags) => props.onSave({ tags })}
+      />
       {props.thread}
+      {props.links}
       {!props.readOnly && (
         <div className="hl-note-tools">
           <Swatches

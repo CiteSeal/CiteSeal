@@ -71,8 +71,14 @@ export function barRoom(width: number, chooser: boolean): string {
 /** The same, for the right pane when it has a list to choose a transcription from, which wants room to be read. */
 const ONE_ROW_CHOOSER = 620;
 
-/** A document beside its transcription: two document screens, a divider between them, scrolling that keeps them level. */
+/**
+ * Two document screens and a divider between them: a document beside its transcription, scrolled together; or, as
+ * `pair`, any two documents, or one document twice, each scrolled on its own until they are linked.
+ */
 export function SideBySide(props: {
+  mode?: 'version' | 'pair';
+  /** A pair that is one document shown twice. */
+  same?: boolean;
   /** The side the person started from: its details are shown first. */
   start: Side;
   /** The versions the right pane can show, and the one it shows now. */
@@ -89,7 +95,9 @@ export function SideBySide(props: {
 }) {
   const [split, setSplit] = useState(() => storedSplit(recall(KEY)));
   const [active, setActive] = useState<Side>(props.start);
-  const [linked, setLinked] = useState(true);
+  const pairMode = props.mode === 'pair';
+  // Two different documents rarely match page for page; one document twice is shown to see two places at once.
+  const [linked, setLinked] = useState(!pairMode);
   const [panel, setPanel] = useState(() => {
     // Two panes and a panel need room: in a window not wide, the details start put away and open when something is marked.
     if (typeof matchMedia === 'function' && !matchMedia('(min-width: 1400px)').matches) return false;
@@ -161,7 +169,9 @@ export function SideBySide(props: {
 
   const narrow = width < NARROW;
   const tight = width < TIGHT;
-  const names = { left: 'the original', right: 'the transcription' } as const;
+  const names = pairMode
+    ? ({ left: 'the left document', right: 'the right document' } as const)
+    : ({ left: 'the original', right: 'the transcription' } as const);
   const embedded = (side: Side): Embedded => ({
     side,
     role: names[side],
@@ -177,8 +187,17 @@ export function SideBySide(props: {
   });
   const close = (side: Side) => props.onClosePane(side, pageOf(side === 'left' ? 'right' : 'left'));
   const current = props.versions.find((v) => v.id === props.right);
-  /** The screen is named for the original: its title when it has one, else its file name. */
-  const name = facts.left?.title || 'The original beside its transcription';
+  /**
+   * The screen is named for the original: its title when it has one, else its file name. Two documents are named for
+   * both, and one document shown twice for itself.
+   */
+  const name = pairMode
+    ? facts.left && facts.right
+      ? props.same
+        ? `${facts.left.title}, in two places`
+        : `${facts.left.title} beside ${facts.right.title}`
+      : 'Two documents side by side'
+    : facts.left?.title || 'The original beside its transcription';
   const heading = useRef<HTMLHeadingElement>(null);
   /** The name is cut short by the window: the whole of it is in a tooltip then, and not otherwise. */
   const [cut, setCut] = useState(false);
@@ -196,7 +215,7 @@ export function SideBySide(props: {
   const note =
     matched === 'share'
       ? 'These have different numbers of pages, so scrolling keeps to how far through each you are.'
-      : matched === 'marks'
+      : matched === 'marks' && !pairMode
         ? 'The transcription has more pages, so scrolling follows its “page n of the original” lines.'
         : null;
 
@@ -208,9 +227,11 @@ export function SideBySide(props: {
   const identity = (side: Side) => {
     const mine = facts[side];
     if (!mine) return null;
-    const made = side === 'right' && mine.madeBy;
+    const made = !pairMode && side === 'right' && mine.madeBy;
     return (
-      <InfoPop label={`About the ${side === 'left' ? 'original' : 'transcription'} file`}>
+      <InfoPop
+        label={`About the ${pairMode ? `${side} document's` : side === 'left' ? 'original' : 'transcription'} file`}
+      >
         <dl className="tip-facts">
           <dt>File</dt>
           <dd>{mine.name}</dd>
@@ -241,9 +262,13 @@ export function SideBySide(props: {
   };
 
   const bar = (side: Side) => (
-    <div className={`sbs-bar ${barRoom(paneWidth(side), side === 'right' && props.versions.length > 1)}`}>
+    <div className={`sbs-bar ${barRoom(paneWidth(side), !pairMode && side === 'right' && props.versions.length > 1)}`}>
       <div className="sbs-lead">
-        {side === 'left' ? (
+        {pairMode ? (
+          <span className="sbs-tag" title={facts[side]?.name}>
+            {facts[side]?.title ?? (side === 'left' ? 'Left' : 'Right')}
+          </span>
+        ) : side === 'left' ? (
           <span className="sbs-tag">Original</span>
         ) : props.versions.length > 1 ? (
           <Picker aria-label="Transcription shown" value={props.right} onChange={(v) => props.onRight(v)}>
@@ -279,7 +304,7 @@ export function SideBySide(props: {
       ref={root}
       className={`viewer sbs${props.standalone ? ' standalone' : ''}${tight ? ' tight' : ''}`}
       role="group"
-      aria-label="The original beside its transcription"
+      aria-label={pairMode ? 'Two documents side by side' : 'The original beside its transcription'}
     >
       <header className="viewer-head">
         {props.standalone ? null : (
@@ -329,8 +354,8 @@ export function SideBySide(props: {
           <h2 className="display">This window is too narrow for two documents</h2>
           <p className="muted">Make it wider to see them side by side, or close one of them.</p>
           <div className="row">
-            <button onClick={() => close('left')}>Close the original</button>
-            <button onClick={() => close('right')}>Close the transcription</button>
+            <button onClick={() => close('left')}>Close {names.left}</button>
+            <button onClick={() => close('right')}>Close {names.right}</button>
           </div>
         </div>
       )}
@@ -349,7 +374,15 @@ export function SideBySide(props: {
             <Fragment key={side}>
               <section
                 className={`sbs-pane ${side}${active === side ? ' active' : ''}`}
-                aria-label={side === 'left' ? 'Original' : 'Transcription'}
+                aria-label={
+                  pairMode
+                    ? side === 'left'
+                      ? 'Left document'
+                      : 'Right document'
+                    : side === 'left'
+                      ? 'Original'
+                      : 'Transcription'
+                }
                 onPointerDownCapture={() => setActive(side)}
                 onFocusCapture={() => setActive(side)}
               >

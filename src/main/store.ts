@@ -4,6 +4,8 @@ import { DatabaseSync } from 'node:sqlite';
 import type {
   TriageReport,
   Annotation,
+  Board,
+  PassageLink,
   BatchJob,
   Chat,
   FrameGrab,
@@ -56,6 +58,8 @@ const ROWS: Partial<Record<keyof Db, string>> = {
   fileLinks: 'id',
   tableDismissals: 'id',
   annotations: 'id',
+  passageLinks: 'id',
+  boards: 'id',
   frameGrabs: 'id',
   threadReplies: 'id',
   batchJobs: 'id',
@@ -84,6 +88,10 @@ export interface Db {
   /** Tables a person said are not tables, one row each (see `TableDismissal`). */
   tableDismissals: TableDismissal[];
   annotations: Annotation[];
+  /** Highlighted passages linked to each other. */
+  passageLinks: PassageLink[];
+  /** Each project's boards of highlights and notes. */
+  boards: Board[];
   frameGrabs: FrameGrab[];
   /** Replies in the threads under highlights and captured frames. */
   threadReplies: ThreadReply[];
@@ -157,6 +165,8 @@ function defaults(): Db {
     fileLinks: [],
     tableDismissals: [],
     annotations: [],
+    passageLinks: [],
+    boards: [],
     frameGrabs: [],
     threadReplies: [],
     batchJobs: [],

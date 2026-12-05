@@ -1,0 +1,766 @@
+import {
+  type PointerEvent as ReactPointerEvent,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import type { Board, BoardItem, HighlightColor, HighlightEntry, PassageLinkView, Project } from '../../shared/types';
+import { HIGHLIGHT_COLORS } from '../../shared/types';
+import { clip, errorText } from '../../shared/text';
+import { api, onProjectChanged } from './api';
+import type { Ctx } from './App';
+import { endOf, passagePlace, passageWords } from './PassageLinks';
+import { Picker } from './Picker';
+import { recall, remember } from './remembered';
+import { ConfirmButton, count, Empty, Icon, Loading } from './ui';
+
+// The Board tab: a project's highlights and notes laid out by hand, grouped, with the links between passages drawn.
+
+/** The usual width of a card, and the size a new group starts at. */
+const CARD_W = 260;
+const GROUP = { w: 560, h: 380 };
+/** How far an arrow key moves a card, and with Shift. */
+const STEP = 10;
+const BIG_STEP = 50;
+/** Room left past the cards furthest out, to drop more there. */
+const MARGIN = 600;
+const DRAG_TYPE = 'application/x-citeseal-highlight';
+
+type Excerpt = Extract<BoardItem, { kind: 'excerpt' }>;
+type Group = Extract<BoardItem, { kind: 'group' }>;
+
+const newId = () => `card_${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36)}`;
+const widthOf = (i: BoardItem) => i.w ?? (i.kind === 'group' ? GROUP.w : CARD_W);
+const boardKey = (projectId: string) => `citeseal:board:${projectId}`;
+
+/** The cards whose corner is inside a group: they move with it. */
+function inside(g: Group, items: BoardItem[]): string[] {
+  const w = widthOf(g);
+  return items
+    .filter((i) => i.id !== g.id && i.kind !== 'group' && i.x >= g.x && i.x < g.x + w && i.y >= g.y && i.y < g.y + g.h)
+    .map((i) => i.id);
+}
+
+export function BoardTab(props: {
+  ctx: Ctx;
+  project: Project;
+  readOnly: boolean;
+  openDocument(evidenceId: string, page?: number, quote?: string): void;
+  /** Counts each time the document screen is closed: highlights may have changed there. */
+  changed: number;
+  goHighlights(): void;
+}) {
+  const { ctx, project, readOnly } = props;
+  const [boards, setBoards] = useState<Board[] | null>(null);
+  const [highlights, setHighlights] = useState<HighlightEntry[]>([]);
+  const [links, setLinks] = useState<PassageLinkView[]>([]);
+  const [boardId, setBoardId] = useState(() => recall(boardKey(project.id)) ?? '');
+  const [items, setItems] = useState<BoardItem[]>([]);
+  /** The cards as last drawn, for a move to be kept as it ends. */
+  const itemsNow = useRef(items);
+  itemsNow.current = items;
+  /** A save or a move under way: what the server says of the board is not laid over it until it is done. */
+  const busy = useRef(0);
+  const saving = useRef<Promise<unknown>>(Promise.resolve());
+
+  const loadAll = useCallback(async () => {
+    try {
+      const [b, h, l] = await Promise.all([
+        api.listBoards(project.id),
+        api.listHighlights(project.id),
+        api.listPassageLinks(project.id),
+      ]);
+      setBoards(b ?? []);
+      setHighlights(h ?? []);
+      setLinks(l ?? []);
+    } catch (err) {
+      ctx.notify(errorText(err));
+      setBoards((x) => x ?? []);
+    }
+  }, [project.id, ctx]);
+  useEffect(() => void loadAll(), [loadAll, props.changed]);
+  useEffect(() => onProjectChanged(project.id, ['project'], () => void loadAll()), [project.id, loadAll]);
+
+  const board = boards?.find((b) => b.id === boardId) ?? boards?.[0] ?? null;
+  useEffect(() => {
+    if (board && board.id !== boardId) setBoardId(board.id);
+  }, [board, boardId]);
+  useEffect(() => {
+    if (board) remember(boardKey(project.id), board.id);
+  }, [board, project.id]);
+  // The board as kept, laid out here, unless a card is being moved or saved.
+  const stamp = board ? `${board.id}|${board.updatedAt ?? board.at}` : '';
+  useEffect(() => {
+    if (busy.current === 0) setItems(board?.items ?? []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stamp]);
+
+  /** Lays the cards out as given and keeps them so, one save after another in the order made. */
+  const commit = (next: BoardItem[]) => {
+    if (!board || readOnly) return;
+    setItems(next);
+    busy.current++;
+    const id = board.id;
+    saving.current = saving.current
+      .then(() => api.saveBoard(project.id, { id, items: next }))
+      .then(
+        (saved) => setBoards((all) => all?.map((b) => (b.id === saved.id ? saved : b)) ?? all),
+        (err) => ctx.notify(errorText(err)),
+      )
+      .finally(() => {
+        busy.current--;
+      });
+  };
+
+  const byId = useMemo(() => new Map(highlights.map((h) => [h.id, h])), [highlights]);
+  const onBoard = useMemo(
+    () => new Map(items.flatMap((i) => (i.kind === 'excerpt' ? [[i.annotationId, i.id] as const] : []))),
+    [items],
+  );
+
+  // ---------- making and naming boards ----------
+  const [naming, setNaming] = useState<string | null>(null);
+  const makeBoard = async () => {
+    try {
+      const n = (boards?.length ?? 0) + 1;
+      const made = await api.createBoard(project.id, n === 1 ? 'Board' : `Board ${n}`);
+      setBoards((all) => [...(all ?? []), made]);
+      setBoardId(made.id);
+      setItems([]);
+      setNaming(made.name);
+    } catch (err) {
+      ctx.notify(errorText(err));
+    }
+  };
+  const rename = async (name: string) => {
+    setNaming(null);
+    if (!board || !name.trim() || name.trim() === board.name) return;
+    try {
+      const saved = await api.saveBoard(project.id, { id: board.id, name });
+      setBoards((all) => all?.map((b) => (b.id === saved.id ? saved : b)) ?? all);
+    } catch (err) {
+      ctx.notify(errorText(err));
+    }
+  };
+
+  // ---------- the canvas ----------
+  const canvas = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  /** Each card's height as drawn, for the lines between passages to meet their middles. */
+  const [heights, setHeights] = useState<Record<string, number>>({});
+  // Measured after every drawing, since a card's height follows its words; set only when one has changed.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    const el = canvas.current;
+    if (!el) return;
+    const next: Record<string, number> = {};
+    let changed = false;
+    for (const card of el.querySelectorAll<HTMLElement>('[data-card]')) {
+      const id = card.dataset.card!;
+      next[id] = card.offsetHeight;
+      if (heights[id] !== next[id]) changed = true;
+    }
+    if (changed || Object.keys(heights).length !== Object.keys(next).length) setHeights(next);
+  });
+  const extent = useMemo(() => {
+    let w = 0;
+    let h = 0;
+    for (const i of items) {
+      w = Math.max(w, i.x + widthOf(i));
+      h = Math.max(h, i.y + (i.kind === 'group' ? i.h : (heights[i.id] ?? 160)));
+    }
+    return { w: Math.max(1800, w + MARGIN), h: Math.max(1200, h + MARGIN) };
+  }, [items, heights]);
+
+  /** Where a new card goes: near the top left of what is in view, each a little further on so none is hidden. */
+  const nextSpot = () => {
+    const s = scroller.current;
+    const n = items.length % 8;
+    return { x: (s?.scrollLeft ?? 0) + 40 + n * 22, y: (s?.scrollTop ?? 0) + 40 + n * 22 };
+  };
+  const addExcerpt = (annotationId: string, at = nextSpot()) => {
+    const there = onBoard.get(annotationId);
+    if (there) return reveal(there);
+    commit([...items, { id: newId(), kind: 'excerpt', annotationId, x: Math.max(0, at.x), y: Math.max(0, at.y) }]);
+  };
+  const addNote = () => {
+    const id = newId();
+    commit([...items, { id, kind: 'note', text: '', ...nextSpot() }]);
+    setFocus(id);
+  };
+  const addGroup = () => {
+    const id = newId();
+    // A group is drawn under the cards, so it goes first.
+    commit([{ id, kind: 'group', title: '', ...nextSpot(), w: GROUP.w, h: GROUP.h }, ...items]);
+    setFocus(id);
+  };
+  const remove = (id: string) => commit(items.filter((i) => i.id !== id));
+  const patch = (id: string, change: Partial<BoardItem>) =>
+    commit(items.map((i) => (i.id === id ? ({ ...i, ...change } as BoardItem) : i)));
+
+  /** A card just made, whose words are to be typed. */
+  const [focus, setFocus] = useState<string | null>(null);
+  const [lit, setLit] = useState<string | null>(null);
+  const reveal = (cardId: string) => {
+    const el = canvas.current?.querySelector<HTMLElement>(`[data-card="${cardId}"]`);
+    el?.scrollIntoView?.({ block: 'center', inline: 'center', behavior: 'smooth' });
+    setLit(cardId);
+    setTimeout(() => setLit((x) => (x === cardId ? null : x)), 1400);
+  };
+
+  // Moving cards by the pointer: a card, or a group and the cards inside it; or a group's size, by its corner.
+  const drag = useRef<{
+    id: string;
+    mode: 'move' | 'size';
+    px: number;
+    py: number;
+    from: Map<string, { x: number; y: number; w: number; h: number }>;
+    moved: boolean;
+  } | null>(null);
+  const startDrag = (e: ReactPointerEvent, item: BoardItem, mode: 'move' | 'size') => {
+    if (readOnly || e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    const ids = mode === 'move' && item.kind === 'group' ? [item.id, ...inside(item, items)] : [item.id];
+    const from = new Map(
+      items
+        .filter((i) => ids.includes(i.id))
+        .map((i) => [i.id, { x: i.x, y: i.y, w: widthOf(i), h: i.kind === 'group' ? i.h : 0 }]),
+    );
+    drag.current = { id: item.id, mode, px: e.clientX, py: e.clientY, from, moved: false };
+    busy.current++;
+  };
+  const onDrag = (e: ReactPointerEvent) => {
+    const d = drag.current;
+    if (!d) return;
+    const dx = Math.round(e.clientX - d.px);
+    const dy = Math.round(e.clientY - d.py);
+    if (!d.moved && Math.abs(dx) + Math.abs(dy) < 3) return;
+    d.moved = true;
+    setItems((all) =>
+      all.map((i) => {
+        const was = d.from.get(i.id);
+        if (!was) return i;
+        if (d.mode === 'size')
+          return {
+            ...i,
+            w: Math.max(200, was.w + dx),
+            ...(i.kind === 'group' ? { h: Math.max(120, was.h + dy) } : {}),
+          };
+        return { ...i, x: Math.max(0, was.x + dx), y: Math.max(0, was.y + dy) };
+      }),
+    );
+  };
+  const endDrag = () => {
+    const d = drag.current;
+    if (!d) return;
+    drag.current = null;
+    busy.current--;
+    if (d.moved) commit(itemsNow.current);
+  };
+  /** Arrow keys move a card, and Shift with them further; the move is kept once the keys are let go. */
+  const keyTimer = useRef(0);
+  const nudge = (item: BoardItem, key: string, far: boolean) => {
+    const step = far ? BIG_STEP : STEP;
+    const [dx, dy] =
+      key === 'ArrowLeft' ? [-step, 0] : key === 'ArrowRight' ? [step, 0] : key === 'ArrowUp' ? [0, -step] : [0, step];
+    const ids = new Set(item.kind === 'group' ? [item.id, ...inside(item, items)] : [item.id]);
+    const next = items.map((i) => (ids.has(i.id) ? { ...i, x: Math.max(0, i.x + dx), y: Math.max(0, i.y + dy) } : i));
+    setItems(next);
+    itemsNow.current = next;
+    if (keyTimer.current) window.clearTimeout(keyTimer.current);
+    else busy.current++;
+    keyTimer.current = window.setTimeout(() => {
+      keyTimer.current = 0;
+      busy.current--;
+      commit(itemsNow.current);
+    }, 500);
+  };
+
+  // ---------- linking passages on the board ----------
+  const [linkFrom, setLinkFrom] = useState<string | null>(null);
+  useEffect(() => {
+    if (!linkFrom) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setLinkFrom(null);
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [linkFrom]);
+  const linkTo = async (annotationId: string) => {
+    const from = linkFrom;
+    setLinkFrom(null);
+    if (!from || from === annotationId) return;
+    try {
+      await api.linkPassages(project.id, from, annotationId);
+      setLinks((await api.listPassageLinks(project.id)) ?? []);
+    } catch (err) {
+      ctx.notify(errorText(err));
+    }
+  };
+
+  // ---------- the list of highlights to bring on ----------
+  const [find, setFind] = useState('');
+  const q = find.trim().toLowerCase();
+  const listed = highlights.filter(
+    (h) => !q || `${h.quote} ${h.comment} ${h.fileName} ${(h.tags ?? []).join(' ')}`.toLowerCase().includes(q),
+  );
+
+  if (!boards) return <Loading label="Loading boards…" />;
+  if (!board) {
+    return (
+      <Empty
+        title="Lay out what matters"
+        icon="board"
+        action={
+          !readOnly && (
+            <button className="primary" onClick={() => void makeBoard()}>
+              Make a board
+            </button>
+          )
+        }
+      >
+        A board holds highlights from any of the project's documents, side by side, with notes of your own written
+        beside them and boxes to group them. Each card opens its passage, and passages linked to each other are joined
+        by a line.{readOnly ? ' Nobody has made a board in this project yet.' : ''}
+      </Empty>
+    );
+  }
+
+  const centre = (i: BoardItem) => ({ x: i.x + widthOf(i) / 2, y: i.y + (heights[i.id] ?? 120) / 2 });
+  const drawnLinks = links.flatMap((l) => {
+    const a = items.find((i) => i.kind === 'excerpt' && i.annotationId === l.from);
+    const b = items.find((i) => i.kind === 'excerpt' && i.annotationId === l.to);
+    return a && b ? [{ l, a: centre(a), b: centre(b) }] : [];
+  });
+  const groups = items.filter((i): i is Group => i.kind === 'group');
+  const cards = items.filter((i) => i.kind !== 'group');
+  const excerpts = items.filter((i): i is Excerpt => i.kind === 'excerpt');
+
+  return (
+    <div className="board-tab">
+      <div className="board-bar">
+        {boards.length > 1 && naming === null && (
+          <Picker
+            className="fit"
+            aria-label="Board shown"
+            value={board.id}
+            onChange={(v) => setBoardId(v)}
+            options={boards.map((b) => ({ value: b.id, label: b.name }))}
+          />
+        )}
+        {naming !== null ? (
+          <input
+            className="board-name"
+            autoFocus
+            aria-label="Name of the board"
+            value={naming}
+            maxLength={120}
+            onChange={(e) => setNaming(e.target.value)}
+            onFocus={(e) => e.target.select()}
+            onBlur={() => void rename(naming)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') e.currentTarget.blur();
+              if (e.key === 'Escape') setNaming(null);
+            }}
+          />
+        ) : (
+          boards.length === 1 && <h2 className="h3 board-title">{board.name}</h2>
+        )}
+        {!readOnly && naming === null && (
+          <button
+            className="icon-btn ghost"
+            aria-label="Rename the board"
+            title="Rename the board"
+            onClick={() => setNaming(board.name)}
+          >
+            <Icon name="pencil" size={14} />
+          </button>
+        )}
+        <span className="muted small">
+          {count(excerpts.length, 'highlight', 'highlights')} ·{' '}
+          {count(items.filter((i) => i.kind === 'note').length, 'note', 'notes')}
+        </span>
+        <span className="grow" />
+        {!readOnly && (
+          <>
+            <button onClick={addNote}>
+              <Icon name="plus" size={14} /> Note
+            </button>
+            <button onClick={addGroup}>
+              <Icon name="plus" size={14} /> Group
+            </button>
+            <button onClick={() => void makeBoard()}>New board</button>
+            <ConfirmButton
+              label={<Icon name="trash" size={14} />}
+              ariaLabel="Delete the board"
+              hint="Delete the board"
+              className="icon-btn ghost"
+              title={`Delete “${board.name}”?`}
+              confirm="Delete the board"
+              onConfirm={async () => {
+                try {
+                  await api.deleteBoard(project.id, board.id);
+                  setBoards((all) => all?.filter((b) => b.id !== board.id) ?? all);
+                  setBoardId('');
+                } catch (err) {
+                  ctx.notify(errorText(err));
+                }
+              }}
+            >
+              The board and its notes are deleted for everyone on the project. The highlights on it stay in their
+              documents, and the audit log keeps what the notes said.
+            </ConfirmButton>
+          </>
+        )}
+      </div>
+      {linkFrom && (
+        <div className="banner info board-linking" role="status">
+          Choose the passage to link it to, on the board.{' '}
+          <button className="link" onClick={() => setLinkFrom(null)}>
+            Cancel
+          </button>
+        </div>
+      )}
+      <div className="board-body">
+        <aside className="board-side" aria-label="Highlights to put on the board">
+          <div className="filter-search">
+            <Icon name="search" />
+            <input
+              type="search"
+              aria-label="Find a highlight"
+              placeholder="Words, document or tag"
+              value={find}
+              onChange={(e) => setFind(e.target.value)}
+            />
+          </div>
+          {highlights.length === 0 && (
+            <p className="muted small">
+              Nothing has been highlighted yet. Highlight passages in the documents, then bring them here.{' '}
+              <button className="link" onClick={props.goHighlights}>
+                Highlights
+              </button>
+            </p>
+          )}
+          {highlights.length > 0 && listed.length === 0 && <p className="muted small">No highlight has that in it.</p>}
+          <ul className="board-picks">
+            {listed.map((h) => {
+              const there = onBoard.get(h.id);
+              const end = endOf(h);
+              return (
+                <li
+                  key={h.id}
+                  className={`board-pick${there ? ' placed' : ''}`}
+                  draggable={!readOnly && !there}
+                  onDragStart={(e) => {
+                    e.dataTransfer.setData(DRAG_TYPE, h.id);
+                    e.dataTransfer.effectAllowed = 'copy';
+                  }}
+                >
+                  <span className={`board-pick-ink mark-${h.color}`} aria-hidden="true" />
+                  <span className="board-pick-text">
+                    <span className="board-quote">{passageWords(end, 140)}</span>
+                    <span className="muted small">{passagePlace(end)}</span>
+                  </span>
+                  {there ? (
+                    <button
+                      className="icon-btn ghost small-icon"
+                      aria-label="Show it on the board"
+                      title="On the board: show it"
+                      onClick={() => reveal(there)}
+                    >
+                      <Icon name="eye" size={14} />
+                    </button>
+                  ) : (
+                    !readOnly && (
+                      <button
+                        className="icon-btn ghost small-icon"
+                        aria-label={`Put on the board: ${passageWords(end, 60)}`}
+                        title="Put it on the board (or drag it there)"
+                        onClick={() => addExcerpt(h.id)}
+                      >
+                        <Icon name="plus" size={14} />
+                      </button>
+                    )
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </aside>
+        <div className="board-scroll" ref={scroller}>
+          <div
+            ref={canvas}
+            className={`board-canvas${linkFrom ? ' linking' : ''}`}
+            role="region"
+            aria-label={`Board: ${board.name}`}
+            style={{ width: extent.w, height: extent.h }}
+            onDragOver={(e) => {
+              if (!readOnly && e.dataTransfer.types.includes(DRAG_TYPE)) {
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'copy';
+              }
+            }}
+            onDrop={(e) => {
+              const id = e.dataTransfer.getData(DRAG_TYPE);
+              if (!id || readOnly) return;
+              e.preventDefault();
+              const box = e.currentTarget.getBoundingClientRect();
+              addExcerpt(id, { x: Math.round(e.clientX - box.left - 30), y: Math.round(e.clientY - box.top - 16) });
+            }}
+            onPointerMove={onDrag}
+            onPointerUp={endDrag}
+            onPointerCancel={endDrag}
+          >
+            {items.length === 0 && (
+              <p className="board-hint muted">
+                {readOnly
+                  ? 'This board is empty.'
+                  : 'Drag highlights here from the list, or press + beside one. Add notes and groups from the bar above.'}
+              </p>
+            )}
+            {groups.map((g) => (
+              <section
+                key={g.id}
+                data-card={g.id}
+                className={`board-group${lit === g.id ? ' lit' : ''}`}
+                style={{ left: g.x, top: g.y, width: widthOf(g), height: g.h }}
+                aria-label={g.title ? `Group: ${g.title}` : 'Group'}
+              >
+                <div
+                  className="board-grip"
+                  tabIndex={readOnly ? -1 : 0}
+                  role={readOnly ? undefined : 'button'}
+                  aria-label={
+                    readOnly
+                      ? undefined
+                      : `Move the group${g.title ? ` ${g.title}` : ''} and what is in it. Arrow keys move it.`
+                  }
+                  onPointerDown={(e) => startDrag(e, g, 'move')}
+                  onKeyDown={(e) => {
+                    if (e.key.startsWith('Arrow')) {
+                      e.preventDefault();
+                      nudge(g, e.key, e.shiftKey);
+                    }
+                  }}
+                >
+                  {readOnly ? (
+                    <span className="board-group-title">{g.title || 'Group'}</span>
+                  ) : (
+                    <input
+                      className="board-group-title"
+                      aria-label="Heading of the group"
+                      placeholder="Heading"
+                      defaultValue={g.title}
+                      autoFocus={focus === g.id}
+                      maxLength={200}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onKeyDown={(e) => {
+                        e.stopPropagation();
+                        if (e.key === 'Enter') e.currentTarget.blur();
+                      }}
+                      onBlur={(e) => {
+                        if (focus === g.id) setFocus(null);
+                        if (e.target.value.trim() !== g.title) patch(g.id, { title: e.target.value.trim() });
+                      }}
+                    />
+                  )}
+                  {!readOnly && (
+                    <button
+                      className="icon-btn ghost small-icon"
+                      aria-label="Remove the group"
+                      title="Remove the group (what is in it stays)"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={() => remove(g.id)}
+                    >
+                      <Icon name="close" size={13} />
+                    </button>
+                  )}
+                </div>
+                {!readOnly && (
+                  <div className="board-size" aria-hidden="true" onPointerDown={(e) => startDrag(e, g, 'size')} />
+                )}
+              </section>
+            ))}
+            <svg className="board-lines" width={extent.w} height={extent.h} aria-hidden="true">
+              {drawnLinks.map(({ l, a, b }) => (
+                <g key={l.id}>
+                  <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} />
+                  {l.note && (
+                    <text x={(a.x + b.x) / 2} y={(a.y + b.y) / 2 - 6} textAnchor="middle">
+                      {clip(l.note, 40)}
+                    </text>
+                  )}
+                </g>
+              ))}
+            </svg>
+            {cards.map((i) => {
+              const style = { left: i.x, top: i.y, width: widthOf(i) };
+              const grip = (label: string) => (
+                <div
+                  className="board-grip"
+                  tabIndex={readOnly ? -1 : 0}
+                  role={readOnly ? undefined : 'button'}
+                  aria-label={readOnly ? undefined : `Move ${label}. Arrow keys move it.`}
+                  onPointerDown={(e) => startDrag(e, i, 'move')}
+                  onKeyDown={(e) => {
+                    if (e.key.startsWith('Arrow')) {
+                      e.preventDefault();
+                      nudge(i, e.key, e.shiftKey);
+                    }
+                  }}
+                />
+              );
+              if (i.kind === 'note') {
+                return (
+                  <div
+                    key={i.id}
+                    data-card={i.id}
+                    className={`board-card board-note${i.color ? ` mark-${i.color}` : ''}${lit === i.id ? ' lit' : ''}`}
+                    style={style}
+                  >
+                    {grip('the note')}
+                    {readOnly ? (
+                      <p className="board-note-text">{i.text}</p>
+                    ) : (
+                      <textarea
+                        aria-label="Note"
+                        placeholder="Write a note"
+                        defaultValue={i.text}
+                        autoFocus={focus === i.id}
+                        rows={Math.min(12, Math.max(3, i.text.split('\n').length + 1))}
+                        maxLength={10_000}
+                        onBlur={(e) => {
+                          if (focus === i.id) setFocus(null);
+                          if (e.target.value !== i.text) patch(i.id, { text: e.target.value });
+                        }}
+                      />
+                    )}
+                    {!readOnly && (
+                      <div className="board-card-tools">
+                        <NoteColors value={i.color} onPick={(c) => patch(i.id, { color: c })} />
+                        <span className="grow" />
+                        <button
+                          className="icon-btn ghost small-icon"
+                          aria-label="Remove the note"
+                          title="Remove the note"
+                          onClick={() => remove(i.id)}
+                        >
+                          <Icon name="close" size={13} />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              }
+              if (i.kind !== 'excerpt') return null;
+              const h = byId.get(i.annotationId);
+              const linkable = Boolean(linkFrom && h && linkFrom !== h.id);
+              return (
+                <div
+                  key={i.id}
+                  data-card={i.id}
+                  className={`board-card board-excerpt${h ? ` edge-${h.color}` : ' gone'}${linkFrom === h?.id ? ' linking-from' : ''}${linkable ? ' link-target' : ''}${lit === i.id ? ' lit' : ''}`}
+                  style={style}
+                  onClickCapture={(e) => {
+                    if (!linkable || !h) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    void linkTo(h.id);
+                  }}
+                >
+                  {grip(h ? `the highlight from ${h.fileName}` : 'the card')}
+                  {h ? (
+                    <>
+                      <span className="board-quote">{passageWords(endOf(h), 600)}</span>
+                      {h.comment && <span className="board-comment">{clip(h.comment, 300)}</span>}
+                      {(h.tags ?? []).length > 0 && (
+                        <span className="tag-cell hl-tags">
+                          {h.tags!.map((t) => (
+                            <span key={t} className="chip">
+                              {t}
+                            </span>
+                          ))}
+                        </span>
+                      )}
+                      <div className="board-card-tools">
+                        <button
+                          className="doc-link small"
+                          title={`Open ${passagePlace(endOf(h))}`}
+                          onClick={() => props.openDocument(h.evidenceId, h.page, h.quote || undefined)}
+                        >
+                          {passagePlace(endOf(h))}
+                        </button>
+                        <span className="grow" />
+                        {!readOnly && excerpts.length > 1 && (
+                          <button
+                            className={`icon-btn ghost small-icon${linkFrom === h.id ? ' on' : ''}`}
+                            aria-pressed={linkFrom === h.id}
+                            aria-label="Link this passage to another on the board"
+                            title="Link this passage to another on the board"
+                            onClick={() => setLinkFrom(linkFrom === h.id ? null : h.id)}
+                          >
+                            <Icon name="link" size={13} />
+                          </button>
+                        )}
+                        {!readOnly && (
+                          <button
+                            className="icon-btn ghost small-icon"
+                            aria-label="Take it off the board"
+                            title="Take it off the board (the highlight stays)"
+                            onClick={() => remove(i.id)}
+                          >
+                            <Icon name="close" size={13} />
+                          </button>
+                        )}
+                      </div>
+                    </>
+                  ) : (
+                    <div className="board-card-tools">
+                      <span className="muted small">This highlight was removed from its document.</span>
+                      <span className="grow" />
+                      {!readOnly && (
+                        <button
+                          className="icon-btn ghost small-icon"
+                          aria-label="Take it off the board"
+                          onClick={() => remove(i.id)}
+                        >
+                          <Icon name="close" size={13} />
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** A note's color: none, or one of the highlight colors. */
+function NoteColors(props: { value?: HighlightColor; onPick(c: HighlightColor | undefined): void }) {
+  return (
+    <span className="board-note-colors" role="group" aria-label="Color of the note">
+      {HIGHLIGHT_COLORS.slice(0, 4).map((c) => (
+        <button
+          key={c}
+          className={`swatch small-swatch mark-${c}${props.value === c ? ' on' : ''}`}
+          aria-pressed={props.value === c}
+          aria-label={`Make the note ${c}`}
+          title={c}
+          onClick={() => props.onPick(props.value === c ? undefined : c)}
+        />
+      ))}
+    </span>
+  );
+}

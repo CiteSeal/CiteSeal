@@ -6,6 +6,8 @@ import type { EntriesAnswer } from '../../../server/protocol/wire.ts';
 import type {
   AuditVerification,
   Annotation,
+  Board,
+  PassageLink,
   AuditEntry,
   EvidenceRecord,
   FileLink,
@@ -30,6 +32,7 @@ import { pruneCells } from '../reviewTables';
 import { type Store, upgradeReviewTables } from '../store';
 import { type SyncClient, SyncHttpError } from '../sync';
 import { dropThread, mayApplyReply, setResolution, threadTarget } from '../threads';
+import { dropPassageLinks } from '../passages';
 import type { ShareCore } from './core';
 
 /**
@@ -80,6 +83,11 @@ interface Attachment {
   tableDismissalRemoved?: string;
   annotation?: Annotation;
   annotationRemoved?: string;
+  passageLink?: PassageLink;
+  passageLinkRemoved?: string;
+  /** A board as it now stands, whole: the last one saved is the one kept. */
+  board?: Board;
+  boardRemoved?: string;
   frameGrab?: FrameGrab;
   frameGrabRemoved?: string;
   crossCheck?: TriageReport;
@@ -157,6 +165,17 @@ export function createReplica(deps: {
       return fileLink ? { fileLink } : undefined;
     }
     if (entry.action === 'file.unlink' && d.linkId) return { fileLinkRemoved: d.linkId };
+    if (entry.action === 'passage.link') {
+      const passageLink = db.passageLinks.find((l) => l.id === d.linkId);
+      return passageLink ? { passageLink } : undefined;
+    }
+    if (entry.action === 'passage.unlink' && d.linkId) return { passageLinkRemoved: d.linkId };
+    const b = entry.detail as { boardId?: string };
+    if (entry.action === 'board.create' || entry.action === 'board.save') {
+      const board = db.boards.find((x) => x.id === b.boardId);
+      return board ? { board } : undefined;
+    }
+    if (entry.action === 'board.delete' && b.boardId) return { boardRemoved: b.boardId };
     const dismissal = entry.detail as { dismissalId?: string };
     if (entry.action === 'document.table_dismiss') {
       const tableDismissal = db.tableDismissals.find((t) => t.id === dismissal.dismissalId);
@@ -376,7 +395,22 @@ export function createReplica(deps: {
     if (attach.annotationRemoved) {
       db.annotations = db.annotations.filter((a) => !(a.projectId === projectId && a.id === attach.annotationRemoved));
       dropThread(store, projectId, { kind: 'annotation', id: attach.annotationRemoved });
+      dropPassageLinks(store, projectId, attach.annotationRemoved);
     }
+    if (
+      attach.passageLink &&
+      attach.passageLink.projectId === projectId &&
+      !db.passageLinks.some((l) => l.id === attach.passageLink!.id)
+    )
+      db.passageLinks = [...db.passageLinks, attach.passageLink];
+    if (attach.passageLinkRemoved)
+      db.passageLinks = db.passageLinks.filter(
+        (l) => !(l.projectId === projectId && l.id === attach.passageLinkRemoved),
+      );
+    if (attach.board && attach.board.projectId === projectId)
+      db.boards = [...db.boards.filter((x) => x.id !== attach.board!.id), attach.board];
+    if (attach.boardRemoved)
+      db.boards = db.boards.filter((x) => !(x.projectId === projectId && x.id === attach.boardRemoved));
     if (attach.frameGrab && attach.frameGrab.projectId === projectId) {
       const grab = keepResolution(attach.frameGrab, db.frameGrabs);
       db.frameGrabs = [...db.frameGrabs.filter((g) => g.id !== grab.id), grab];
