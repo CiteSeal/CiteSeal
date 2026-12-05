@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { PDFArray, PDFDict, PDFHexString, PDFName, PDFDocument } from 'pdf-lib';
+import {
+  PDFArray,
+  PDFDict,
+  PDFHexString,
+  PDFName,
+  PDFDocument,
+  PDFRawStream,
+  decodePDFRawStream,
+  type PDFPage,
+} from 'pdf-lib';
 import { docReviewHtml, withOriginal } from '../src/main/forensics/docReport';
 import type { Annotation, EvidenceRecord } from '../src/shared/types';
 
@@ -107,6 +116,16 @@ describe('docReviewHtml for a part of a file', () => {
   });
 });
 
+/** What a page's own drawing instructions say, as text. */
+const pageContent = (doc: PDFDocument, page: PDFPage): string => {
+  const contents = page.node.Contents();
+  const streams = contents instanceof PDFArray ? contents.asArray().map((r) => doc.context.lookup(r)) : [contents];
+  return streams
+    .filter((s): s is PDFRawStream => s instanceof PDFRawStream)
+    .map((s) => Buffer.from(decodePDFRawStream(s).decode()).toString('latin1'))
+    .join('\n');
+};
+
 describe('withOriginal', () => {
   it('keeps the original pages first, draws on them, and adds the review pages after', async () => {
     const make = async (pages: number) => {
@@ -125,6 +144,9 @@ describe('withOriginal', () => {
     expect(done.getPageCount()).toBe(3);
     expect(done.getPage(0).getSize()).toEqual({ width: 600, height: 800 });
     expect(out.length).toBeGreaterThan(original.length);
+    // Each mark is drawn into its page, in its color: it is there whatever becomes of the annotation over it.
+    expect(pageContent(done, done.getPage(0))).toMatch(/1 0\.878 0\.4 rg/);
+    expect(pageContent(done, done.getPage(1))).toMatch(/1 0\.702 0\.82 rg/);
   });
 
   it('marks highlights as annotations a PDF reader can open, with their comments and threads', async () => {
@@ -192,8 +214,11 @@ describe('withOriginal', () => {
     expect(text(h, 'T')).toBe('Rey');
     expect(name(h, 'M')).toBe("(D:20261129230000+00'00')");
     expect(name(h, 'NM')).toBe('(ann_1)');
-    // It carries its own appearance, and prints.
-    expect(h.get(PDFName.of('AP'))).toBeDefined();
+    // Its appearance paints nothing, since the mark is drawn in the page: a reader does not paint it a second time.
+    const ap = done.context.lookup(h.lookup(PDFName.of('AP'), PDFDict).get(PDFName.of('N'))) as PDFRawStream;
+    expect(ap).toBeInstanceOf(PDFRawStream);
+    expect(decodePDFRawStream(ap).decode()).toHaveLength(0);
+    expect(ap.dict.lookup(PDFName.of('BBox'), PDFArray).toString()).toBe('[ 60 704 240 720 ]');
     expect(h.get(PDFName.of('F'))?.toString()).toBe('4');
     const reply = dict(first.get(1));
     expect(name(reply, 'Subtype')).toBe('/Text');

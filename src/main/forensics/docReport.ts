@@ -1,7 +1,7 @@
 import { escapeHtml } from '../util';
 import type { Annotation, EvidenceRecord, FileNote, Finding, ThreadReply } from '../../shared/types';
 import { addAnnotationMarks, MARK_RGB, type AnnotationMark } from './pdfAnnotations';
-import { pageGeometry } from './pdfGeometry';
+import { boxToPdf, pageGeometry } from './pdfGeometry';
 
 /** Everything a reviewer marked on one document, for its PDF. */
 export interface DocReviewInput {
@@ -154,9 +154,10 @@ export interface DrawnMark extends AnnotationMark {
 }
 
 /**
- * The original PDF with each highlight marked where it is, as an annotation a PDF reader (Adobe Acrobat and
- * others) can open, comment on and reply to, and numbered to match the list at the end; then the pages of the
- * review. The original's own pages are not changed otherwise. Throws when the original cannot be read as a PDF,
+ * The original PDF with each highlight drawn where it is and numbered to match the list at the end, and over each
+ * an annotation a PDF reader (Adobe Acrobat and others) can open, comment on and reply to; then the pages of the
+ * review. The marks are part of the page, so they stay if the annotations are changed or removed. The original's
+ * own pages are not changed otherwise. Throws when the original cannot be read as a PDF,
  * so the caller can export the review alone.
  */
 export async function withOriginal(original: Buffer, review: Buffer, marks: DrawnMark[]): Promise<Buffer> {
@@ -168,7 +169,8 @@ export async function withOriginal(original: Buffer, review: Buffer, marks: Draw
     const page = pages[m.page - 1];
     if (!page || (m.boxes.length === 0 && !m.point)) continue;
     // Boxes are fractions of the page as shown, from its top left: map them through the crop box and rotation.
-    const { toPdf } = pageGeometry(page);
+    const geometry = pageGeometry(page);
+    const { toPdf } = geometry;
     const [r, g, b] = MARK_RGB[m.color] ?? MARK_RGB.yellow;
     if (m.point) {
       // A pin: a filled circle in the highlight's color with the point's own number in it.
@@ -193,6 +195,15 @@ export async function withOriginal(original: Buffer, review: Buffer, marks: Draw
       });
       continue;
     }
+    // The mark itself is drawn into the page, so it stays where it is whatever a reader does with the comment on it:
+    // an annotation can be changed or removed by anyone who opens the file, and is dropped when a PDF is flattened.
+    for (const f of m.boxes)
+      page.drawRectangle({
+        ...boxToPdf(geometry, f),
+        color: rgb(r, g, b),
+        opacity: m.area ? 0.3 : 0.45,
+        ...(m.area ? { borderColor: rgb(r * 0.6, g * 0.6, b * 0.6), borderWidth: 1.2, borderOpacity: 0.9 } : {}),
+      });
     // The number, in a tag at the top left of the first box, matching the list at the end.
     const first = toPdf(m.boxes[0].x0, m.boxes[0].y0);
     const label = String(m.n);
@@ -208,7 +219,7 @@ export async function withOriginal(original: Buffer, review: Buffer, marks: Draw
     });
     page.drawText(label, { x: first.x - w + 1, y: first.y - size, size, font, color: rgb(1, 1, 1) });
   }
-  // The marks themselves, as annotations the reader can open and answer, each carrying its comment and thread.
+  // Over each drawn mark, an annotation the reader can open and answer, carrying its comment and thread.
   await addAnnotationMarks(doc, marks);
   const tail = await PDFDocument.load(review);
   for (const p of await doc.copyPages(tail, tail.getPageIndices())) doc.addPage(p);

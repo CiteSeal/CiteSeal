@@ -54,6 +54,22 @@ describe('a searchable PDF copy', () => {
     expect((await readBack(original)).join('')).toBe('');
   });
 
+  it('makes each word exactly as wide as its box, so a selection covers the whole word', async () => {
+    // Boxes far wider and far narrower than the letters at the box's height would be.
+    const words = [word('ill', 0.1, 0.1, 0.5, 0.13), word('Wisconsin', 0.1, 0.3, 0.16, 0.34)];
+    const out = await addSearchableLayer(await blank(1), [{ page: 1, words }]);
+    const { getDocumentProxy } = await import('unpdf');
+    const page = await (await getDocumentProxy(new Uint8Array(out))).getPage(1);
+    const items = (await page.getTextContent()).items.filter((i) => 'str' in i && i.str.trim() !== '');
+    expect(items).toHaveLength(2);
+    for (const [i, w] of words.entries()) {
+      const item = items[i] as { str: string; width: number; transform: number[] };
+      expect(item.str).toBe(w.text);
+      expect(item.transform[4]).toBeCloseTo(w.x0 * 600, 1);
+      expect(item.width).toBeCloseTo((w.x1 - w.x0) * 600, 1);
+    }
+  });
+
   it('makes the same bytes from the same original and the same words, and says what made it', async () => {
     const original = await blank(1);
     const pages = [{ page: 1, words: [word('Same', 0.1, 0.1, 0.3, 0.14)] }];

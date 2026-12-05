@@ -4,9 +4,10 @@
  * comment is the annotation's `/Contents`, which Adobe Acrobat and other readers show in their comments pane. A
  * reply is a `/Text` annotation pointing back at what it answers (`/IRT`), so readers list it in the thread.
  *
- * Each marked annotation carries its own appearance (`/AP`), drawn as the review drew it before, so it looks the
- * same in readers that do not make appearances of their own, and prints (`/F` 4). The numbered tags and pins the
- * review draws on the page are content, not annotations, and stay as they were.
+ * The review draws every mark, its numbered tag and its pin into the page itself (`withOriginal`), where nothing a
+ * reader does to an annotation can change or remove it. So a marked annotation carries an appearance (`/AP`) that
+ * paints nothing: it sits over the drawn mark to be opened and answered, and a reader given an appearance does not
+ * paint one of its own over the mark a second time.
  */
 import type { PDFDocument, PDFRef } from 'pdf-lib';
 import type { PageRegion } from '../../shared/types';
@@ -63,7 +64,7 @@ const n2 = (v: number) => Math.round(v * 100) / 100;
  * nowhere to put it (no boxes and no point), is skipped, not an error.
  */
 export async function addAnnotationMarks(doc: PDFDocument, marks: AnnotationMark[]): Promise<void> {
-  const { PDFName, PDFString, PDFHexString } = await import('pdf-lib');
+  const { PDFString, PDFHexString } = await import('pdf-lib');
   const pages = doc.getPages();
   for (const m of marks) {
     const page = pages[m.page - 1];
@@ -87,34 +88,15 @@ export async function addAnnotationMarks(doc: PDFDocument, marks: AnnotationMark
       return ref;
     };
 
-    /** A form XObject painting the mark, so readers that do not make their own appearances show it too. */
-    const appearance = (
-      bbox: { x: number; y: number; width: number; height: number },
-      ops: string,
-      states: Record<string, { opacity: number; multiply?: boolean }>,
-    ): PDFRef => {
-      const gs: Record<string, PDFRef> = {};
-      for (const [name, s] of Object.entries(states))
-        gs[name] = doc.context.register(
-          doc.context.obj({
-            Type: 'ExtGState',
-            CA: s.opacity,
-            ca: s.opacity,
-            ...(s.multiply ? { BM: PDFName.of('Multiply') } : {}),
-          }),
-        );
-      const resources = doc.context.obj({ ExtGState: doc.context.obj(gs) });
-      return doc.context.register(
-        doc.context.stream(ops, {
+    /** An appearance that paints nothing: the mark is already drawn in the page, and must not be painted twice. */
+    const appearance = (bbox: { x: number; y: number; width: number; height: number }): PDFRef =>
+      doc.context.register(
+        doc.context.stream('', {
           Type: 'XObject',
           Subtype: 'Form',
           BBox: [n2(bbox.x), n2(bbox.y), n2(bbox.x + bbox.width), n2(bbox.y + bbox.height)],
-          Resources: resources,
         }),
       );
-    };
-    const fill = (rc: { x: number; y: number; width: number; height: number }) =>
-      `${n2(rc.x)} ${n2(rc.y)} ${n2(rc.width)} ${n2(rc.height)} re`;
     const enclosing = () => {
       const x = Math.min(...rects.map((rc) => rc.x)),
         y = Math.min(...rects.map((rc) => rc.y));
@@ -144,19 +126,13 @@ export async function addAnnotationMarks(doc: PDFDocument, marks: AnnotationMark
       });
     } else if (m.area) {
       at = enclosing();
-      // An area: a translucent box with its border, as the review drew it.
-      const ap = appearance(
-        at,
-        `q /GS0 gs ${n2(r)} ${n2(gr)} ${n2(b)} rg ${fill(at)} f Q q /GS1 gs ${n2(r * 0.6)} ${n2(gr * 0.6)} ${n2(b * 0.6)} RG 1.2 w ${fill(at)} S Q`,
-        { GS0: { opacity: 0.3 }, GS1: { opacity: 0.9 } },
-      );
+      // An area: a square over the box the review drew.
+      const ap = appearance(at);
       ref = add(
         {
           Subtype: 'Square',
           Rect: [n2(at.x), n2(at.y), n2(at.x + at.width), n2(at.y + at.height)],
           C: [n2(r * 0.6), n2(gr * 0.6), n2(b * 0.6)],
-          IC: [r, gr, b],
-          CA: 0.3,
           BS: { W: 1.2, S: 'S' },
           Contents: PDFHexString.fromText(contents),
           ...who(m.by, m.at),
@@ -167,7 +143,7 @@ export async function addAnnotationMarks(doc: PDFDocument, marks: AnnotationMark
     } else {
       at = enclosing();
       // A highlight: one quadrilateral per box, in the order readers expect (top left, top right, bottom left,
-      // bottom right), painted as a highlighter's stroke over the words.
+      // bottom right), over the stroke the review drew on the words.
       const quads = rects.flatMap((rc) => [
         n2(rc.x),
         n2(rc.y + rc.height),
@@ -178,16 +154,13 @@ export async function addAnnotationMarks(doc: PDFDocument, marks: AnnotationMark
         n2(rc.x + rc.width),
         n2(rc.y),
       ]);
-      const ap = appearance(at, `q /GS0 gs ${n2(r)} ${n2(gr)} ${n2(b)} rg ${rects.map(fill).join(' ')} f Q`, {
-        GS0: { opacity: 0.45, multiply: true },
-      });
+      const ap = appearance(at);
       ref = add(
         {
           Subtype: 'Highlight',
           Rect: [n2(at.x), n2(at.y), n2(at.x + at.width), n2(at.y + at.height)],
           QuadPoints: quads,
           C: [r, gr, b],
-          CA: 0.45,
           Contents: PDFHexString.fromText(contents),
           ...who(m.by, m.at),
           ...named,

@@ -424,11 +424,11 @@ check.
 
 **Export** at the top of the document screen saves a PDF of the document with its comments:
 
-- **For a PDF,** the original's pages come first, each highlight marked in place and numbered, nothing else changed.
-  The marks are real PDF annotations, the standard kind: a PDF reader such as Adobe Acrobat shows each highlight,
-  opens its comment in the comments pane, and lists the replies under it, with who wrote each and when. An area is a
-  square annotation and a point a note beside its pin. The marks carry their own appearance, so they look the same
-  and print in readers that do not draw annotations themselves.
+- **For a PDF,** the original's pages come first, each highlight drawn in place and numbered, nothing else changed.
+  Over each mark is a real PDF annotation, the standard kind: a PDF reader such as Adobe Acrobat opens its comment
+  in the comments pane and lists the replies under it, with who wrote each and when. An area is a square annotation
+  and a point a note beside its pin. The marks themselves are part of the page, so they show and print in any
+  reader, and stay where they are if someone changes or removes a comment in their own PDF reader.
   If the original cannot be edited (damaged, or locked against changes), it is left out and the export says so.
 - **Then the comments and findings:** the document's details and fingerprint; each highlight in page order with its
   number, color, quoted words (or a picture of a highlighted area), comment, author and time, replies and whether it
