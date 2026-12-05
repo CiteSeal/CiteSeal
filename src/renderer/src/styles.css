@@ -6500,24 +6500,25 @@ body.mac .viewer.standalone .viewer-head {
 .sbs-panes {
   flex: 1;
   min-width: 0;
-  display: flex;
+  display: grid;
+  /* The left pane's width is the divider's share (set on the element), the right takes the rest. */
+  grid-template-columns: var(--sbs-left, 50%) 8px minmax(0, 1fr);
+  /* One row for both bars, so they are one height, and one for both documents. */
+  grid-template-rows: auto minmax(0, 1fr);
 }
 .sbs-pane {
-  display: flex;
-  flex-direction: column;
-  min-width: 330px;
+  grid-row: 1 / -1;
+  display: grid;
+  grid-template-rows: subgrid;
+  min-width: 0;
   min-height: 0;
-}
-.sbs-pane.left {
-  flex: 0 0 auto;
-  max-width: calc(100% - 338px);
-}
-.sbs-pane.right {
-  flex: 1 1 0;
 }
 .sbs-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  /* A bar with fewer rows than the other keeps its name on the top line, level with the other's. */
+  align-content: flex-start;
   gap: 6px 8px;
   padding: 6px var(--gutter);
   border-bottom: 2px solid var(--line);
@@ -6537,9 +6538,25 @@ body.mac .viewer.standalone .viewer-head {
   /* As tall as the list a right pane may have, so the two bars are the same height whichever has one. */
   min-height: var(--control);
 }
-.sbs-lead select {
+.sbs-lead select,
+.sbs-lead .model-select {
+  width: auto;
   min-width: 0;
   flex: 0 1 auto;
+}
+/* The name of what is shown comes first: "Details shown" steps aside when the two would not fit. */
+.sbs-lead {
+  container-type: inline-size;
+}
+@container (max-width: 230px) {
+  .sbs-now {
+    display: none;
+  }
+}
+@container (max-width: 400px) {
+  .sbs-lead:has(.model-select) .sbs-now {
+    display: none;
+  }
 }
 .sbs-tag {
   font-weight: 650;
@@ -6589,7 +6606,7 @@ body.mac .viewer.standalone .viewer-head {
   min-height: 28px;
 }
 .sbs-split {
-  flex: none;
+  grid-row: 1 / -1;
   width: 8px;
   cursor: col-resize;
   touch-action: none;

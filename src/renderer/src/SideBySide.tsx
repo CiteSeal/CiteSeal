@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, Fragment, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { CopyButton, Icon, InfoPop, InfoTip } from './ui';
 import { clampSplit, DIVIDER, HALF, MIN_PANE, nudgeSplit, splitAtPointer, storedSplit } from './paneLayout';
 import { recall, remember, REVIEW_PANEL_KEY, typingIn } from './remembered';
@@ -335,12 +335,20 @@ export function SideBySide(props: {
         </div>
       )}
       <div className="sbs-body" hidden={narrow}>
-        <div className="sbs-panes" ref={panes}>
+        <div
+          className="sbs-panes"
+          ref={panes}
+          // The two bars share the first row of this grid, so they are always the same height: the taller sets it.
+          style={
+            {
+              '--sbs-left': `clamp(${MIN_PANE}px, calc((100% - ${DIVIDER}px) * ${shown}), calc(100% - ${MIN_PANE + DIVIDER}px))`,
+            } as CSSProperties
+          }
+        >
           {(['left', 'right'] as const).map((side) => (
             <Fragment key={side}>
               <section
                 className={`sbs-pane ${side}${active === side ? ' active' : ''}`}
-                style={side === 'left' ? { flexBasis: `calc((100% - ${DIVIDER}px) * ${shown})` } : undefined}
                 aria-label={side === 'left' ? 'Original' : 'Transcription'}
                 onPointerDownCapture={() => setActive(side)}
                 onFocusCapture={() => setActive(side)}
