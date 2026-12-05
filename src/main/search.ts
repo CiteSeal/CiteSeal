@@ -13,7 +13,8 @@ import type {
 } from '../shared/types';
 import type { AuditLog } from './audit';
 import type { Connector } from './connectors/types';
-import { IN_MEMORY_LIMIT } from './connectors/types';
+import { acquisitionRoute } from './connectors/types';
+import { isOutlookDataFile } from './email/read';
 import { DERIVED_FOLDER } from './connectors/derived';
 import type { AccessInfo, EvidenceStore } from './evidence';
 import { now } from './util';
@@ -168,7 +169,13 @@ export function createSearch(deps: {
       // A workbook or a Word 97–2003 document passed over before the app could read them is read now, and a file
       // whose kind the app has since learned to read more of is read again once.
       const ext = path.extname(entry.name).toLowerCase();
+      // An Outlook data file passed over before the app read them (as unsupported, or as too large) is read now.
+      const outlookSince =
+        isOutlookDataFile(entry.name) &&
+        (known?.skipped?.startsWith('Text extraction is not supported') === true ||
+          known?.skipped === 'larger than the acquisition limit');
       const readableSince =
+        outlookSince ||
         (known?.skipped?.startsWith('Text extraction is not supported') === true && READ_SINCE.has(ext)) ||
         (known !== null && !known.skipped && known.indexedAt < (READ_AGAIN_IF_BEFORE[ext] ?? ''));
       if (
@@ -196,9 +203,9 @@ export function createSearch(deps: {
         path: entry.path,
         version: entry.version ?? null,
       };
-      // Text is read from a file held in memory, so a file too large for that is not read for search, whatever its
-      // kind; a kind with a reader that works from disk is still acquired when it is opened.
-      if ((entry.size ?? 0) > IN_MEMORY_LIMIT) {
+      // A file too large for memory is read for search only when it is of a kind read from disk (an Outlook data file,
+      // streamed into the store and read from there); anything else that large is not acquired at all.
+      if (acquisitionRoute(entry.name, entry.size, deps.evidence.limits) === 'refuse') {
         fullText.putSkipped(base, 'larger than the acquisition limit', now());
         reading.failed.push({ name: entry.name, path: entry.path, reason: 'larger than the acquisition limit' });
         continue;

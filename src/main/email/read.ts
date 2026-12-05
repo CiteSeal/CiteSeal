@@ -14,6 +14,18 @@ import { parseMsg } from './msg';
 
 export const EMAIL_EXT = new Set(['.eml', '.msg', '.mbox']);
 
+/**
+ * Outlook data files (.pst, and an offline copy of a mailbox, .ost): mailboxes like an .mbox, but read from the copy
+ * on disk by their own reader (email/pst.ts), never as bytes in memory, so they are not among `EMAIL_EXT`.
+ */
+export const OUTLOOK_EXT = new Set(['.pst', '.ost']);
+
+/** Whether a file is an Outlook data file, by its name. */
+export const isOutlookDataFile = (name: string) => {
+  const dot = name.lastIndexOf('.');
+  return dot > 0 && OUTLOOK_EXT.has(name.slice(dot).toLowerCase());
+};
+
 /** A message longer than this is read in parts, on line boundaries, so one citation points at a small span. */
 const PART_CHARS = 20_000;
 
@@ -44,7 +56,8 @@ export function emailMessages(bytes: Buffer, ext: string): ParsedEmail[] {
   return [parseEmail(bytes)];
 }
 
-const size = (n: number) =>
+/** An attachment's size as the Attachments line gives it: "812 bytes", "34 KB", "2.1 MB". */
+export const attachmentSize = (n: number) =>
   n < 1024 ? `${n} bytes` : n < 1024 * 1024 ? `${Math.round(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`;
 const list = (a: EmailAddress[]) => a.map(addressText).join(', ');
 
@@ -59,7 +72,7 @@ export function messageText(e: ParsedEmail): string {
     e.dateText ? `Date: ${e.dateText}` : '',
     `Subject: ${e.subject ?? ''}`,
     attached.length
-      ? `Attachments: ${attached.map((a) => `${a.name} (${a.message && !a.data.length ? 'an attached Outlook item' : size(a.data.length)})`).join('; ')}`
+      ? `Attachments: ${attached.map((a) => `${a.name} (${a.message && !a.data.length ? 'an attached Outlook item' : attachmentSize(a.data.length)})`).join('; ')}`
       : '',
   ].filter(Boolean);
   return `${lines.join('\n')}\n\n${e.body.replace(/\r\n?/g, '\n').trim()}\n`;

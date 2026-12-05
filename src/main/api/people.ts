@@ -5,7 +5,7 @@ import { changedFields, newId, now, stampReview } from '../util';
 import type { ApiContext } from './context';
 import path from 'node:path';
 import { communications, type MailSource } from '../communications';
-import { EMAIL_EXT } from '../email/read';
+import { EMAIL_EXT, isOutlookDataFile } from '../email/read';
 
 /** Who's who: the people and organizations in a project's documents, written by reviewers or proposed by the assistant. */
 export function peopleMethods(
@@ -41,7 +41,7 @@ export function peopleMethods(
       const sources: MailSource[] = read.flatMap(({ rec, text }) => {
         const ext = path.extname(rec.name).toLowerCase();
         const kind =
-          ext === '.mbox'
+          ext === '.mbox' || isOutlookDataFile(rec.name)
             ? 'mailbox'
             : EMAIL_EXT.has(ext)
               ? 'email'

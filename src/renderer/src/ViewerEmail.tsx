@@ -214,6 +214,38 @@ export function EmailSection(props: {
   );
 }
 
+/**
+ * How many messages of a mailbox the document screen shows at once. An Outlook data file can hold tens of thousands,
+ * more than a screen can lay out together, so a long mailbox is shown this many at a time, with a bar to move on.
+ */
+export const MAILBOX_WINDOW = 200;
+
+/** The first message (from 0) of the stretch of `MAILBOX_WINDOW` messages that holds message `page` (from 1). */
+export const windowAt = (page: number) => Math.floor((Math.max(1, page) - 1) / MAILBOX_WINDOW) * MAILBOX_WINDOW;
+
+/** Which stretch of a long mailbox's messages is shown, and the way to the ones before and after. */
+export function MailboxWindow(props: { from: number; total: number; onShow(from: number): void }) {
+  const to = Math.min(props.total, props.from + MAILBOX_WINDOW);
+  const n = (x: number) => x.toLocaleString('en-US');
+  return (
+    <nav className="mailbox-window" aria-label="Messages shown">
+      <button
+        className="small"
+        disabled={props.from === 0}
+        onClick={() => props.onShow(Math.max(0, props.from - MAILBOX_WINDOW))}
+      >
+        Previous {MAILBOX_WINDOW}
+      </button>
+      <span className="muted small">
+        Messages {n(props.from + 1)}–{n(to)} of {n(props.total)}, shown {MAILBOX_WINDOW} at a time
+      </span>
+      <button className="small" disabled={to >= props.total} onClick={() => props.onShow(to)}>
+        Next {MAILBOX_WINDOW}
+      </button>
+    </nav>
+  );
+}
+
 /** Who wrote in a thread and when, and for a PDF the choice of showing its pages or its messages. */
 export function ThreadBar(props: {
   email: EmailView;

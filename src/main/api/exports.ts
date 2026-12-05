@@ -152,8 +152,9 @@ export function exportMethods(
         client: (deps.clientInfo ?? clientInfo)(),
       });
       await evidence.ensure(record);
-      const original = evidence.readVerified(record);
-      const isPdf = detectType(original) === 'pdf';
+      // A file too large for memory (an Outlook data file) is never a PDF, and is not read whole to find that out.
+      const original = record.size > evidence.limits.inMemory ? null : evidence.readVerified(record);
+      const isPdf = original !== null && detectType(original) === 'pdf';
       // A scan goes out as it can be searched: the words read on it laid over its pages as hidden text. When that
       // cannot be made (its words are not kept here), the scan goes as it is.
       const layer = isPdf ? await evidence.searchableCopy(record).catch(() => null) : null;
@@ -212,7 +213,7 @@ export function exportMethods(
             .map((r) => ({ id: r.id, by: who(r.by), at: r.at, body: r.body })),
         }));
         try {
-          bytes = await withOriginal(layer?.bytes ?? original, await freeze(html(true), footer), marks);
+          bytes = await withOriginal(layer?.bytes ?? original!, await freeze(html(true), footer), marks);
           included = true;
         } catch {
           // An original that cannot be edited (damaged, or locked against changes) is left out.

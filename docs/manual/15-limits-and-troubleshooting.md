@@ -7,10 +7,10 @@
 - **Tell speakers apart, or hear anything but speech.** A speech transcript (see
   [chapter 14](14-file-types.md#speech-in-recordings-and-video)) writes out what is said and when, not who said it,
   and nothing about tone, music or other sounds. It can mishear, so the recording stays the evidence.
-- **Read Outlook data files (.pst, .ost), chat exports, older PowerPoint files** (.ppt), **OpenDocument text and
-  presentations, or archives other than ZIP** (.rar, .7z, .tar). They are acquired and given a fingerprint, but not
-  read. Spreadsheets, Excel's and OpenDocument's, are read (see [chapter 14](14-file-types.md#spreadsheets)), and so
-  are ZIP archives (see [chapter 14](14-file-types.md#zip-archives)).
+- **Read chat exports, older PowerPoint files** (.ppt), **OpenDocument text and presentations, or archives other
+  than ZIP** (.rar, .7z, .tar). They are acquired and given a fingerprint, but not read. Spreadsheets, Excel's and
+  OpenDocument's, are read (see [chapter 14](14-file-types.md#spreadsheets)), and so are ZIP archives (see
+  [chapter 14](14-file-types.md#zip-archives)).
 - **Unpack everything in a ZIP archive.** A file protected by a password, one over 200 MB, the files after the first
   5,000 or past 2 GB unpacked from one archive in all, the clutter a Mac adds, and a damaged file are listed but not
   unpacked, each with the reason. An archive inside three others is listed but not unpacked. An archive split across
@@ -55,9 +55,15 @@
   it against the original. See [chapter 14](14-file-types.md#handwriting).
 - **Watch a whole video for you.** The assistant samples frames. You can play a video yourself and capture frames
   (see [chapter 3](03-files.md#reviewing-a-video)).
-- **Acquire files over 200 MB.** No file larger than 200 MB is acquired, whatever its kind, a video or a recording
-  included. The automated checks list such a file as larger than the limit, and opening one says so (see the table
-  below).
+- **Acquire files over 200 MB, other than Outlook data files.** No other file larger than 200 MB is acquired, a video
+  or a recording included. An Outlook data file (.pst, .ost) is acquired up to 50 GB, copied in a piece at a time, and
+  read from that copy (see [chapter 14](14-file-types.md#outlook-data-files-pst-and-ost)); the app needs that much free
+  space where it keeps its copies, and 512 MB more. The automated checks list a file over its limit as larger than the
+  limit, and opening one says so (see the table below).
+- **Read every message of a very large Outlook data file.** One file is read up to 50,000 messages, 20,000 characters
+  of any one message's body and 50 million characters in all; its last page says what was left out (see
+  [chapter 14](14-file-types.md#outlook-data-files-pst-and-ost)). Nor can it read a file saved with Outlook's "high"
+  encryption, or a damaged one, or resume a reading that stopped part way: it starts again.
 - **Verify OneDrive for Business fingerprints.** That service supplies its own kind of fingerprint, which the app
   records but does not yet check. The app's own fingerprint is still taken and checked.
 - **Highlight words on a picture, or highlight video.** A scanned PDF can be highlighted by recognized words or by
@@ -144,6 +150,13 @@
 | "Looked at picture" fails | The model or its provider does not accept pictures. Use a model that can read pictures ("vision") for that session. |
 | The browser sign-in to a storage service ends with an error | The settings your organization registered with Dropbox or Microsoft for the app (the redirect address or permissions) do not match [chapter 9](09-sources-and-cloud-storage.md). |
 | "… is 350 MB, larger than the 200 MB the app can acquire for this kind of file" | The file is over the 200 MB limit and cannot be opened in the app. If only part of it matters (one chapter of a long video, say), save that part as a file of its own in the project's folder and open that. |
+| "… is 60 GB, larger than the 50 GB the app can acquire for this kind of file" | An Outlook data file is over the 50 GB limit. In Outlook, export the folders you need to smaller data files, add those to the project's folder and open them. |
+| "There is not enough free space on this computer to acquire … : the app needs … where it keeps its copies, and … is free there. Free some space, then try again." | An Outlook data file over 200 MB is copied into the app before it is read, and the disk the app keeps its copies on has too little room for it and 512 MB more. Nothing was kept from the attempt. Free the space it names (or less, if the message says the disk filled up while copying), then open the file again. |
+| "… is not an Outlook data file: it does not begin as a .pst or .ost file does" | The file is named .pst or .ost but is something else, or is damaged at its start. It stays acquired and fingerprinted. |
+| "… is protected with Outlook's "high" encryption, which the app cannot read" | Open the file in Outlook and export the folders you need to a new .pst file, which Outlook saves without that encryption, then add that file. |
+| A page headed "About this mailbox (written by the app, not part of the file)" at the end of an Outlook data file | The app says there what it did not read: messages after a limit, items an offline file (.ost) lists but does not hold, items that could not be read. See [chapter 14](14-file-types.md#outlook-data-files-pst-and-ost). |
+| A large Outlook data file takes a long time to open, and is listed at the bottom of the sidebar meanwhile | Its messages are read one by one; the list shows how many. A file over 200 MB is copied in first, which for a file in cloud storage takes as long as downloading it. If you close the app, the reading starts again the next time the file is opened. |
+| "… A file over 200 MB is read only from the copy on disk, by the reader for its kind … and cannot be read whole for this" | Something was asked of a large Outlook data file that only works by reading a file whole, such as the assistant's report of a file's stored details. Read its messages instead: open it, or ask the assistant to read or search it. |
 | "is outside the folder this source is limited to" | The assistant tried to reach a file outside the project's folder. Add that folder as a source if it should be in scope. |
 | A highlight or quote on a word that is now read differently | A scan read by OCR is read again the first time it is opened after the app began reading scans differently, and when you press **Read again with text recognition**. A highlight or a finding made earlier keeps the words it was made with, and stays on record, with its comment. If OCR now reads one of those words another way, the highlight may not be drawn on the page where it was, because its words are no longer there. Select the words again as they are now and make a new highlight, and ask the assistant to record the finding again, which checks the quote against the page as it reads now. The earlier ones stay, so the change is on record. A text version made by the earlier reading is checked against the words it holds. |
 | A finding was not recorded: "citations could not be verified" | The quote was not word for word on that page. The assistant normally re-reads and tries again; if not, ask it to. |

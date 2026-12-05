@@ -55,7 +55,7 @@ import { ExportChoices } from './ProjectMenu';
 import { ConfirmButton, count, errorText, Icon, Loading, SealCheck, shortHash, warnFailed } from './ui';
 import { pdfAsset, type Pdf, type Tool, placesOf, PdfPage, TextSection, PictureAreas } from './ViewerPages';
 import { type PickedCell, type Seek, SheetSection } from './ViewerSheet';
-import { EmailSection, ThreadBar } from './ViewerEmail';
+import { EmailSection, MAILBOX_WINDOW, MailboxWindow, ThreadBar, windowAt } from './ViewerEmail';
 import {
   Details,
   DetailsForm,
@@ -241,6 +241,8 @@ function DocumentPane(
   const [readKey, setReadKey] = useState(0);
   const [pdf, setPdf] = useState<Pdf | null>(null);
   const [showing, setShowing] = useState<'pages' | 'thread'>('pages');
+  /** A long mailbox is shown a stretch of messages at a time (`MAILBOX_WINDOW`): the first shown, from 0. */
+  const [shownFrom, setShownFrom] = useState(0);
   useEffect(() => setShowing('pages'), [props.evidenceId]);
   const [ratio, setRatio] = useState(1.414);
   const [zoom, setZoom] = useState(1);
@@ -585,6 +587,21 @@ function DocumentPane(
     // Beside another document the pages are fitted again as the divider moves; that is not a reason to go back to the page asked for.
     embedded ? 'fitted' : `${ratio} ${base}`,
   );
+
+  /** How many messages a mailbox shown a stretch at a time has; 0 for any other document. */
+  const windowed =
+    doc?.kind === 'text' && doc.email && doc.unit === 'message' && (doc.sections?.length ?? 0) > MAILBOX_WINDOW
+      ? doc.sections!.length
+      : 0;
+  // A long mailbox opens at the stretch holding the message asked for (a search hit, a citation), and goes to it.
+  useEffect(() => {
+    if (!windowed) return;
+    setShownFrom(windowAt(props.page ?? 1));
+    if (!props.page) return;
+    const page = props.page;
+    const t = window.setTimeout(() => goTo(page), 0);
+    return () => window.clearTimeout(t);
+  }, [windowed, doc?.record.id, props.page, goTo]);
 
   // Beside another document the pages are fitted to the pane again when the divider has stopped moving, and the
   // place the reader was at is kept through it.
@@ -1125,9 +1142,20 @@ function DocumentPane(
   /** A highlight or citation chosen in the panel: its page is brought into view, or on a sheet its cells. */
   const show = (id: string, page: number) => {
     setActive(id);
+    // A message of a long mailbox outside the stretch shown is brought into it first.
+    if (windowed && windowAt(page) !== shownFrom) {
+      setShownFrom(windowAt(page));
+      window.setTimeout(() => goTo(page), 0);
+      return;
+    }
     if (!sheets) return goTo(page);
     setCell(null);
     setSought((s) => ({ id, n: (s?.n ?? 0) + 1 }));
+  };
+  /** Another stretch of a long mailbox's messages, shown from its first. */
+  const showMessages = (from: number) => {
+    setShownFrom(from);
+    pages.current?.scrollTo({ top: 0 });
   };
   /** What the bar names on a workbook: the chosen cell, or the cells of the citation being looked at. */
   const citedCells = active?.startsWith('cite-') ? doc.citations[Number(active.slice(5))]?.cells : undefined;
@@ -1541,29 +1569,33 @@ function DocumentPane(
                 onSelect={(page, quote, at) => !readOnly && setPending({ page, quote, ...at })}
               />
             ))}
+          {windowed > 0 && <MailboxWindow from={shownFrom} total={windowed} onShow={showMessages} />}
           {doc.kind === 'text' &&
             doc.email &&
-            (doc.sections ?? []).map((text, i) => (
-              <EmailSection
-                key={i + 1}
-                n={i + 1}
-                unit={unit}
-                text={text}
-                thread={doc.email!.thread}
-                // A mailbox shows each message's attachments on its own page; an email, its one message's.
-                attachments={doc.email!.attachments.filter((a) => a.message === (unit === 'message' ? i : 0))}
-                marks={marksByPage.get(i + 1) ?? NO_MARKS}
-                active={active}
-                onPick={pickOnPage}
-                onSelect={(page, quote, at) => !readOnly && setPending({ page, quote, ...at })}
-                onAttachment={(part) =>
-                  void api
-                    .openEmailAttachment(project.id, record.id, part)
-                    .then((id) => props.onOpen(id))
-                    .catch((err) => ctx.notify(errorText(err)))
-                }
-              />
-            ))}
+            (doc.sections ?? []).map((text, i) =>
+              windowed && (i < shownFrom || i >= shownFrom + MAILBOX_WINDOW) ? null : (
+                <EmailSection
+                  key={i + 1}
+                  n={i + 1}
+                  unit={unit}
+                  text={text}
+                  thread={doc.email!.thread}
+                  // A mailbox shows each message's attachments on its own page; an email, its one message's.
+                  attachments={doc.email!.attachments.filter((a) => a.message === (unit === 'message' ? i : 0))}
+                  marks={marksByPage.get(i + 1) ?? NO_MARKS}
+                  active={active}
+                  onPick={pickOnPage}
+                  onSelect={(page, quote, at) => !readOnly && setPending({ page, quote, ...at })}
+                  onAttachment={(part) =>
+                    void api
+                      .openEmailAttachment(project.id, record.id, part)
+                      .then((id) => props.onOpen(id))
+                      .catch((err) => ctx.notify(errorText(err)))
+                  }
+                />
+              ),
+            )}
+          {windowed > 0 && <MailboxWindow from={shownFrom} total={windowed} onShow={showMessages} />}
           {doc.kind === 'text' &&
             !sheets &&
             !doc.email &&

@@ -7,7 +7,7 @@ the assistant can read.
 | Kind of file | How it is read | Can be quoted in a finding |
 |---|---|---|
 | PDF with text, Word (.docx and .doc, see below), and any plain-text file: text, CSV, HTML, source code, scripts, logs | The text is taken from the file. A page that is a scan, or whose text is a poor reading, is read by OCR instead (see [below](#text-read-by-ocr)). | Yes |
-| Email: a message (.eml, Outlook .msg) or a mailbox (.mbox) | Each message's headers and body; its attachments open as documents of their own (see below). | Yes |
+| Email: a message (.eml, Outlook .msg) or a mailbox (.mbox, or an Outlook data file: .pst, .ost) | Each message's headers and body; its attachments open as documents of their own (see below). | Yes |
 | ZIP archive (.zip) | The list of the files in it; each file is unpacked as a document of its own and read as what it is (see [below](#zip-archives)). | The list, yes; each file, as a document of its own |
 | Spreadsheet: Excel (.xlsx, .xlsm, .xls) or OpenDocument (.ods) | Each sheet's cells, row by row, with its formulas, comments and what it keeps hidden (see below). | Yes, with the sheet and cells |
 | Scanned PDF, photograph or screenshot of a document (PNG, JPEG, WebP, BMP, GIF, HEIC) | Read by text recognition (OCR) on this computer: the app reads the printed text in the picture or scan. | Yes, labeled "read by OCR" |
@@ -81,8 +81,52 @@ An email is read as its headers (From, To, Cc, Bcc, Date, Subject, and a list of
   and the Date are read from them, as sent.
 - **`.mbox`**, a mailbox of many messages. Each is a unit of its own, cited as "message 12" as a PDF's page is cited
   as "p. 12", and shown on its own page.
+- **`.pst` and `.ost`**, Outlook data files: a mailbox like an .mbox, read as described
+  [below](#outlook-data-files-pst-and-ost).
 
 A long message is split into sections, like a text document.
+
+### Outlook data files (.pst and .ost)
+
+An Outlook data file is one document, a mailbox: each item in it is a message of its own, cited as "message 12" and
+shown on its own page, as in an .mbox. Its file can be up to 50 GB. A file over 200 MB is copied into the app a piece
+at a time and read from that copy on this computer, never all at once, so the app needs that much free space where it
+keeps its copies, and a little more (see [chapter 15](15-limits-and-troubleshooting.md#troubleshooting)). Reading
+a large one takes a while: it is listed at the bottom of the sidebar meanwhile, with how many of its messages are read.
+If the app is closed while it reads, the reading starts again from the beginning the next time the file is opened.
+
+Each message is written as its headers (From, To, Cc, Bcc, Date, Subject), then **Folder:**, the folder it is in
+(`Inbox/Projects`), and its attachments, and then its body. The addresses and the Date are read from the headers the
+message arrived with where Outlook kept them. The body is the message's plain text; where it has only HTML, its text
+as a reader of the HTML sees it; where it has only rich text (RTF), its words.
+
+- **The order** is the file's own and is always the same for the same file: the folders from the top down, each
+  folder's own items first and then its subfolders, in the order Outlook lists them; in each folder, its items in the
+  order the folder lists them. So message 12 of a file is always the same message.
+- **Every kind of item** is read: mail, and also appointments, contacts, tasks, notes and journal entries. An item
+  that is not mail says so in its first line (`Item: Appointment`) and has its own lines in place of a sender and
+  recipients: when an appointment starts and ends, where, and who attends; a contact's addresses, company and phone
+  numbers; when a task is due. Search folders are not read: what they show is in other folders, which are.
+- **Attachments** are listed as the file is read, and only the one you open is taken from the file, byte for byte, as
+  with any email. A picture that Outlook gives a content id is taken to be shown in the body; anything else, a PDF or
+  a meeting invitation included, is an attachment. A message attached whole to a message is listed but cannot be
+  unpacked, as with a .msg.
+- **Limits.** One Outlook data file is read up to 50,000 messages, up to 20,000 characters of any one message's body,
+  and up to 50 million characters of text in all. Nothing is left out without saying so: a message cut short ends with
+  a line saying how many more characters it has, and when reading stops early, a last page headed **About this
+  mailbox (written by the app, not part of the file)** says after which message it stopped and why. To read the rest,
+  export the later folders in Outlook to a smaller data file and add that.
+- **What the last page also says.** An offline data file (.ost) lists every item of the mailbox but holds only those
+  it has downloaded; the last page counts the items listed but not held, any item that could not be read, and any
+  folder whose subfolders could not be listed.
+- **A long mailbox on the document screen** is shown 200 messages at a time, with **Previous 200** and **Next 200**
+  above and below. Going to a highlight, a finding or a search result in another stretch brings that stretch up.
+
+The app reads files from Outlook 97 to 2002 (ANSI) and from Outlook 2003 and later (Unicode), including the offline
+files Outlook 2013 and later write. It reads a file saved with Outlook's usual "compressible" encryption or none, and a
+file with a password set in Outlook, which does not encrypt what is in it, without asking for the password. It cannot
+read a file saved with Outlook's "high" encryption, or one that is damaged; it says which (see
+[chapter 15](15-limits-and-troubleshooting.md#troubleshooting)).
 
 ### Attachments
 

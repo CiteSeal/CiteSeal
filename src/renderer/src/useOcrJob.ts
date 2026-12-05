@@ -25,7 +25,12 @@ export function useOcrJob(evidenceId: string, known: readonly OcrJob[] = [], als
   return job;
 }
 
-/** How far a reading is, in words: "112 of 250 pages". A single picture has no pages to count, so no count. */
+/**
+ * How far a reading is, in words: "112 of 250 pages", or for an Outlook data file "1,200 of 4,000 messages". A single
+ * picture has no pages to count, so no count.
+ */
 export function ocrCount(job: OcrJob): string | null {
-  return job.total > 1 ? `${job.done} of ${job.total} pages` : null;
+  return job.total > 1
+    ? `${job.done.toLocaleString('en-US')} of ${job.total.toLocaleString('en-US')} ${job.counting ?? 'pages'}`
+    : null;
 }

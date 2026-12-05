@@ -1,9 +1,10 @@
 import { errorText, lowConfidencePages, pageSpans } from '../../../shared/text';
 import { z } from 'zod';
+import type { EvidenceRecord } from '../../../shared/types';
 import { clock } from '../../../shared/time';
 import { normalizeForMatch } from '../../extract';
 import path from 'node:path';
-import { EMAIL_EXT, emailMessages } from '../../email/read';
+import { EMAIL_EXT, emailMessages, isOutlookDataFile } from '../../email/read';
 import { type AgentTool, defineTool, type ToolKit } from './define';
 
 // Reading a document: acquiring it as evidence, its pages, and where a phrase occurs in it.
@@ -15,6 +16,27 @@ export function readTools(kit: ToolKit): AgentTool[] {
   const TABLES_NOTE =
     'On these pages text recognition found tables and wrote each as a Markdown table, a cell quoted as it stands in its row. ' +
     'The grid was worked out from where the words sit, so on a poor scan a cell may be in the wrong column or a row split: use view_image to compare with the page when a figure matters.';
+
+  /**
+   * Every attachment of an email or mailbox, named as open_attachment takes it ("0.2"). An Outlook data file's are the
+   * ones listed when it was read, so none of its attachments is read to list them, and the file is never read whole.
+   */
+  const attachmentsOf = async (
+    rec: EvidenceRecord,
+  ): Promise<{ part: string; name: string; size: number; inline?: boolean }[]> => {
+    if (isOutlookDataFile(rec.name))
+      return (await evidence.mailboxListing(rec)).attachments.flatMap((list, i) =>
+        list.map((a, j) => ({ part: `${i}.${j}`, name: a.name, size: a.size, ...(a.inline ? { inline: true } : {}) })),
+      );
+    return emailMessages(evidence.readVerified(rec), path.extname(rec.name).toLowerCase()).flatMap((m, i) =>
+      m.attachments.map((a, j) => ({
+        part: `${i}.${j}`,
+        name: a.name,
+        size: a.data.length,
+        ...(a.inline ? { inline: true } : {}),
+      })),
+    );
+  };
 
   const renderPages = async (evidenceId: string, startPage: number, via: string) => {
     const rec = await open(evidenceId, via);
@@ -44,16 +66,9 @@ export function readTools(kit: ToolKit): AgentTool[] {
     const last = page - 1;
     // An email's attachments, which open_attachment unpacks.
     let email: { part: string; name: string; size: number; inline?: boolean }[] | null = null;
-    if (EMAIL_EXT.has(path.extname(rec.name).toLowerCase())) {
+    if (EMAIL_EXT.has(path.extname(rec.name).toLowerCase()) || isOutlookDataFile(rec.name)) {
       try {
-        email = emailMessages(evidence.readVerified(rec), path.extname(rec.name).toLowerCase()).flatMap((m, i) =>
-          m.attachments.map((a, j) => ({
-            part: `${i}.${j}`,
-            name: a.name,
-            size: a.data.length,
-            ...(a.inline ? { inline: true } : {}),
-          })),
-        );
+        email = await attachmentsOf(rec);
       } catch {
         email = [];
       }
@@ -246,9 +261,7 @@ export function readTools(kit: ToolKit): AgentTool[] {
         const email = await open(evidence_id, 'open_attachment');
         let part = attachment.trim();
         if (!/^\d+\.\d+$/.test(part)) {
-          const all = emailMessages(evidence.readVerified(email), path.extname(email.name).toLowerCase()).flatMap(
-            (m, i) => m.attachments.map((a, j) => ({ part: `${i}.${j}`, name: a.name })),
-          );
+          const all = await attachmentsOf(email);
           const named = all.filter((a) => a.name.toLowerCase() === part.toLowerCase());
           if (named.length !== 1)
             throw new Error(

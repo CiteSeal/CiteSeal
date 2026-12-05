@@ -24,6 +24,8 @@ import type { createShare } from './share';
 import type { Store } from './store';
 import { type SyncClient, SyncHttpError } from './sync';
 import { now, sha256Hex } from './util';
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
 
 type Share = ReturnType<typeof createShare>;
 
@@ -119,6 +121,47 @@ export function createMove(deps: MoveDeps) {
     providerHashVerified: boolean | null;
   }
 
+  /**
+   * For a document too large to read into memory (an Outlook data file), which is never read or downloaded whole:
+   * whether `f` is it. By the provider's own hash, worked out over the copy kept here a piece at a time, when the
+   * provider gives one and the copy is here; else by downloading `f` a piece at a time and working out its SHA-256.
+   * Null when it is not it, or neither can be done.
+   */
+  const largeMatch = async (rec: EvidenceRecord, f: CloudEntry, connector: Connector): Promise<Match | null> => {
+    const sameHash = (h: { digest(): string } | null) =>
+      h && f.providerHash ? h.digest().toLowerCase() === f.providerHash.value.toLowerCase() : null;
+    if (f.providerHash && evidence.hasCopy(rec)) {
+      const theirs = connector.hasher?.(f.providerHash.algo) ?? null;
+      if (theirs) {
+        evidence.hold(rec, true);
+        try {
+          const file = await evidence.verifiedPath(rec);
+          for await (const piece of fs.createReadStream(file, { highWaterMark: 4 * 1024 * 1024 }))
+            theirs.update(piece as Buffer);
+          return sameHash(theirs) ? { rec, entry: f, by: 'provider-hash', providerHashVerified: true } : null;
+        } catch {
+          /* the copy is not usable: compare by downloading instead */
+        } finally {
+          evidence.hold(rec, false);
+        }
+      }
+    }
+    if (!connector.downloadStream) return null;
+    try {
+      const ours = createHash('sha256');
+      const theirs = f.providerHash ? (connector.hasher?.(f.providerHash.algo) ?? null) : null;
+      for await (const piece of connector.downloadStream(f)) {
+        ours.update(piece);
+        theirs?.update(piece);
+      }
+      if (ours.digest('hex') !== rec.sha256) return null;
+      return { rec, entry: f, by: 'sha256', providerHashVerified: sameHash(theirs) || null };
+    } catch (err) {
+      console.warn('[move] download failed', f.ref, err);
+      return null;
+    }
+  };
+
   /** Find each document of a folder on this computer in the cloud folder chosen for it. */
   const matchSource = async (projectId: string, source: Source, target: MoveTarget) => {
     const connector = deps.connectorFor(target.connectionId);
@@ -143,6 +186,13 @@ export function createMove(deps: MoveDeps) {
       // Most likely first: the same name, then the rest.
       sameSize.sort((a, b) => Number(b.name === rec.name) - Number(a.name === rec.name));
       let found: Match | null = null;
+      if (rec.size > evidence.limits.inMemory) {
+        for (const f of sameSize) if ((found = await largeMatch(rec, f, connector))) break;
+        const sameName = found ? undefined : files.find((f) => f.name === rec.name);
+        if (found) matched.push(found);
+        else missing.push({ rec, ...(sameName ? { changed: sameName.path } : {}) });
+        continue;
+      }
       const bytes = await localBytes(rec, source);
       if (bytes) {
         for (const f of sameSize) {

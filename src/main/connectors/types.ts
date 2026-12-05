@@ -171,11 +171,11 @@ export const LARGE_FILE_LIMIT = 50 * 1024 * 1024 * 1024;
 /**
  * Kinds of file (by extension, lowercase, with the dot) that have a reader working from the file on disk through
  * `EvidenceStore.verifiedPath`, and so may be acquired up to `LARGE_FILE_LIMIT`, streamed to disk and never held
- * whole in memory. Empty for now: no reader works that way yet. Video and sound are not here, because the screen that
- * plays them and the speech reader both take the whole file as a Buffer. A reader that works from disk adds its kinds
- * here (".pst", ".ost").
+ * whole in memory: Outlook data files, read as mailboxes by email/pst.ts. Video and sound are not here, because the
+ * screen that plays them and the speech reader both take the whole file as a Buffer. A reader that works from disk
+ * adds its kinds here.
  */
-export const LARGE_FILE_KINDS: ReadonlySet<string> = new Set<string>([]);
+export const LARGE_FILE_KINDS: ReadonlySet<string> = new Set<string>(['.pst', '.ost']);
 
 /** The limits `acquisitionRoute` decides by; tests give smaller ones. */
 export interface AcquisitionLimits {

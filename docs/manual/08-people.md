@@ -60,7 +60,7 @@ clicking a name that says "Ms. Diaz", shows every fact that names her either way
 ## Who wrote to whom
 
 **Who wrote to whom**, at the top of the People tab, shows the email the project has read: every message in its email
-files and mailboxes and their attachments, every earlier message they quote or forward, and every message of an email
+files and mailboxes (Outlook data files included) and their attachments, every earlier message they quote or forward, and every message of an email
 thread printed to PDF (see [chapter 14](14-file-types.md#email)). Nothing is downloaded or read again for it; a
 document the project has not read yet is not counted.
 

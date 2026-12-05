@@ -11,17 +11,24 @@ function took(seconds: number): string {
 }
 
 /**
- * "Reading text · 3 of 12 pages · 1 min", or for a single picture "Reading text · 40 s". In a narrow card a line
- * breaks only before a dot: the count of pages and the time each stay whole.
+ * "Reading text · 3 of 12 pages · 1 min", or for a single picture "Reading text · 40 s"; an Outlook data file's
+ * "Reading messages · 120 of 4,000 messages · 2 min". In a narrow card a line breaks only before a dot: the count of
+ * pages and the time each stay whole.
  */
 export function ocrWords(job: OcrJob, now: number): string {
-  const pages = job.total > 1 ? ` ·\u00a0${job.done}\u00a0of\u00a0${job.total}\u00a0pages` : '';
+  const counted = job.counting ?? 'pages';
+  const pages =
+    job.total > 1
+      ? ` ·\u00a0${job.done.toLocaleString('en-US')}\u00a0of\u00a0${job.total.toLocaleString('en-US')}\u00a0${counted}`
+      : '';
   const doing =
     job.kind === 'transcribe'
       ? job.step === 'Transcribing pages'
         ? 'Transcribing'
         : (job.step ?? 'Transcribing')
-      : 'Reading text';
+      : job.counting === 'messages'
+        ? 'Reading messages'
+        : 'Reading text';
   return `${doing}${pages} ·\u00a0${took((now - Date.parse(job.startedAt)) / 1000)}`;
 }
 

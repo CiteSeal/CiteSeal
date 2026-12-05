@@ -27,8 +27,8 @@ On December 3, 2026 the three items under **Now**, and cite-checking, the second
 wrote to whom, findings as Excel, and the gaps left in review tables and the chronology were built. Everything else
 below is tabled until it is taken up again:
 
-- reading Outlook data files (PST), older PowerPoint files (.ppt) and chat exports (Slack, Teams, WhatsApp) (ZIP
-  archives were built on December 5, 2026);
+- reading older PowerPoint files (.ppt) and chat exports (Slack, Teams, WhatsApp) (ZIP archives, and Outlook data
+  files, PST and OST, were built on December 5, 2026);
 - languages other than English; first-pass coding with measured accuracy; reusable instructions;
 - the assistant saving a document as Word, and captured frames in the exports;
 - a quality-check step and batches in review (rows can be given to teammates);
@@ -93,7 +93,7 @@ marked. Still open: the text of
 Read the file types that are acquired but not read today
 ([chapter 15](manual/15-limits-and-troubleshooting.md#what-the-app-does-not-do)):
 
-- email containers: PST, MBOX and MSG (MBOX and MSG read since December 3, 2026);
+- email containers: PST, MBOX and MSG (MBOX and MSG read since December 3, 2026, PST and OST since December 5);
 - spreadsheets: XLSX (forensic accountants cannot work without them);
 - older Office formats: .doc, .xls, .ppt (.doc and .xls read since December 3, 2026);
 - ZIP archives (read since December 5, 2026);
@@ -107,7 +107,15 @@ person or the assistant (`open_attachment`); the messages a reply quotes or forw
 rebuilt from the text and labeled so, each quotation still checked against the text; the messages of a thread printed
 to PDF from Outlook or Gmail found in its text (counted in who wrote to whom; the PDF opens as its pages). **Who wrote to whom built the same day** (manual,
 [chapter 8](manual/08-people.md#who-wrote-to-whom)): every message counted once with each place it was found, by people
-(matched to the who's who) and by conversation, with dates read in the main European languages. Still open: PST.
+(matched to the who's who) and by conversation, with dates read in the main European languages. **Outlook data files
+built on December 5, 2026** (manual, [chapter 14](manual/14-file-types.md#outlook-data-files-pst-and-ost)): .pst and
+.ost up to 50 GB, streamed into the store and read from the copy on disk, never whole in memory, as one mailbox, a
+message for each item (mail, appointments, contacts, tasks, notes) in a fixed order with its folder; attachments
+listed as read and unpacked one at a time, re-extracted and hash-checked like any other; counted in who wrote to whom
+and found by search; a long mailbox shown 200 messages at a time. Read up to 50,000 messages, 20,000 characters of a
+body and 50 million characters a file, each cap said in the text. Still open: reading a mailbox past those caps (its
+text kept and shown a message at a time rather than as one list), resuming a stopped reading, and files with Outlook's
+"high" encryption.
 
 **ZIP archives built on December 5, 2026** (manual, [chapter 14](manual/14-file-types.md#zip-archives)): a .zip reads
 as the list of its files (path, size, date, and why any file is not unpacked); each file is unpacked byte for byte when

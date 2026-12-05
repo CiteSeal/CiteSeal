@@ -34,6 +34,8 @@ import {
   UnsupportedDocument,
   pdfPicturePlacements,
 } from './extract';
+import { isOutlookDataFile } from './email/read';
+import type { PstLimits, PstListedAttachment, PstLocator } from './email/pst';
 import { HEIC_ENGINE, HEIF_EXT, heicToPng, isHeic } from './forensics/heic';
 import { type PageLayout, tagPages } from './forensics/layout';
 import { isExportPage } from './forensics/parts';
@@ -70,6 +72,16 @@ async function unpackAttachment(
   return found;
 }
 
+/**
+ * What reading an Outlook data file lists beside its text, kept beside its copy: each message's attachments, and where
+ * each message is in the file, so that an attachment is found and unpacked without reading the file again.
+ */
+interface MailboxListing {
+  v: 1;
+  attachments: PstListedAttachment[][];
+  at: PstLocator[];
+}
+
 export class IntegrityError extends Error {}
 
 /**
@@ -77,6 +89,10 @@ export class IntegrityError extends Error {}
  * from the file on disk, through `EvidenceStore.verifiedPath`.
  */
 export class TooLargeForMemory extends Error {}
+
+/** Why a file too large for memory cannot be read whole, in words a person can act on. */
+const tooLargeText = (name: string, size: number, limit: number) =>
+  `"${name}" is ${sizeText(size)}. A file over ${sizeText(limit)} is read only from the copy on disk, by the reader for its kind (an Outlook data file as a mailbox, on its own screen, by search and by the assistant's reading tools), and cannot be read whole for this.`;
 
 /**
  * Free space left over on the volume after a file streamed into the store, so that acquiring a large file never fills
@@ -313,6 +329,8 @@ export class EvidenceStore {
    * Tests set smaller limits, so the large-file path is tried on small files.
    */
   limits: AcquisitionLimits = DEFAULT_LIMITS;
+  /** The caps on reading an Outlook data file, in place of the reader's own (`PST_LIMITS`). Tests set smaller ones. */
+  pstLimits: PstLimits | null = null;
   /** How many bytes are free on the volume of a folder. Tests replace it to play a full disk. */
   freeBytes: (dir: string) => number = freeSpaceAt;
   /** Files being streamed in: here until their SHA-256 is known, then renamed into place, or deleted on failure. */
@@ -537,7 +555,7 @@ export class EvidenceStore {
     if (parent && rec.derivedFrom?.method === 'email-attachment') {
       // Unpacking is exact, so the attachment is taken from the email again and must come out byte for byte the same.
       await this.ensure(parent);
-      const again = (await unpackAttachment(parent, this.readVerified(parent), rec.derivedFrom.part ?? '')).data;
+      const again = (await this.unpacked(parent, rec.derivedFrom.part ?? '')).data;
       if (sha256Hex(again) !== rec.sha256)
         throw new IntegrityError(
           `The attachment "${rec.name}" could not be taken from "${parent.name}" again exactly.`,
@@ -1086,7 +1104,7 @@ export class EvidenceStore {
       return existing;
     }
     await this.ensure(email);
-    const found = await unpackAttachment(email, this.readVerified(email), part);
+    const found = await this.unpacked(email, part);
     return this.derive(email, found.data, {
       method: 'email-attachment',
       engine: EMAIL_ENGINE,
@@ -1159,6 +1177,65 @@ export class EvidenceStore {
         crc32: entry.crc.toString(16).padStart(8, '0'),
       },
     });
+  }
+
+  /**
+   * Attachment "m.a" of an email, taken from it: from its bytes, or for an Outlook data file from its copy on disk,
+   * found by where its reading says the message is, and only that attachment read. The copy is held while it is read.
+   */
+  private async unpacked(email: EvidenceRecord, part: string) {
+    if (!isOutlookDataFile(email.name)) return unpackAttachment(email, this.readVerified(email), part);
+    const { pstAttachment } = await import('./email/pst');
+    const at = readJson<MailboxListing | null>(this.mailboxFile(email), null)?.at?.[Number(part.split('.')[0])];
+    this.hold(email, true);
+    try {
+      return await pstAttachment(await this.verifiedPath(email), email.name, part, at);
+    } finally {
+      this.hold(email, false);
+    }
+  }
+
+  /** Where what an Outlook data file's reading lists beside its text is kept (`MailboxListing`), beside its copy. */
+  private mailboxFile(rec: EvidenceRecord): string {
+    return `${this.blobPath(rec.sha256)}.mailbox.json`;
+  }
+
+  /**
+   * The attachments of each message of an Outlook data file, by message, as its reading listed them, and where each
+   * message is in the file. The file is read for them when they are not kept here (as its text is).
+   */
+  async mailboxListing(rec: EvidenceRecord): Promise<{ attachments: PstListedAttachment[][]; at: PstLocator[] }> {
+    const kept = () => readJson<MailboxListing | null>(this.mailboxFile(rec), null);
+    if (kept()?.v === 1) return kept()!;
+    await this.textAsRead(rec);
+    if (kept()?.v !== 1) {
+      // Its text was kept without the listing: it is read again, once, for both.
+      const again = this.readText(rec).finally(() => this.reading.delete(rec.id));
+      this.reading.set(rec.id, again);
+      await again;
+    }
+    return kept() ?? { attachments: [], at: [] };
+  }
+
+  /**
+   * An Outlook data file read as a mailbox, from its copy on disk, whatever its size: its copy is never read into
+   * memory. What the reading lists beside the text (each message's attachments, and where each is) is kept beside
+   * the copy. `pstLimits` replaces the reader's caps in tests.
+   */
+  private async readOutlookFile(rec: EvidenceRecord, onProgress: (done: number, total: number) => void) {
+    const { readPst } = await import('./email/pst');
+    this.hold(rec, true);
+    try {
+      const read = await readPst(await this.verifiedPath(rec), rec.name, {
+        onProgress,
+        ...(this.pstLimits ? { limits: this.pstLimits } : {}),
+      });
+      const listing: MailboxListing = { v: 1, attachments: read.attachments, at: read.at };
+      atomicWrite(this.mailboxFile(rec), JSON.stringify(listing));
+      return { unit: read.unit, pages: read.pages };
+    } finally {
+      this.hold(rec, false);
+    }
   }
 
   /** Every part cut from a file, in page order. */
@@ -1522,10 +1599,8 @@ export class EvidenceStore {
    */
   readVerified(rec: EvidenceRecord): Buffer {
     if (rec.size > this.limits.inMemory)
-      throw new TooLargeForMemory(
-        `"${rec.name}" is ${sizeText(rec.size)}, too large to read into memory (the limit is ${sizeText(this.limits.inMemory)}). ` +
-          'Code that reads a file this large must read it from disk, through EvidenceStore.verifiedPath.',
-      );
+      // Code that reads a file this large reads it from disk, through verifiedPath.
+      throw new TooLargeForMemory(tooLargeText(rec.name, rec.size, this.limits.inMemory));
     if (!this.hasCopy(rec)) {
       throw new Error(
         `"${rec.name}" is not held on this computer at the moment. Open it with open_document to read it again from its source.`,
@@ -2051,6 +2126,8 @@ export class EvidenceStore {
     const refused = this.refused.get(rec.sha256);
     const passwords = (this.passwords?.(rec) ?? []).filter((p) => !refused?.has(p));
     const tell = (job: OcrJob) => this.onOcrJob?.({ ...job });
+    // An Outlook data file is read from its copy on disk, never into memory; its reading is shown as one of messages.
+    const outlook = isOutlookDataFile(rec.name);
     const onOcr = (done: number, total: number) => {
       const job: OcrJob = this.ocrJobs.get(rec.id) ?? {
         id: `ocr:${rec.id}`,
@@ -2061,6 +2138,7 @@ export class EvidenceStore {
         done: 0,
         total,
         startedAt: new Date().toISOString(),
+        ...(outlook ? { counting: 'messages' as const } : {}),
       };
       job.done = done;
       job.total = total;
@@ -2082,36 +2160,38 @@ export class EvidenceStore {
       tell({ ...job, stage });
     };
     const read: ReadPages = await (
-      heic
-        ? extractPages(this.readVerified(heic), `${rec.name}.png`, {
-            ocr: this.ocr,
-            parallel: this.ocrParallel,
-            onOcr,
-            video: this.video,
-          })
-        : extractPages(this.readVerified(rec), rec.name, {
-            ocr: this.ocr,
-            parallel: this.ocrParallel,
-            onOcr,
-            kept,
-            video: this.video,
-            passwords,
-            // An archive's files are unpacked as it is read, each kept as a document of its own as it comes out.
-            ...(this.isArchive(rec)
-              ? {
-                  archive: {
-                    depth: this.archiveDepth(rec),
-                    onFile: (entry: ListedEntry, data: Buffer) => {
-                      this.keepArchiveEntry(rec, entry, data);
+      outlook
+        ? this.readOutlookFile(rec, onOcr)
+        : heic
+          ? extractPages(this.readVerified(heic), `${rec.name}.png`, {
+              ocr: this.ocr,
+              parallel: this.ocrParallel,
+              onOcr,
+              video: this.video,
+            })
+          : extractPages(this.readVerified(rec), rec.name, {
+              ocr: this.ocr,
+              parallel: this.ocrParallel,
+              onOcr,
+              kept,
+              video: this.video,
+              passwords,
+              // An archive's files are unpacked as it is read, each kept as a document of its own as it comes out.
+              ...(this.isArchive(rec)
+                ? {
+                    archive: {
+                      depth: this.archiveDepth(rec),
+                      onFile: (entry: ListedEntry, data: Buffer) => {
+                        this.keepArchiveEntry(rec, entry, data);
+                      },
                     },
-                  },
-                }
-              : {}),
-          }).catch((err: unknown) => {
-            if (err instanceof UnsupportedDocument && err.password && passwords.length > 0)
-              this.refused.set(rec.sha256, new Set([...(refused ?? []), ...passwords]));
-            throw err;
-          })
+                  }
+                : {}),
+            }).catch((err: unknown) => {
+              if (err instanceof UnsupportedDocument && err.password && passwords.length > 0)
+                this.refused.set(rec.sha256, new Set([...(refused ?? []), ...passwords]));
+              throw err;
+            })
     ).then(
       (got) => {
         end('done');

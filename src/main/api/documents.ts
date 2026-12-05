@@ -1,5 +1,5 @@
 import { compareFacts } from '../../shared/chronology';
-import { lowConfidencePages, shortHash } from '../../shared/text';
+import { errorText, lowConfidencePages, shortHash } from '../../shared/text';
 import path from 'node:path';
 import {
   type Api,
@@ -21,7 +21,7 @@ import { type PagePicture, wordsAsShown } from '../forensics/scanplace';
 import { detectType } from '../forensics/metadata';
 import { holdsDocuments, proposeParts } from '../forensics/documentParts';
 import { keepDocumentPassword } from '../passwords';
-import { emailMessages, EMAIL_EXT } from '../email/read';
+import { emailMessages, EMAIL_EXT, isOutlookDataFile } from '../email/read';
 import { splitThread } from '../../shared/thread';
 import type { EmailView } from '../../shared/types';
 import { csv, fileNameBase, newId, now, saveChosenFile, sha256Hex } from '../util';
@@ -407,10 +407,14 @@ export function documentMethods(
       await evidence.ensure(record);
       // Kept while the screen that asked for it opens it (it then says it has it open, see keepOpen).
       evidence.holdBriefly(record);
-      const stored = evidence.readVerified(record);
+      // An Outlook data file, of any size, is never read into memory: it is shown as the text read from its copy on
+      // disk, whose fingerprint is checked here as any other document's is when it is shown.
+      const outlook = isOutlookDataFile(record.name);
+      if (outlook) await evidence.verifiedPath(record);
+      const stored = outlook ? Buffer.alloc(0) : evidence.readVerified(record);
       let bytes = stored;
       let kind: ViewedDocument['kind'] = 'other';
-      let type = detectType(bytes);
+      let type = outlook ? 'unknown' : detectType(bytes);
       // A HEIC photograph is shown through its PNG copy; highlights and comments still go on the original.
       let shownFrom: EvidenceRecord | null = null;
       if (evidence.isHeicPhoto(record)) {
@@ -425,9 +429,12 @@ export function documentMethods(
       let unit: ViewedDocument['unit'];
       // A document saved with a password to open asks for it on the document screen (see unlockDocument).
       let passwordRequired = false;
+      // Why an Outlook data file could not be read (it is not one, or it is encrypted), said on its screen.
+      let unreadable: string | undefined;
       if (kind === 'other') {
         const text = await evidence.text(record).catch((err: unknown) => {
           passwordRequired = err instanceof UnsupportedDocument && err.password;
+          if (outlook) unreadable = errorText(err);
           return null;
         });
         if (text && text.pages.some((p) => p.trim() !== '')) {
@@ -439,15 +446,28 @@ export function documentMethods(
       // An email or mailbox: its messages and attachments. A PDF already read: an email thread printed in it.
       let email: EmailView | undefined;
       const ext = path.extname(record.name).toLowerCase();
-      if (kind === 'text' && sections && EMAIL_EXT.has(ext)) {
-        let messages: ReturnType<typeof emailMessages> = [];
+      if (kind === 'text' && sections && (EMAIL_EXT.has(ext) || outlook)) {
+        let messages: { attachments: Omit<EmailView['attachments'][number], 'message' | 'part'>[] }[] = [];
         try {
-          messages = emailMessages(stored, ext);
+          messages = outlook
+            ? // Listed when the file was read: no attachment's bytes are read to offer it.
+              (await evidence.mailboxListing(record)).attachments.map((list) => ({
+                attachments: list.map(({ message, ...a }) => ({ ...a, ...(message ? { item: true } : {}) })),
+              }))
+            : emailMessages(stored, ext).map((m) => ({
+                attachments: m.attachments.map((a) => ({
+                  name: a.name,
+                  size: a.data.length,
+                  contentType: a.contentType,
+                  ...(a.inline ? { inline: true } : {}),
+                  ...(a.message && !a.data.length ? { item: true } : {}),
+                })),
+              }));
         } catch {
           // Read as text already; without its parts there are no attachments to offer.
         }
         const thread =
-          ext === '.mbox'
+          ext === '.mbox' || outlook
             ? // Each page is a message of the mailbox, with its own headers; each is split on its own.
               sections.flatMap((page, p) =>
                 splitThread([page], 'email').map((m) => ({
@@ -463,16 +483,7 @@ export function documentMethods(
             m.attachments.map((a, j) => {
               const part = `${i}.${j}`;
               const done = evidence.attachmentOf(record, part);
-              return {
-                message: i,
-                part,
-                name: a.name,
-                size: a.data.length,
-                contentType: a.contentType,
-                ...(a.inline ? { inline: true } : {}),
-                ...(a.message && !a.data.length ? { item: true } : {}),
-                ...(done ? { evidenceId: done.id } : {}),
-              };
+              return { message: i, part, ...a, ...(done ? { evidenceId: done.id } : {}) };
             }),
           ),
         };
@@ -503,6 +514,7 @@ export function documentMethods(
           : {}),
         ...(email ? { email } : {}),
         ...(passwordRequired ? { passwordRequired: true } : {}),
+        ...(unreadable ? { notice: unreadable } : {}),
         // A sound recording is played the same way, though it has nothing to show.
         ...((kind === 'video' || (kind === 'other' && AUDIO_EXT.has(path.extname(record.name).toLowerCase()))) &&
         deps.media

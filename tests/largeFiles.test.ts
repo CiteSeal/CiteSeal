@@ -73,10 +73,16 @@ describe('which files may be acquired, and how', () => {
     expect(acquisitionRoute('big', 17, TINY)).toBe('refuse');
   });
 
-  it('streams no kind yet: everything over 200 MB is refused as before', () => {
-    expect(DEFAULT_LIMITS.largeKinds.size).toBe(0);
-    for (const name of ['a.mp4', 'a.wav', 'a.pst']) expect(acquisitionRoute(name, IN_MEMORY_LIMIT + 1)).toBe('refuse');
+  it('streams only Outlook data files: everything else over 200 MB is refused as before', () => {
+    expect([...DEFAULT_LIMITS.largeKinds].sort()).toEqual(['.ost', '.pst']);
+    for (const name of ['a.pst', 'B.OST']) expect(acquisitionRoute(name, IN_MEMORY_LIMIT + 1)).toBe('stream');
+    expect(acquisitionRoute('a.pst', LARGE_FILE_LIMIT)).toBe('stream');
+    expect(acquisitionRoute('a.pst', LARGE_FILE_LIMIT + 1)).toBe('refuse');
+    for (const name of ['a.mp4', 'a.wav', 'a.zip']) expect(acquisitionRoute(name, IN_MEMORY_LIMIT + 1)).toBe('refuse');
     expect(LARGE_FILE_LIMIT).toBe(50 * 1024 ** 3);
+    expect(refusalText('mail.pst', 60 * 1024 ** 3)).toBe(
+      '"mail.pst" is 60 GB, larger than the 50 GB the app can acquire for this kind of file.',
+    );
   });
 
   it('says why a file is refused, with its size and the limit for its kind', () => {
@@ -222,12 +228,12 @@ describe('acquiring a file too large for memory', () => {
 });
 
 describe('a large copy read by path', () => {
-  it('is refused as a Buffer, with what to use instead', async () => {
+  it('is refused as a Buffer, saying why in words a person can act on', async () => {
     const f = localFixture({ 'mail.big': LARGE });
     const rec = await f.acquire('/mail.big');
     expect(() => f.evidence.readVerified(rec)).toThrow(TooLargeForMemory);
     expect(() => f.evidence.readVerified(rec)).toThrow(
-      '"mail.big" is 260 bytes, too large to read into memory (the limit is 16 bytes). Code that reads a file this large must read it from disk, through EvidenceStore.verifiedPath.',
+      '"mail.big" is 260 bytes. A file over 16 bytes is read only from the copy on disk, by the reader for its kind (an Outlook data file as a mailbox, on its own screen, by search and by the assistant\'s reading tools), and cannot be read whole for this.',
     );
   });
 

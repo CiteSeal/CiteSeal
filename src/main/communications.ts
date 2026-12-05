@@ -18,7 +18,10 @@ export interface MailSource {
   name: string;
   unit: string;
   pages: string[];
-  /** "email" for an .eml, .msg or attachment; "mailbox" for an .mbox (a message a page); "pdf" for a PDF. */
+  /**
+   * "email" for an .eml, .msg or attachment; "mailbox" for an .mbox or an Outlook data file (.pst, .ost), a message a
+   * page; "pdf" for a PDF.
+   */
   kind: 'email' | 'mailbox' | 'pdf';
 }
 

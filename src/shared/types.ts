@@ -1830,6 +1830,8 @@ export interface OcrJob {
   /** Pages read so far, of the pages to read. */
   done: number;
   total: number;
+  /** What `done` and `total` count when it is not pages: an Outlook data file's reading counts its messages. */
+  counting?: 'messages';
   startedAt: string;
 }
 
