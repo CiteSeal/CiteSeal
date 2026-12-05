@@ -1353,7 +1353,7 @@ export class EvidenceStore {
     // Nothing kept on this computer (the reading goes with the working copy unless sealed copies are kept), but the
     // text version made of it earlier, kept in the project's folder, is that reading: a long scan is not read by the
     // recognizer again, page by page, when its words are already on record. Not when asked to read it again.
-    if (!this.readingAgain.has(rec.id)) {
+    if (!this.freshReading.has(rec.id)) {
       const kept = await this.readingFromVersion(rec);
       if (kept) return kept;
     }
@@ -1371,6 +1371,13 @@ export class EvidenceStore {
   private async readingFromVersion(rec: EvidenceRecord): Promise<ExtractedText | null> {
     const version = this.textVersionOf(rec);
     if (!version || this.partOf(rec)) return null;
+    // Read again since, and read otherwise: the version is an earlier reading, not the latest.
+    const latest = this.store.db.evidence.find((e) => e.id === rec.id)?.readingSha256 ?? rec.readingSha256;
+    if (latest && latest !== version.sha256) return null;
+    // A table dismissed on it is written as lines from the words' places on the page, which a version does not hold.
+    const { root } = this.fileAndOffset(rec);
+    if (this.store.db.tableDismissals.some((d) => d.projectId === root.projectId && d.sha256 === root.sha256))
+      return null;
     try {
       await this.ensure(version);
       const parsed = parseTextVersion(this.readVerified(version).toString('utf8'));
@@ -1392,6 +1399,9 @@ export class EvidenceStore {
       return null;
     }
   }
+
+  /** Documents being read again on a person's request, by evidence id: their text versions are not taken for it. */
+  private readonly freshReading = new Set<string>();
 
   /** Documents being read now, by evidence id. */
   private readonly reading = new Map<string, Promise<ExtractedText>>();
@@ -1423,11 +1433,16 @@ export class EvidenceStore {
     if (!this.canReadAgain(rec)) throw new Error(`"${rec.name}" is not a document that can be read again.`);
     const under = this.reading.get(rec.id) ?? this.readingAgain.get(rec.id);
     if (under) return under;
+    // Read by the recognizer, as asked: not taken from the text version made before.
+    this.freshReading.add(rec.id);
     const again = (async () => {
       await this.ensure(rec);
       this.discardKeptText(rec);
       return this.text(rec);
-    })().finally(() => this.readingAgain.delete(rec.id));
+    })().finally(() => {
+      this.readingAgain.delete(rec.id);
+      this.freshReading.delete(rec.id);
+    });
     this.readingAgain.set(rec.id, again);
     return again;
   }
@@ -1552,7 +1567,19 @@ export class EvidenceStore {
       if (to <= extracted.pages.length) this.keepPartReading(part, rec, from, textOfPages(extracted, from, to));
     }
     this.ensureTextVersion(rec, extracted);
+    this.noteReading(rec, extracted);
     return extracted;
+  }
+
+  /** Records on the document which reading is its latest, by the fingerprint its text version would have. */
+  private noteReading(rec: EvidenceRecord, text: ExtractedText): void {
+    if (rec.derivedFrom || !text.ocr || Object.keys(text.ocr).length === 0) return;
+    const sha256 = sha256Hex(this.textVersionBytes(rec, text));
+    const held = this.store.db.evidence.find((e) => e.id === rec.id);
+    if (!held || held.readingSha256 === sha256) return;
+    held.readingSha256 = sha256;
+    rec.readingSha256 = sha256;
+    this.store.save();
   }
 
   /**

@@ -889,6 +889,11 @@ export interface EvidenceRecord {
   sourceId: string;
   provider: SourceProvider;
   fileRef: string;
+  /**
+   * The SHA-256 its text version would have, for the latest reading of it by text recognition on any computer. A text
+   * version that differs (made by an earlier reading, before it was read again) is not taken for its reading.
+   */
+  readingSha256?: string;
   name: string;
   path: string;
   /**
