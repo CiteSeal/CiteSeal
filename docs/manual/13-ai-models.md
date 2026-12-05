@@ -248,6 +248,9 @@ stay in the project, and the audit log records each refusal with the provider's 
 since: "Not read: 60 pages in 1 document", with the provider whose filter refused them. **Show** lists each
 passage, its document (open it at the page) and the session it was refused in, and says "read since by …" once any
 session in the project has read the same pages. The list is gathered from the project's sessions on this computer.
+Once every refused passage has been read, the note can be put away with **×**, for that project on this computer.
+It comes back if a provider refuses a passage again; while any passage is not read, it stays. The **Backup model
+for refusals** in Project settings ([chapter 2](02-projects-and-sessions.md#project-settings)) still says who reads them.
 The chronology's PDF and Word exports carry the same list under **Not read**, so a reader knows what the chronology
 does not rest on.
 

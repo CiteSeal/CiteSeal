@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import type { ModelProfile, Project, UnreadPassage } from '../../shared/types';
 import { api } from './api';
 import type { Ctx } from './App';
-import { count, errorText } from './ui';
+import { count, errorText, Icon } from './ui';
+import { recall, remember } from './remembered';
 import { Picker } from './Picker';
 
 /** How many pages "561-615" or "12" covers. */
@@ -48,6 +49,10 @@ export function UnreadPassages({
   const [backup, setBackup] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  /** The passages the person had seen, all read, when they put the note away here: it comes back for a new one. */
+  const dismissKey = `citeseal:unread-dismissed:${project.id}`;
+  const [dismissed, setDismissed] = useState(() => recall(dismissKey));
+  useEffect(() => setDismissed(recall(dismissKey)), [dismissKey]);
   useEffect(() => {
     let live = true;
     Promise.all([api.unreadPassages(project.id), api.backupReader(project.id)]).then(
@@ -74,6 +79,16 @@ export function UnreadPassages({
   const backupProfile = profiles.find((p) => p.id === backup);
 
   if (!gaps || (gaps.length === 0 && !backupProfile)) return null;
+  const seen = gaps
+    .map((g) => `${g.evidenceId}|${g.pages}|${g.chatId}`)
+    .sort()
+    .join(',');
+  // Put away once all was read: shown again only when a provider has refused something since.
+  if (pending.length === 0 && dismissed !== null && dismissed === seen) return null;
+  const dismiss = () => {
+    remember(dismissKey, seen);
+    setDismissed(seen);
+  };
 
   const pages = pending.reduce((n, g) => n + pageCount(g.pages), 0);
   const docs = new Set(pending.map((g) => g.evidenceId)).size;
@@ -117,6 +132,16 @@ export function UnreadPassages({
         {gaps.length > 0 && (
           <button className="link" aria-expanded={open} onClick={() => setOpen(!open)}>
             {open ? 'Hide the list' : `Show ${count(gaps.length, 'passage', 'passages')}`}
+          </button>
+        )}
+        {pending.length === 0 && (
+          <button
+            className="icon-btn ghost small-icon unread-dismiss"
+            aria-label="Dismiss"
+            title="Put this note away. It comes back if a provider refuses a passage again; who reads refused passages is also in Project settings."
+            onClick={dismiss}
+          >
+            <Icon name="close" size={14} />
           </button>
         )}
       </div>

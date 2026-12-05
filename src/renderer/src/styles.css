@@ -10407,6 +10407,12 @@ details[open] > :not(summary) {
   gap: 4px 12px;
   align-items: baseline;
 }
+/* At the end of the note's first line, without making it taller. */
+.unread-dismiss {
+  margin-left: auto;
+  align-self: center;
+  margin-block: -6px;
+}
 .unread-list {
   margin: 0;
   padding-left: 18px;
