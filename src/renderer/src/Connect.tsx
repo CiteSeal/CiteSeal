@@ -42,6 +42,7 @@ import { api } from './api';
 import type { Ctx } from './App';
 import { ConfirmButton, CopyValue, errorText, Field, Flag, Icon, InfoTip, Modal, SealCheck, SealTrace } from './ui';
 import { Overflow } from './Overflow';
+import { Picker } from './Picker';
 
 // ---------- AI models ----------
 
@@ -522,10 +523,10 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
             <div className={preset.regions ? 'grid2' : ''}>
               {preset.regions && (
                 <Field label="Region">
-                  <select
-                    value={draft.baseUrl}
-                    onChange={(e) => {
-                      set({ baseUrl: e.target.value });
+                  <Picker
+                    value={draft.baseUrl ?? ''}
+                    onChange={(v) => {
+                      set({ baseUrl: v });
                       setModels(null);
                     }}
                   >
@@ -534,7 +535,7 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
                         {r.label}
                       </option>
                     ))}
-                  </select>
+                  </Picker>
                 </Field>
               )}
               <Field
@@ -577,7 +578,7 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
               }
             >
               <div className="row">
-                <select value={draft.model} onChange={(e) => set({ model: e.target.value })}>
+                <Picker value={draft.model} onChange={(v) => set({ model: v })}>
                   {/* Claude's own list, once fetched, replaces the built-in one; other providers' lists only add to it. */}
                   {builtIn.map((m) => (
                     <option key={m.id} value={m.id}>
@@ -592,7 +593,7 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
                         {modelLabels[id] ?? id}
                       </option>
                     ))}
-                </select>
+                </Picker>
                 {models === 'loading' ? (
                   <span className="muted small busy-line">
                     <SealTrace size={14} /> Fetching {preset.label}'s list…
@@ -683,9 +684,9 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
                     <input value={draft.baseUrl ?? ''} onChange={(e) => set({ baseUrl: e.target.value })} />
                   </Field>
                   <Field label="Effort" hint="How thoroughly the model reasons. Higher costs more.">
-                    <select
+                    <Picker
                       value={draft.effort ?? ''}
-                      onChange={(e) => set({ effort: (e.target.value || undefined) as Effort | undefined })}
+                      onChange={(v) => set({ effort: (v || undefined) as Effort | undefined })}
                     >
                       <option value="">Model default</option>
                       {(['low', 'medium', 'high', 'xhigh', 'max'] as Effort[]).map((x) => (
@@ -693,7 +694,7 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
                           {x}
                         </option>
                       ))}
-                    </select>
+                    </Picker>
                   </Field>
                 </div>
               )}

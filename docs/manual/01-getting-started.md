@@ -143,11 +143,17 @@ sent to that model.
 - **Search:** press Cmd+K (Ctrl+K on Windows and Linux) anywhere, or **Search** in the sidebar, to find a project,
   session, finding, document on record, person or settings page by name and go straight to it. See
   [chapter 2](02-projects-and-sessions.md#finding-anything-in-the-app).
+- **Lists to choose from:** a choice such as a filter, a role or a model shows what is chosen; click it, or press
+  a key on it, to open its list. **↑** and **↓** move, **Enter** chooses and **Escape** closes. A long list, such as
+  the people in a chronology filter or a provider's models, opens on a search: type a few letters of what you want,
+  in order, and only what has them stays, the letters underlined. In a short list a letter goes to the next option
+  that starts with it.
 - **Tables:** press a column heading to sort by it, again to reverse the order, and a third time to return to the
   table's usual order. Empty cells always sort last. To resize a column, drag the edge of its heading, or move to the
   edge with Tab and use the arrow keys; double-click the edge, or press Home there, to put every column back.
-- **A project:** tabs for Sessions, Files, Highlights, Findings, Chronology, Review, People, Sources, Team, Automated
-  checks and Audit, plus a **⋯** menu at the top right with **Edit project**, **Export review** and, for an owner, **Delete project…**. The same menu opens from **⋮** beside
+- **A project:** tabs for Sessions, Files, Highlights, Findings, Chronology, Review, People, Sources and Automated
+  checks, plus a **⋯** menu at the top right with **Edit project**, **Project settings** (its models, its team and its
+  audit log), **Export review** and, for an owner, **Delete project…**. The same menu opens from **⋮** beside
   each project in the sidebar.
 - **A file:** click a file's name anywhere to open it on the document screen: the page or the video, its title and
   labels, the files it is linked to, the findings about it, and your highlights and comments. See

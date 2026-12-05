@@ -25,6 +25,7 @@ import { ExportChoices } from './ProjectMenu';
 import { useDrawMore, useLoader } from './useLoader';
 import { memberName } from './derived';
 import { count, Empty, errorText, Icon, Loading, Modal, SealCheck } from './ui';
+import { Picker } from './Picker';
 
 // The Chronology tab: the project's dated events, each with the passages that show it.
 
@@ -368,22 +369,22 @@ export function ChronologyTab({
         <div className="filter-panel" id="chron-filters" role="group" aria-label="More filters">
           <fieldset>
             <legend>Who and what</legend>
-            <select className="fit" aria-label="Person" value={person} onChange={(e) => setPerson(e.target.value)}>
+            <Picker className="fit" aria-label="Person" value={person} onChange={(v) => setPerson(v)}>
               <option value="">All people</option>
               {people.map((p) => (
                 <option key={p} value={p}>
                   {p}
                 </option>
               ))}
-            </select>
-            <select className="fit" aria-label="Issue" value={issue} onChange={(e) => setIssue(e.target.value)}>
+            </Picker>
+            <Picker className="fit" aria-label="Issue" value={issue} onChange={(v) => setIssue(v)}>
               <option value="">All issues</option>
               {issues.map((i) => (
                 <option key={i} value={i}>
                   {i}
                 </option>
               ))}
-            </select>
+            </Picker>
           </fieldset>
           <fieldset>
             <legend>When</legend>
@@ -401,18 +402,13 @@ export function ChronologyTab({
           </fieldset>
           <fieldset>
             <legend>Status</legend>
-            <select
-              className="fit"
-              aria-label="Status"
-              value={status}
-              onChange={(e) => setStatus(e.target.value as typeof status)}
-            >
+            <Picker className="fit" aria-label="Status" value={status} onChange={(v) => setStatus(v as typeof status)}>
               <option value="open">Proposed and confirmed</option>
               <option value="proposed">Only proposed ({proposed})</option>
               <option value="confirmed">Only confirmed</option>
               <option value="rejected">Only rejected ({rejected})</option>
               <option value="all">Every fact</option>
-            </select>
+            </Picker>
           </fieldset>
         </div>
       )}

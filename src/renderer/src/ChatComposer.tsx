@@ -13,6 +13,7 @@ import type { Chat, ModelProfile, ProviderModels, QueuedMessage, Thinking } from
 import { BETWEEN_MESSAGES_SHARE } from '../../shared/context';
 import type { Section } from './Settings';
 import { AccessMark, Icon } from './ui';
+import { placeBy, PickerPopover, type PickerPlace, type PickOption } from './Picker';
 import { MentionArea, type MentionDoc, type MentionPerson } from './Mention';
 import { shownMentions } from '../../shared/mentions';
 
@@ -34,8 +35,8 @@ function profileTraits(p: ModelProfile, refused: number | undefined): string {
 }
 
 /**
- * The model menu in the message box: the model profile at the top (click it to switch), the models that
- * provider offers below, and how hard the model thinks at the bottom.
+ * The model menu in the message box: every provider set up, with all the models it offers, found by typing a few of a
+ * model's letters, and under them how hard the model thinks.
  */
 function ModelMenu(props: {
   profiles: ModelProfile[];
@@ -46,51 +47,47 @@ function ModelMenu(props: {
   visionModels?: Record<string, boolean>;
   /** By profile id, how many times its provider refused text in this project. */
   refusals?: Record<string, number>;
-  /** Bumped to open the menu at the list of profiles, from outside it. */
+  /** Bumped to open the menu from outside it, to choose another model. */
   chooseProfile?: number;
   onProfile(id: string, model: string): void;
   onThinking(level: Thinking): void;
 }) {
-  const [open, setOpen] = useState(false);
-  const [choosingProvider, setChoosingProvider] = useState(false);
-  const [query, setQuery] = useState('');
-  const box = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState<{ place: PickerPlace; typed: string } | null>(null);
   const picked = props.profiles.find((p) => p.id === props.profileId);
-
+  const show = (typed = '') => {
+    if (trigger.current)
+      setOpen({ place: placeBy(trigger.current, { up: true, minWidth: 360, maxWidth: 420 }), typed });
+  };
   useEffect(() => {
-    if (!open) return;
-    const away = (e: MouseEvent) => {
-      if (box.current && !box.current.contains(e.target as Node)) setOpen(false);
-    };
-    const esc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
-    };
-    document.addEventListener('mousedown', away);
-    document.addEventListener('keydown', esc);
-    return () => {
-      document.removeEventListener('mousedown', away);
-      document.removeEventListener('keydown', esc);
-    };
-  }, [open]);
-  useEffect(() => {
-    if (!open) {
-      setChoosingProvider(false);
-      setQuery('');
-    }
-  }, [open]);
-  useEffect(() => {
-    if (!props.chooseProfile) return;
-    setOpen(true);
-    setChoosingProvider(true);
+    if (props.chooseProfile) show();
   }, [props.chooseProfile]);
 
+  // Each provider's models, its own first; the one this session is on is offered even if its provider no longer lists it.
   const modelsOf = (p: ModelProfile) => {
-    const listed = props.offered.find((o) => o.profileId === p.id)?.models ?? [p.model];
-    return p.id === props.profileId && props.modelId && !listed.includes(props.modelId)
-      ? [props.modelId, ...listed]
-      : listed;
+    const listed = props.offered.find((o) => o.profileId === p.id)?.models ?? [];
+    const names = [p.model, ...listed.filter((m) => m !== p.model)];
+    return p.id === props.profileId && props.modelId && !names.includes(props.modelId)
+      ? [props.modelId, ...names]
+      : names;
   };
-  const models = picked ? modelsOf(picked).filter((m) => m.toLowerCase().includes(query.trim().toLowerCase())) : [];
+  const key = (profileId: string, model: string) => `${profileId}\n${model}`;
+  const options: PickOption[] = props.profiles.flatMap((p) =>
+    modelsOf(p).map((m) => ({
+      value: key(p.id, m),
+      label: m,
+      group: p.name,
+      after: (
+        <>
+          {m === p.model && <span className="ms-tag">default</span>}
+          {seesPictures({ ...p, model: m }, props.visionModels) && (
+            <span className="badge keep-case mm-vision">Vision</span>
+          )}
+        </>
+      ),
+    })),
+  );
+  const notes = Object.fromEntries(props.profiles.map((p) => [p.name, profileTraits(p, props.refusals?.[p.id])]));
   // The slider runs from no thinking to the most this model does, with only the levels it takes in between.
   // The level chosen is kept as asked; a model without it shows the nearest one it has.
   const current = picked ? { ...picked, model: props.modelId || picked.model } : undefined;
@@ -103,12 +100,57 @@ function ModelMenu(props: {
   const label = stops[at]?.label ?? 'Default';
   const fixed = stops.length < 2;
 
+  const thinkingControl = (
+    <div
+      className="mm-think"
+      title={
+        fixed
+          ? fitted === 'off'
+            ? 'This model does not think before answering.'
+            : 'This model always thinks and takes no level.'
+          : fitted === 'off'
+            ? 'Answers sooner. Models that cannot stop thinking use their lowest setting instead.'
+            : 'Thinks before answering: slower, better on hard questions. What it writes while thinking is kept with the answer and in the audit log.'
+      }
+    >
+      <div className="mm-think-head">
+        <span>
+          Thinking <span className="mm-think-model">for {current?.model ?? 'this model'}</span>
+        </span>
+        <strong>{label}</strong>
+      </div>
+      {!fixed && (
+        <input
+          type="range"
+          min={0}
+          max={stops.length - 1}
+          step={1}
+          value={at}
+          aria-label="How hard the model thinks"
+          aria-valuetext={label}
+          // No fill at the bottom stop; otherwise up to the thumb's right edge.
+          style={{
+            ['--fill' as string]: at === 0 ? '0px' : `calc(18px + (100% - 18px) * ${at / (stops.length - 1)})`,
+          }}
+          onChange={(e) => props.onThinking(stops[Number(e.target.value)].level)}
+        />
+      )}
+      {!fixed && stops.length > 2 && (
+        <div className="mm-ticks" aria-hidden="true">
+          <span>{stops[0].level === 'off' ? 'None' : stops[0].label}</span>
+          <span>{stops[stops.length - 1].label}</span>
+        </div>
+      )}
+    </div>
+  );
+
   return (
-    <div className="model-menu-wrap" ref={box}>
+    <div className="model-menu-wrap">
       <button
+        ref={trigger}
         className="model-pick"
-        aria-haspopup="dialog"
-        aria-expanded={open}
+        aria-haspopup="listbox"
+        aria-expanded={open !== null}
         title={[
           'The model that answers the next message, and how hard it thinks.',
           picked &&
@@ -117,7 +159,7 @@ function ModelMenu(props: {
         ]
           .filter(Boolean)
           .join(' ')}
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => (open ? setOpen(null) : show())}
       >
         <Icon name="ai" size={14} />
         <span className="model-pick-name">{props.modelId || picked?.model || 'Choose a model'}</span>
@@ -126,137 +168,35 @@ function ModelMenu(props: {
         </span>
       </button>
       {open && (
-        <div className="model-menu" role="dialog" aria-label="Model and thinking">
-          <div className="mm-caption" id="mm-profile-label">
-            Model profile
-          </div>
-          <button
-            className="mm-provider"
-            aria-expanded={choosingProvider}
-            title={props.profiles.length > 1 ? 'Switch to another model profile' : undefined}
-            onClick={() => setChoosingProvider((c) => !c)}
-          >
-            <span className="mm-row-text">
-              <span className="mm-provider-name" id="mm-profile-name">
-                {picked?.name ?? 'Choose a model profile'}
-              </span>
-              {picked && <span className="mm-row-note">{profileTraits(picked, props.refusals?.[picked.id])}</span>}
-            </span>
-            <span className="mm-provider-change">{choosingProvider ? 'Back' : 'Change'}</span>
-            <span className={`mm-chevron${choosingProvider ? ' open' : ''}`}>
-              <Icon name="chevron" size={14} />
-            </span>
-          </button>
-          <div className="mm-sep" />
-          {choosingProvider ? (
-            <div className="mm-list" role="group" aria-label="Model profile">
-              {props.profiles.map((p) => (
-                <button
-                  key={p.id}
-                  aria-current={p.id === props.profileId ? 'true' : undefined}
-                  className="mm-row"
-                  onClick={() => {
-                    props.onProfile(p.id, p.id === props.profileId ? props.modelId || p.model : p.model);
-                    setChoosingProvider(false);
-                  }}
-                >
-                  <span className="mm-row-text">
-                    <span className="mm-row-name">{p.name}</span>
-                    <span className="mm-row-note" title={screensInput(p) ?? undefined}>
-                      {profileTraits(p, props.refusals?.[p.id])}
-                    </span>
-                  </span>
-                  {p.id === props.profileId && (
-                    <span className="mm-check">
-                      <Icon name="check" size={14} />
-                    </span>
-                  )}
-                </button>
-              ))}
-            </div>
-          ) : (
+        <PickerPopover
+          place={open.place}
+          options={options}
+          value={picked ? key(picked.id, props.modelId || picked.model) : ''}
+          label="Model"
+          typed={open.typed}
+          search
+          className="model-menu-pop"
+          groupNotes={notes}
+          tabToBelow
+          noun="models"
+          empty={(q) => `No model has the letters “${q}” in that order.`}
+          below={
             <>
-              <div className="mm-search">
-                <Icon name="search" size={14} />
-                <input
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search models…"
-                  aria-label="Search models"
-                  autoFocus
-                />
-              </div>
-              <div className="mm-list" role="group" aria-label="Model">
-                {models.length === 0 && <div className="mm-empty">No model matches.</div>}
-                {picked &&
-                  models.map((m) => {
-                    const current = m === (props.modelId || picked.model);
-                    return (
-                      <button
-                        key={m}
-                        aria-current={current ? 'true' : undefined}
-                        className="mm-row"
-                        onClick={() => {
-                          props.onProfile(picked.id, m);
-                          setOpen(false);
-                        }}
-                      >
-                        <span className="mm-row-name">{m}</span>
-                        {seesPictures({ ...picked, model: m }, props.visionModels) && (
-                          <span className="badge keep-case mm-vision">Vision</span>
-                        )}
-                        {current && (
-                          <span className="mm-check">
-                            <Icon name="check" size={14} />
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-              </div>
+              <div className="mm-sep" />
+              {thinkingControl}
             </>
-          )}
-          <div className="mm-sep" />
-          <div
-            className="mm-think"
-            title={
-              fixed
-                ? fitted === 'off'
-                  ? 'This model does not think before answering.'
-                  : 'This model always thinks and takes no level.'
-                : fitted === 'off'
-                  ? 'Answers sooner. Models that cannot stop thinking use their lowest setting instead.'
-                  : 'Thinks before answering: slower, better on hard questions. What it writes while thinking is kept with the answer and in the audit log.'
-            }
-          >
-            <div className="mm-think-head">
-              <span>Thinking</span>
-              <strong>{label}</strong>
-            </div>
-            {!fixed && (
-              <input
-                type="range"
-                min={0}
-                max={stops.length - 1}
-                step={1}
-                value={at}
-                aria-label="How hard the model thinks"
-                aria-valuetext={label}
-                // No fill at the bottom stop; otherwise up to the thumb's right edge.
-                style={{
-                  ['--fill' as string]: at === 0 ? '0px' : `calc(18px + (100% - 18px) * ${at / (stops.length - 1)})`,
-                }}
-                onChange={(e) => props.onThinking(stops[Number(e.target.value)].level)}
-              />
-            )}
-            {!fixed && stops.length > 2 && (
-              <div className="mm-ticks" aria-hidden="true">
-                <span>{stops[0].level === 'off' ? 'None' : stops[0].label}</span>
-                <span>{stops[stops.length - 1].label}</span>
-              </div>
-            )}
-          </div>
-        </div>
+          }
+          onPick={(v) => {
+            const [id, model] = v.split('\n');
+            props.onProfile(id, model);
+            setOpen(null);
+            trigger.current?.focus();
+          }}
+          onClose={(refocus) => {
+            setOpen(null);
+            if (refocus) trigger.current?.focus();
+          }}
+        />
       )}
     </div>
   );

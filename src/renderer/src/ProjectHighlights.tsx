@@ -5,6 +5,7 @@ import { FileFilter } from './FileFilter';
 import { useDrawMore, useLoader } from './useLoader';
 import type { Ctx } from './App';
 import { count, Empty, fmtDate, Icon, Loading } from './ui';
+import { Picker } from './Picker';
 
 // The Highlights tab: every passage marked in the project's documents.
 
@@ -184,19 +185,19 @@ export function HighlightsTab({
         />
         <label className="row small hl-order">
           <span className="muted">Order</span>
-          <select
+          <Picker
             value={manual ? 'manual' : order}
-            onChange={(e) => {
-              if (e.target.value === 'manual') return;
+            onChange={(v) => {
+              if (v === 'manual') return;
               setManual(null);
-              setOrder(e.target.value as Order);
+              setOrder(v as Order);
             }}
           >
             <option value="found">As found</option>
             <option value="name">File name</option>
             <option value="most">Most highlights</option>
             {manual && <option value="manual">My order</option>}
-          </select>
+          </Picker>
         </label>
         <button
           className="small"

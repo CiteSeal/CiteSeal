@@ -3,6 +3,7 @@ import type { ModelKind, ModelProfile } from '../../shared/types';
 import { api } from './api';
 import type { Ctx } from './App';
 import { ConfirmButton, Field, fmtDate } from './ui';
+import { Picker } from './Picker';
 
 type Draft = Omit<ModelProfile, 'id' | 'hasKey'>;
 const blank: Draft = { name: '', kind: 'anthropic', model: '', dataPolicy: '' };
@@ -131,10 +132,10 @@ export function WorkspaceProviderSetup({ ctx }: { ctx: Ctx }) {
         <div className="card stack">
           <div className="grid2">
             <Field label="Provider">
-              <select value={draft.kind} onChange={(e) => set({ kind: e.target.value as ModelKind })}>
+              <Picker value={draft.kind} onChange={(v) => set({ kind: v as ModelKind })}>
                 <option value="anthropic">Claude (Anthropic API)</option>
                 <option value="openai-compatible">OpenAI-compatible endpoint</option>
-              </select>
+              </Picker>
             </Field>
             <Field label="Display name" hint="Shown in the model picker and the audit log.">
               <input

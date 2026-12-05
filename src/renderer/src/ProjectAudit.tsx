@@ -24,6 +24,7 @@ import { FileFilter } from './FileFilter';
 import { useLoader } from './useLoader';
 import type { Ctx } from './App';
 import { CopyButton, CopyValue, count, fmtDate, Icon, Loading, Modal, SealCheck, useSort, warnFailed } from './ui';
+import { Picker } from './Picker';
 
 // Project settings › Audit log: the project's audit log.
 
@@ -174,11 +175,11 @@ export function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
   return (
     <div className="scroll pad-lg stack">
       <div className="audit-bar">
-        <select
+        <Picker
           className={`fit${status ? ' set' : ''}`}
           aria-label="Status"
           value={status}
-          onChange={(e) => setStatus(e.target.value as AuditStatus | '')}
+          onChange={(v) => setStatus(v as AuditStatus | '')}
         >
           <option value="">Every status</option>
           {STATUSES.map((s) => (
@@ -186,12 +187,12 @@ export function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
               {AUDIT_STATUS_LABEL[s]} ({index.statusCount[s]})
             </option>
           ))}
-        </select>
-        <select
+        </Picker>
+        <Picker
           className={`fit${person ? ' set' : ''}`}
           aria-label="Person"
           value={person}
-          onChange={(e) => setPerson(e.target.value)}
+          onChange={(v) => setPerson(v)}
         >
           <option value="">Everyone</option>
           {people.length > 0 && (
@@ -213,7 +214,7 @@ export function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
             </optgroup>
           )}
           {index.system && <option value="system">The app</option>}
-        </select>
+        </Picker>
         <FileFilter
           unit={['entry', 'entries']}
           listLabel="Files named in this log"

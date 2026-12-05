@@ -31,6 +31,7 @@ import { ExportChoices } from './ProjectMenu';
 import { useDrawMore, useLoader } from './useLoader';
 import { memberName } from './derived';
 import { ConfirmButton, count, Empty, errorText, Field, fmtDate, Icon, Loading, Modal, SealCheck } from './ui';
+import { Picker } from './Picker';
 
 // The Review tab (review tables): documents as rows, questions as columns, and in each cell one document's answer with the
 // passage that gives it. The assistant proposes answers; a person confirms or rejects each one.
@@ -394,18 +395,13 @@ export function ReviewTablesTab({
         <div className="rt-head">
           <div className="rt-title">
             {tables.length > 1 ? (
-              <select
-                className="fit rt-pick"
-                aria-label="Review table"
-                value={table.id}
-                onChange={(e) => setChosen(e.target.value)}
-              >
+              <Picker className="fit rt-pick" aria-label="Review table" value={table.id} onChange={(v) => setChosen(v)}>
                 {tables.map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.name}
                   </option>
                 ))}
-              </select>
+              </Picker>
             ) : (
               <h2 className="rt-name">{table.name}</h2>
             )}
@@ -470,7 +466,7 @@ export function ReviewTablesTab({
           {(team.length > 1 || Object.keys(table.assignments ?? {}).length > 0) && (
             <label className="row rt-who">
               <span className="muted small">Rows</span>
-              <select aria-label="Whose rows to show" value={who} onChange={(e) => setWho(e.target.value)}>
+              <Picker aria-label="Whose rows to show" value={who} onChange={(v) => setWho(v)}>
                 <option value="">Everyone&rsquo;s</option>
                 <option value="me">Given to me</option>
                 <option value="none">Given to nobody</option>
@@ -481,7 +477,7 @@ export function ReviewTablesTab({
                       Given to {m.name}
                     </option>
                   ))}
-              </select>
+              </Picker>
             </label>
           )}
         </div>
@@ -567,10 +563,10 @@ export function ReviewTablesTab({
               {!readOnly && (
                 <label className="rt-assign">
                   <span className="sr-only">Give the chosen rows to</span>
-                  <select
+                  <Picker
                     value=""
-                    onChange={async (e) => {
-                      const to = e.target.value;
+                    onChange={async (v) => {
+                      const to = v;
                       if (!to) return;
                       const ok = await ctx.act(() =>
                         api.assignRows(table.id, [...picked], to === 'nobody' ? null : to),
@@ -594,7 +590,7 @@ export function ReviewTablesTab({
                       </option>
                     ))}
                     <option value="nobody">Nobody</option>
-                  </select>
+                  </Picker>
                 </label>
               )}{' '}
               <button className="link" onClick={() => setPicked(new Set())}>
@@ -1097,10 +1093,10 @@ function AnswerForm({
           }
         >
           {column.kind === 'yes-no' ? (
-            <select value={answer} onChange={(e) => setAnswer(e.target.value)}>
+            <Picker value={answer} onChange={(v) => setAnswer(v)}>
               <option>Yes</option>
               <option>No</option>
-            </select>
+            </Picker>
           ) : column.kind === 'text' ? (
             <textarea rows={3} value={answer} onChange={(e) => setAnswer(e.target.value)} autoFocus />
           ) : (
@@ -1309,18 +1305,18 @@ function TableForm({
                   value={c.label}
                   onChange={(e) => change(c.key, { label: e.target.value })}
                 />
-                <select
+                <Picker
                   className="fit"
                   aria-label={`Form of the answer to question ${i + 1}`}
                   value={c.kind}
-                  onChange={(e) => change(c.key, { kind: e.target.value as ReviewAnswerKind })}
+                  onChange={(v) => change(c.key, { kind: v as ReviewAnswerKind })}
                 >
                   {(Object.keys(KIND_LABEL) as ReviewAnswerKind[]).map((k) => (
                     <option key={k} value={k}>
                       {KIND_LABEL[k]}
                     </option>
                   ))}
-                </select>
+                </Picker>
                 <button
                   type="button"
                   className="ghost icon-btn"

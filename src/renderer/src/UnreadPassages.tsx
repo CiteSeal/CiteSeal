@@ -3,6 +3,7 @@ import type { ModelProfile, Project, UnreadPassage } from '../../shared/types';
 import { api } from './api';
 import type { Ctx } from './App';
 import { count, errorText } from './ui';
+import { Picker } from './Picker';
 
 /** How many pages "561-615" or "12" covers. */
 export function pageCount(pages: string): number {
@@ -146,13 +147,13 @@ export function UnreadPassages({
               <label className="sr-only" htmlFor="unread-model">
                 Model to read them with
               </label>
-              <select id="unread-model" value={chosen.id} onChange={(e) => setPick(e.target.value)}>
+              <Picker id="unread-model" value={chosen.id} onChange={(v) => setPick(v)}>
                 {others.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name} · {p.model}
                   </option>
                 ))}
-              </select>
+              </Picker>
               <button className="primary small" disabled={busy} onClick={() => void readNow()}>
                 Read these with {chosen.name}
               </button>

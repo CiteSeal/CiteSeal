@@ -2,6 +2,7 @@ import { FACT_DATE_FORMS, factDateBounds, normalFactDate, splitList } from '../.
 import { assistantChanges } from '../../shared/assistantChanges';
 import type { AssistantChange, EvidenceRecord, Fact, FactInput, FindingStatus } from '../../shared/types';
 import { Field, fmtDate } from './ui';
+import { Picker } from './Picker';
 
 // The fields of a fact in the chronology, as a person writes or changes one: on the Chronology tab and beside a document.
 
@@ -171,17 +172,13 @@ export function QuoteRows({
       {quotes.map((q, i) => (
         <div key={i} className="quote-row">
           <Field label="Document">
-            <select
-              id={`${idPrefix}-doc-${i}`}
-              value={q.evidenceId}
-              onChange={(e) => change(i, { evidenceId: e.target.value })}
-            >
+            <Picker id={`${idPrefix}-doc-${i}`} value={q.evidenceId} onChange={(v) => change(i, { evidenceId: v })}>
               {docs.map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.name}
                 </option>
               ))}
-            </select>
+            </Picker>
           </Field>
           <Field label="Page, section or frame">
             <input

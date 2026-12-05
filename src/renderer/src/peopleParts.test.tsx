@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { choose } from './testPick';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Person } from '../../shared/types';
@@ -28,7 +29,7 @@ describe('a name the chronology uses that is not listed yet', () => {
   it('only proposes a match when one is chosen: Merge takes the place of Add, and the row says what it will do', () => {
     const on = row();
     expect(screen.getByRole('button', { name: 'Add' })).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('T. Becker is the same as'), { target: { value: 'p1' } });
+    choose('T. Becker is the same as', 'p1');
     expect(on.onMerge).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: 'Add' })).toBeNull();
     expect(screen.getByRole('status').textContent).toBe(
@@ -43,18 +44,18 @@ describe('a name the chronology uses that is not listed yet', () => {
 
   it("says when the merge puts someone else's confirmed entry back to proposed", () => {
     row();
-    fireEvent.change(screen.getByLabelText('T. Becker is the same as'), { target: { value: 'p3' } });
+    choose('T. Becker is the same as', 'p3');
     expect(screen.getByRole('status').textContent).toContain(
       'Harvard goes back to proposed, for someone to confirm as it then reads.',
     );
     // One of your own stays confirmed, so nothing more is said.
-    fireEvent.change(screen.getByLabelText('T. Becker is the same as'), { target: { value: 'p1' } });
+    choose('T. Becker is the same as', 'p1');
     expect(screen.getByRole('status').textContent).not.toContain('proposed');
   });
 
   it('merges into the one chosen when Merge is pressed', async () => {
     const on = row();
-    fireEvent.change(screen.getByLabelText('T. Becker is the same as'), { target: { value: 'p2' } });
+    choose('T. Becker is the same as', 'p2');
     fireEvent.click(screen.getByRole('button', { name: 'Merge T. Becker into Students for Fair Admissions' }));
     await waitFor(() => expect(on.onMerge).toHaveBeenCalledWith(standing[1]));
     expect(on.onAdd).not.toHaveBeenCalled();
@@ -75,6 +76,6 @@ describe('a name the chronology uses that is not listed yet', () => {
       </ul>,
     );
     expect(screen.queryByRole('button', { name: 'Add' })).toBeNull();
-    expect(screen.queryByLabelText('T. Becker is the same as')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^T\. Becker is the same as/ })).toBeNull();
   });
 });

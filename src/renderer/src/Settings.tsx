@@ -9,6 +9,7 @@ import type { Ctx } from './App';
 import { CloudSetup, ModelSetup } from './Connect';
 import { WorkspaceProviderSetup } from './WorkspaceProvider';
 import { ConfirmButton, CopyValue, errorText, Field, fmtDate, Modal, SealCheck, TabList, warnFailed } from './ui';
+import { Picker } from './Picker';
 
 const SECTIONS = ['Your profile', 'This computer', 'AI models', 'Cloud storage', 'Workspace server', 'Team'] as const;
 export type Section = (typeof SECTIONS)[number];
@@ -556,18 +557,16 @@ function SharedTeam({ ctx }: { ctx: Ctx }) {
                   <button onClick={() => void anotherComputer(m.id, m.name)}>Add a computer</button>
                 )}
                 {isOwner && (
-                  <select
+                  <Picker
                     className="fit"
                     value={m.role}
                     aria-label={`Role of ${m.name}`}
-                    onChange={(e) =>
-                      void ctx.act(() =>
-                        api.saveMember({ id: m.id, name: m.name, email: m.email, role: e.target.value as Role }),
-                      )
+                    onChange={(v) =>
+                      void ctx.act(() => api.saveMember({ id: m.id, name: m.name, email: m.email, role: v as Role }))
                     }
                   >
                     {ROLE_OPTIONS}
-                  </select>
+                  </Picker>
                 )}
                 {isOwner && (
                   <ConfirmButton
@@ -633,9 +632,9 @@ function SharedTeam({ ctx }: { ctx: Ctx }) {
             </Field>
           </div>
           <Field label="Role">
-            <select value={draft.role} onChange={(e) => setDraft({ ...draft, role: e.target.value as Role })}>
+            <Picker value={draft.role} onChange={(v) => setDraft({ ...draft, role: v as Role })}>
               {ROLE_OPTIONS}
-            </select>
+            </Picker>
           </Field>
           <div className="row end">
             <button onClick={() => setDraft(null)}>Cancel</button>
@@ -709,9 +708,9 @@ function LocalTeam({ ctx }: { ctx: Ctx }) {
             </Field>
           </div>
           <Field label="Role">
-            <select value={draft.role} onChange={(e) => setDraft({ ...draft, role: e.target.value as Role })}>
+            <Picker value={draft.role} onChange={(v) => setDraft({ ...draft, role: v as Role })}>
               {ROLE_OPTIONS}
-            </select>
+            </Picker>
           </Field>
           <div className="row end">
             <button onClick={() => setDraft(null)}>Cancel</button>

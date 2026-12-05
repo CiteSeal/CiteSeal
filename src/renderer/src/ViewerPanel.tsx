@@ -19,6 +19,7 @@ import { clock } from '../../shared/time';
 import { Field, fmtDate, Icon, Loading, shortHash } from './ui';
 import { sayDate } from './filesShared';
 import { draftInput, draftReady, EMPTY_DRAFT, type FactDraft, FactFields } from './FactFields';
+import { Picker } from './Picker';
 
 /** A frame's point is yellow until it is given a color. */
 const colorOf = (n: { color?: HighlightColor }): HighlightColor => n.color ?? 'yellow';
@@ -546,17 +547,17 @@ export function FindingBox(props: {
         <MentionArea id="doc-finding-summary" rows={3} value={summary} docs={props.docs} onChange={setSummary} />
       </Field>
       <Field label="Severity">
-        <select
+        <Picker
           className="fit"
           id="doc-finding-severity"
           value={severity}
-          onChange={(e) => setSeverity(e.target.value as Finding['severity'])}
+          onChange={(v) => setSeverity(v as Finding['severity'])}
         >
           <option value="info">Info</option>
           <option value="low">Low</option>
           <option value="medium">Medium</option>
           <option value="high">High</option>
-        </select>
+        </Picker>
       </Field>
       <div className="row end">
         <button type="button" onClick={props.onCancel}>

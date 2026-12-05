@@ -5,6 +5,7 @@ import { clock } from '../../shared/time';
 import { api, onAgentEvent } from './api';
 import type { Ctx } from './App';
 import { errorText, Field, Icon, Modal, SealCheck, useNow } from './ui';
+import { Picker } from './Picker';
 
 /** Sound recordings, and videos for their soundtrack. */
 export const SPOKEN = /\.(mp3|wav|m4a|aac|ogg|oga|opus|flac|weba|mp4|mov|m4v|mkv|webm)$/i;
@@ -274,24 +275,24 @@ export function SpeechDialog({
             {model?.available && (
               <>
                 <Field label="Language spoken">
-                  <select value={language} onChange={(e) => setLanguage(e.target.value)}>
+                  <Picker value={language} onChange={(v) => setLanguage(v)}>
                     {SPEECH_LANGUAGES.map((l) => (
                       <option key={l.code} value={l.code}>
                         {l.label}
                       </option>
                     ))}
-                  </select>
+                  </Picker>
                 </Field>
                 {model.hosts.length > 0 && (
                   <Field label="Where it is done">
-                    <select value={server ? server.profileId : ''} onChange={(e) => setWhere(e.target.value)}>
+                    <Picker value={server ? server.profileId : ''} onChange={(v) => setWhere(v)}>
                       <option value="">On this computer ({model.label})</option>
                       {model.hosts.map((h) => (
                         <option key={h.profileId} value={h.profileId}>
                           On {h.host}: {h.label} ({h.name})
                         </option>
                       ))}
-                    </select>
+                    </Picker>
                   </Field>
                 )}
                 {server ? (

@@ -86,8 +86,8 @@ Open the **Sessions** tab and press **New session**.
 The message box is at the bottom of every session. From left to right:
 
 - **+** adds files from this computer to the project (see "Adding files" below).
-- **The model's name** opens the model menu: the model profile (the provider, the company or service that runs the
-  model, as you connected it), its models and how hard the model thinks (see "The model menu" below). The button shows the model and its thinking level, for
+- **The model's name** opens the model menu: every model profile (the provider, the company or service that runs the
+  model, as you connected it) with its models, and how hard the model thinks (see "The model menu" below). The button shows the model and its thinking level, for
   example "deepseek-v4.1-flash-1017 · thinking low". Models that cannot hold a conversation (for example those that
   only handle speech or images) are left out. You can change model between messages; each answer records which model
   gave it. If a provider's list cannot be fetched, the menu shows the model you set it up with.
@@ -123,14 +123,19 @@ from another window, always shows the latest message.
 
 **The model menu.**
 
-![The model menu, with the Thinking slider](../screens/model-menu.png)
+![The model menu searched for "flash": 5 of Qwen Token Plan's 16 models and 1 of DeepSeek's 2, each provider headed by what is known about it, the letters typed underlined, and under the list the Thinking slider for deepseek-flash set to High](../screens/model-menu.png)
 
-Click the model's name in the message box. At the top, under **Model profile**, is the one you are using, with what is
-known about it: whether it is private or public, **screens content** if its provider checks what it is sent and may
-refuse some of it, and how many times it refused text in this project. Press it, or **Change** beside it, to see every
-profile you have connected with the same notes, and choose another. Below it are that profile's models, with a search box and a **Vision** mark on models that can
-read pictures. At the bottom, the **Thinking** slider runs from no thinking to the most the chosen model does. The steps
-in between are only the levels that model offers.
+Click the model's name in the message box. It opens on a search, over every profile you have connected, each with all
+the models its provider offers. Under each profile's name is what is known about it: whether it is private or public,
+**screens content** if its provider checks what it is sent and may refuse some of it, and how many times it refused
+text in this project. Its own model is marked **default**, and a model that can read pictures **Vision**; the one you
+are using is checked. Type a few of a model's letters, in order, and only the models that have them stay, best first,
+the letters underlined: `max` finds qwen3.7-max, qwen3.8-max and qwen4-max. **↑** and **↓** move, **Enter** chooses,
+**Escape** clears what you typed and then closes the menu. A model of another profile is chosen the same way; the
+session moves to that profile.
+
+Under the list, the **Thinking** slider, headed with the model it is for, runs from no thinking to the most the chosen
+model does; **Tab** from the search reaches it. The steps in between are only the levels that model offers.
 
 The levels follow the company that made the model, wherever it is hosted: a DeepSeek V4 model offers Off, Low, High
 and Max whether you reach it through DeepSeek, Alibaba Cloud or DeepInfra. Others:
@@ -145,8 +150,8 @@ and Max whether you reach it through DeepSeek, Alibaba Cloud or DeepInfra. Other
 
 **Before the first message.** When the model chosen for a new session has refused text in this project before, a
 notice above the message box says so, for example "Qwen Token Plan refused text 14 times in this project. Its provider
-screens what it is sent; another model may read more." **Choose another model** opens the model menu at the list of
-profiles. You can still send with the same model; the notice only points it out
+screens what it is sent; another model may read more." **Choose another model** opens the model menu on its
+search. You can still send with the same model; the notice only points it out
 ([chapter 13](13-ai-models.md#when-a-provider-refuses-what-it-is-sent)).
 
 Your choice of thinking level is remembered on this computer. If you switch to a model without that level, the nearest level it has

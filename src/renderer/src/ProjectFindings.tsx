@@ -10,6 +10,7 @@ import { memberName } from './derived';
 import { count, Empty, errorText, Field, fmtDate, Icon, Loading, SealCheck, shortHash } from './ui';
 import type { Jump } from './Project';
 import { SecondCheckDialog, SecondCheckResult } from './SecondCheck';
+import { Picker } from './Picker';
 
 // The Findings tab, and the form a person writes a finding in.
 
@@ -330,32 +331,28 @@ function FindingForm({
         />
       </Field>
       <Field label="Severity">
-        <select
+        <Picker
           id="finding-severity"
           className="fit"
           value={severity}
-          onChange={(e) => setSeverity(e.target.value as Finding['severity'])}
+          onChange={(v) => setSeverity(v as Finding['severity'])}
         >
           <option value="info">Info</option>
           <option value="low">Low</option>
           <option value="medium">Medium</option>
           <option value="high">High</option>
-        </select>
+        </Picker>
       </Field>
       {quotes.map((q, i) => (
         <div key={i} className="quote-row">
           <Field label="Document">
-            <select
-              id={`finding-doc-${i}`}
-              value={q.evidenceId}
-              onChange={(e) => change(i, { evidenceId: e.target.value })}
-            >
+            <Picker id={`finding-doc-${i}`} value={q.evidenceId} onChange={(v) => change(i, { evidenceId: v })}>
               {docs.map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.name}
                 </option>
               ))}
-            </select>
+            </Picker>
           </Field>
           <Field label="Page, section or frame">
             <input

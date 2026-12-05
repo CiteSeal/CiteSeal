@@ -4,6 +4,7 @@ import type { ClaimCheck, Finding } from '../../shared/types';
 import { api } from './api';
 import type { Ctx } from './App';
 import { AccessMark, errorText, Field, fmtDate, Modal } from './ui';
+import { Picker } from './Picker';
 
 /**
  * A second check on a finding: a model asked whether its quotations support it, and for the strongest reading
@@ -49,13 +50,13 @@ export function SecondCheckDialog(props: { ctx: Ctx; finding: Finding; onClose()
         ) : (
           <>
             <Field label="AI model">
-              <select value={profileId} disabled={busy} onChange={(e) => setProfileId(e.target.value)}>
+              <Picker value={profileId} disabled={busy} onChange={(v) => setProfileId(v)}>
                 {ready.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
                   </option>
                 ))}
-              </select>
+              </Picker>
             </Field>
             {profile && (
               <div className={`banner${accessOf(profile) === 'public' ? ' bad' : ''}`}>

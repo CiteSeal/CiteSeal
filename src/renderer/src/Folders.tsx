@@ -3,6 +3,7 @@ import { CLOUD_LABEL, type CloudEntry, type SourceProvider } from '../../shared/
 import { api } from './api';
 import type { Ctx } from './App';
 import { errorText, fmtSize, Icon, Loading, Modal } from './ui';
+import { Picker } from './Picker';
 
 export interface FolderChoice {
   connectionId: string;
@@ -59,10 +60,10 @@ export function FolderBrowser({
   return (
     <div className="stack tight">
       {connections.length > 1 && (
-        <select
+        <Picker
           value={connectionId}
-          onChange={(e) => {
-            setConnectionId(e.target.value);
+          onChange={(v) => {
+            setConnectionId(v);
             setTrail([]);
           }}
           aria-label="Cloud account"
@@ -72,7 +73,7 @@ export function FolderBrowser({
               {CLOUD_LABEL[c.provider]} · {c.label}
             </option>
           ))}
-        </select>
+        </Picker>
       )}
       <div className="browser">
         <div className="crumbs">

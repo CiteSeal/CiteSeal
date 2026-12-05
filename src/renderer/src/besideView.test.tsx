@@ -111,7 +111,7 @@ describe('a document beside its transcription', () => {
     expect(screen.queryByText('Side by side')).toBeNull();
     expect(screen.queryByRole('heading', { name: 'scan.pdf.ocr.txt' })).toBeNull();
     // One version: nothing to choose.
-    expect(screen.queryByRole('combobox', { name: 'Transcription shown' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Transcription shown/ })).toBeNull();
     const divider = screen.getByRole('separator', { name: /Width of the two documents/ });
     expect(divider.getAttribute('aria-orientation')).toBe('vertical');
     expect(divider.getAttribute('aria-valuenow')).toBe('50');
@@ -132,13 +132,14 @@ describe('a document beside its transcription', () => {
     const { open } = setup([text, model]);
     open('ev_1');
     fireEvent.click(await screen.findByRole('button', { name: 'View transcript' }));
-    const chooser = (await screen.findByRole('combobox', { name: 'Transcription shown' })) as HTMLSelectElement;
-    expect([...chooser.options].map((o) => o.textContent)).toEqual([
+    const chooser = await screen.findByRole('button', { name: /^Transcription shown/ });
+    fireEvent.click(chooser);
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
       'Formatted transcript written by Claude',
       'Text version made by OCR (tesseract)',
     ]);
     await screen.findByText('scan.pdf.transcript.md first page');
-    fireEvent.change(chooser, { target: { value: 'ev_t' } });
+    fireEvent.click(screen.getByRole('option', { name: 'Text version made by OCR (tesseract)' }));
     await screen.findByText('scan.pdf.ocr.txt first page');
     expect(screen.queryByText('scan.pdf.transcript.md first page')).toBeNull();
   });

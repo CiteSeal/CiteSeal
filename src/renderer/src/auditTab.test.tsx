@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { choose } from './testPick';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { AppState, AuditEntry, Project } from '../../shared/types';
@@ -54,7 +55,7 @@ afterEach(cleanup);
 const ctx = { state, notify: () => {} } as unknown as Ctx;
 const rows = () => screen.getAllByRole('row').slice(1);
 const seqs = () => rows().map((r) => r.querySelector('td')?.textContent);
-const pick = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const pick = choose;
 
 describe('the audit log tab', () => {
   it('narrows the log by status, person and file', async () => {

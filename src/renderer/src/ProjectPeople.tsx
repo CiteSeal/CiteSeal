@@ -10,6 +10,7 @@ import { CitationQuote } from './ProjectFindings';
 import { useDrawMore, useLoader } from './useLoader';
 import { memberName } from './derived';
 import { count, Empty, errorText, Field, Icon, Loading, SealCheck } from './ui';
+import { Picker } from './Picker';
 
 // The People tab: who's who in the documents, each entry with the chronology's facts that name them.
 
@@ -298,31 +299,21 @@ export function PeopleTab({
         <div className="filter-panel two" id="people-filters" role="group" aria-label="More filters">
           <fieldset>
             <legend>Kind</legend>
-            <select
-              className="fit"
-              aria-label="Kind"
-              value={kind}
-              onChange={(e) => setKind(e.target.value as typeof kind)}
-            >
+            <Picker className="fit" aria-label="Kind" value={kind} onChange={(v) => setKind(v as typeof kind)}>
               <option value="">People and organizations</option>
               <option value="person">Only people</option>
               <option value="organization">Only organizations</option>
-            </select>
+            </Picker>
           </fieldset>
           <fieldset>
             <legend>Status</legend>
-            <select
-              className="fit"
-              aria-label="Status"
-              value={status}
-              onChange={(e) => setStatus(e.target.value as typeof status)}
-            >
+            <Picker className="fit" aria-label="Status" value={status} onChange={(v) => setStatus(v as typeof status)}>
               <option value="open">Proposed and confirmed</option>
               <option value="proposed">Only proposed ({proposed})</option>
               <option value="confirmed">Only confirmed</option>
               <option value="rejected">Only rejected ({rejected})</option>
               <option value="all">Everyone</option>
-            </select>
+            </Picker>
           </fieldset>
         </div>
       )}
@@ -489,12 +480,12 @@ export function UnlistedRow({
       {!readOnly && (
         <>
           {standing.length > 0 && (
-            <select
+            <Picker
               className="fit small"
               aria-label={`${name} is the same as`}
               value={intoId}
               disabled={busy}
-              onChange={(e) => setIntoId(e.target.value)}
+              onChange={(v) => setIntoId(v)}
             >
               <option value="">Same as…</option>
               {standing.map((p) => (
@@ -502,7 +493,7 @@ export function UnlistedRow({
                   {p.name}
                 </option>
               ))}
-            </select>
+            </Picker>
           )}
           {into ? (
             <>
@@ -713,14 +704,10 @@ function PersonFields({
           <input id={`${idPrefix}-name`} value={draft.name} onChange={(e) => set({ name: e.target.value })} autoFocus />
         </Field>
         <Field label="This is">
-          <select
-            id={`${idPrefix}-kind`}
-            value={draft.kind}
-            onChange={(e) => set({ kind: e.target.value as Person['kind'] })}
-          >
+          <Picker id={`${idPrefix}-kind`} value={draft.kind} onChange={(v) => set({ kind: v as Person['kind'] })}>
             <option value="person">A person</option>
             <option value="organization">An organization</option>
-          </select>
+          </Picker>
         </Field>
       </div>
       <Field label="Role (optional)" hint="What the documents say they are, such as Chief Executive, Acme Corp.">

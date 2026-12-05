@@ -5468,7 +5468,7 @@ button.icon-button {
 .filter-panel.two {
   grid-template-columns: repeat(2, minmax(220px, 1fr));
 }
-.chron-bar select.fit {
+.chron-bar :is(select, .picker).fit {
   flex: none;
   min-width: 0;
   align-self: center;
@@ -6089,7 +6089,7 @@ button.person-fact:hover:not(:disabled) {
 .unlisted-row .grow {
   flex: 1;
 }
-.unlisted-row select.fit {
+.unlisted-row :is(select, .picker).fit {
   min-width: 0;
 }
 /* A match chosen and not yet made: the row is tinted, and says under the name what the merge will do. */
@@ -6187,14 +6187,14 @@ button.transcribe {
   align-items: center;
   gap: 8px;
 }
-.audit-bar select.fit {
+.audit-bar :is(select, .picker).fit {
   flex: none;
   width: auto;
   min-width: 0;
   max-width: 230px;
 }
 /* A filter that is on carries the accent, as Chronology's Filters button does. */
-.audit-bar select.set,
+.audit-bar :is(select, .picker).set,
 .audit-file.set input {
   border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
   background-color: var(--accent-soft);
@@ -8051,7 +8051,7 @@ input.cell::-webkit-calendar-picker-indicator {
   background: var(--quote);
 }
 /* A choice among a few short options is as wide as its longest one, not the whole form. */
-select.fit {
+:is(select, .picker).fit {
   width: auto;
   max-width: 100%;
   min-width: 160px;
@@ -10529,7 +10529,7 @@ details[open] > :not(summary) {
 }
 
 /* The list opens on the search, at the choice's width or wider, below it or above when there is no room. */
-.model-select-pop {
+.picker-pop {
   position: fixed;
   z-index: 60;
   display: flex;
@@ -10544,7 +10544,7 @@ details[open] > :not(summary) {
   transform-origin: top center;
   animation: ms-open 0.12s var(--ease-out);
 }
-.model-select-pop.up {
+.picker-pop.up {
   transform: translateY(-100%);
   transform-origin: bottom center;
   animation-name: ms-open-up;
@@ -10562,15 +10562,15 @@ details[open] > :not(summary) {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .model-select-pop {
+  .picker-pop {
     animation: none;
   }
 }
-.model-select-pop .mm-search {
+.picker-pop .mm-search {
   padding: 4px 12px 6px;
   border-bottom: 1px solid var(--line);
 }
-.model-select-pop .mm-search input {
+.picker-pop .mm-search input {
   font-size: 14px;
 }
 .ms-list {
@@ -10645,4 +10645,54 @@ details[open] > :not(summary) {
 .ms-foot kbd {
   padding: 1px 4px;
   margin-right: 2px;
+}
+/* The app's drop-down, closed: what is chosen, cut short with an ellipsis when it is long. */
+.picker .ms-value {
+  min-width: 0;
+  align-items: center;
+}
+.ms-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ms-option.disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.ms-list:focus {
+  outline: none;
+}
+/* A provider's heading in the session's model menu carries what is known about it, on a line under its name. */
+.ms-group-note {
+  display: block;
+  font-weight: 400;
+}
+.ms-group > span:first-child {
+  min-width: 0;
+}
+/* The session's model menu: the list of models, and how hard the chosen one thinks, under it. */
+.model-menu-pop .ms-list {
+  max-height: min(300px, 46vh);
+}
+.model-menu-pop .mm-think {
+  padding-top: 2px;
+}
+.mm-think-model {
+  font-weight: 400;
+  color: var(--muted);
+}
+.ms-count {
+  flex: none;
+  white-space: nowrap;
+}
+/* In a narrow list the keys stay on one line, cut short rather than wrapped. */
+.ms-foot > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ms-foot > span + span {
+  flex: none;
 }

@@ -4,6 +4,7 @@ import { clampSplit, DIVIDER, HALF, MIN_PANE, nudgeSplit, splitAtPointer, stored
 import { recall, remember, REVIEW_PANEL_KEY, typingIn } from './remembered';
 import { type Side, useLinkedScroll } from './useLinkedScroll';
 import type { ParsedVersion } from './parsedVersions';
+import { Picker } from './Picker';
 
 /** What a pane says of its document, for the title at the top of the screen and for the (i) in its own bar. */
 export interface PaneFacts {
@@ -245,13 +246,13 @@ export function SideBySide(props: {
         {side === 'left' ? (
           <span className="sbs-tag">Original</span>
         ) : props.versions.length > 1 ? (
-          <select aria-label="Transcription shown" value={props.right} onChange={(e) => props.onRight(e.target.value)}>
+          <Picker aria-label="Transcription shown" value={props.right} onChange={(v) => props.onRight(v)}>
             {props.versions.map((v) => (
               <option key={v.id} value={v.id}>
                 {v.label}
               </option>
             ))}
-          </select>
+          </Picker>
         ) : (
           <span className="sbs-tag" title={current?.label}>
             {current?.label ?? 'Transcription'}
