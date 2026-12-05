@@ -9,7 +9,7 @@ The **Files** tab has four views, chosen with the icon buttons at the top right:
 example: "Give every file a title, a category, its language and the date it was written, and link the files that
 belong together." It fills in the labels and links the views show.
 
-![The timeline, ordered by the date each document carries](../screens/timeline.png)
+![The timeline: the filter by file name and "100 dated documents · 8 without a date" on the bar beside the view buttons, and under it one line of time with 2003 and 2004 as headings, each document at its date with its title and where the date came from](../screens/timeline.png)
 
 - **List:** every file in the project's folders, labeled files first, with title, category, tags and date where it
   has them, and its size (in KB, MB or GB, rolling to the next unit before it reaches 1000; point at it for the exact number of
