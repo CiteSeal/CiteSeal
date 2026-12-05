@@ -185,13 +185,19 @@ export interface Settings {
  * passages is kept apart, in Settings.backupReaders.
  */
 export interface ProjectModels {
-  /** The model a new session in the project starts on. Absent: the default model under Settings › AI models. */
+  /** The model profile (provider) a new session in the project starts on. Absent: the default under Settings › AI models. */
   model?: string;
+  /** Which of that provider's models; absent, the profile's own. */
+  modelId?: string;
   /**
    * The model that looks at pictures for a session whose own model cannot: what view_image shows, and the pages a
    * transcript is made from. Absent: such a session cannot look at pictures.
    */
   vision?: string;
+  /** Which of that provider's models looks at pictures; absent, the profile's own. */
+  visionModelId?: string;
+  /** Which of the backup reader's provider's models reads what is refused (the profile is Settings.backupReaders). */
+  backupModelId?: string;
   /** What a transcript is made from unless chosen otherwise: the text read by OCR (the default), or page pictures. */
   transcribeFrom?: 'ocr' | 'pictures';
 }
@@ -1787,6 +1793,12 @@ export interface ModelTestResult {
   /** The model that answered, or the error the endpoint returned. */
   message: string;
   ms: number;
+}
+
+/** A provider's model: the model profile it is reached through, and which of its models. */
+export interface ModelPick {
+  profileId: string;
+  model: string;
 }
 
 export interface ProviderModels {

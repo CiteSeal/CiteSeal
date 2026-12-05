@@ -17,6 +17,8 @@ const flag = z.boolean();
 const num = z.number().finite();
 const from = z.enum(['pictures', 'ocr']);
 const opt = <T extends z.ZodType>(t: T) => t.optional();
+/** A provider's model profile and one of its models. */
+const modelPick = z.object({ profileId: id, model: id }).strict();
 /** A plain object whose named fields have these types. Fields it does not name are left for the method, which reads only the ones it knows. */
 const shape = <T extends z.ZodRawShape>(fields: T) => z.looseObject(fields);
 const role = z.enum(['owner', 'reviewer', 'viewer']);
@@ -226,8 +228,9 @@ const ARGS: { [K in keyof Api]: z.ZodType[] } = {
     id,
     z
       .object({
-        model: opt(id.nullable()),
-        vision: opt(id.nullable()),
+        model: opt(modelPick.nullable()),
+        vision: opt(modelPick.nullable()),
+        backup: opt(modelPick.nullable()),
         transcribeFrom: opt(z.enum(['ocr', 'pictures']).nullable()),
       })
       .strict(),
@@ -289,7 +292,7 @@ const ARGS: { [K in keyof Api]: z.ZodType[] } = {
   listCommunications: [id],
   listMissingDocuments: [id],
   openEmailAttachment: [id, id, z.string().regex(/^\d{1,6}\.\d{1,6}$/)],
-  transcribeDocument: [id, id, id, opt(from)],
+  transcribeDocument: [id, id, id, opt(from), opt(id)],
   readAgain: [id, id],
   findDocumentParts: [id, id],
   splitDocument: [
@@ -308,9 +311,9 @@ const ARGS: { [K in keyof Api]: z.ZodType[] } = {
       .min(1)
       .max(2000),
   ],
-  readPartLabels: [id, id, id, z.array(z.number().int().min(1).max(1_000_000)).min(1).max(600)],
+  readPartLabels: [id, id, id, z.array(z.number().int().min(1).max(1_000_000)).min(1).max(600), opt(id)],
   cancelReadingLabels: [id],
-  batchTranscribe: [id, id, id, from],
+  batchTranscribe: [id, id, id, from, opt(id)],
   checkBatches: [],
   cancelBatch: [id],
   dismissBatchJob: [id],

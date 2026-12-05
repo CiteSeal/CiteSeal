@@ -163,21 +163,23 @@ export function chatMethods(
     const provider = shared?.provider ?? deps.modelProviderFor?.(profile) ?? createModelProvider(profile, secrets);
     // The project's backup reader on this computer reads what this model's provider refuses. Not for a shared
     // session's turn: its model is the session's own, and model profiles are per computer.
+    const choices = shared ? undefined : db.settings.projectModels?.[project.id];
+    /** A project's choice of a provider's model, when its profile is still set up here and it is not this session's. */
+    const chosen = (profileId: string | undefined, modelId: string | undefined): ModelProfile | undefined => {
+      if (!profileId || !db.settings.modelProfiles.some((p) => p.id === profileId)) return undefined;
+      const picked = modelFor(profileId, modelId);
+      return picked.id === profile.id && picked.model === profile.model ? undefined : picked;
+    };
     const backupId = shared ? undefined : db.settings.backupReaders?.[project.id];
-    const backupProfile =
-      backupId && backupId !== profile.id ? db.settings.modelProfiles.find((p) => p.id === backupId) : undefined;
+    const backupProfile = chosen(backupId, choices?.backupModelId);
     const backupProvider =
       backupProfile && !missingKey({ ...backupProfile, hasKey: secrets.has(modelKeyName(backupProfile.id)) })
         ? (deps.modelProviderFor?.(backupProfile) ?? createModelProvider(backupProfile, secrets))
         : undefined;
     // The project's choices on this computer: a model that looks at pictures for a session whose own model cannot, and
     // what a transcript is made from. Not for a shared session's turn, for the same reason as the backup reader.
-    const choices = shared ? undefined : db.settings.projectModels?.[project.id];
     const sees = seesPictures(profile, db.settings.visionModels) === true;
-    const visionProfile =
-      !sees && choices?.vision && choices.vision !== profile.id
-        ? db.settings.modelProfiles.find((p) => p.id === choices.vision)
-        : undefined;
+    const visionProfile = sees ? undefined : chosen(choices?.vision, choices?.visionModelId);
     const visionProvider =
       visionProfile && !missingKey({ ...visionProfile, hasKey: secrets.has(modelKeyName(visionProfile.id)) })
         ? (deps.modelProviderFor?.(visionProfile) ?? createModelProvider(visionProfile, secrets))
@@ -668,6 +670,12 @@ export function chatMethods(
       if (modelProfileId) readers[projectId] = modelProfileId;
       else delete readers[projectId];
       db.settings.backupReaders = readers;
+      // Chosen here, it is the profile's own model.
+      const kept = db.settings.projectModels?.[projectId];
+      if (kept?.backupModelId) {
+        const { backupModelId: _gone, ...rest } = kept;
+        db.settings.projectModels = { ...db.settings.projectModels, [projectId]: rest };
+      }
       store.save();
       audit.append({
         actor: member.id,
@@ -684,17 +692,29 @@ export function chatMethods(
       const before: ProjectModels = db.settings.projectModels?.[projectId] ?? {};
       const next: ProjectModels = { ...before };
       const said: Record<string, unknown> = {};
-      for (const key of ['model', 'vision'] as const) {
+      // Each choice is a profile and one of its provider's models; the profile's own model is kept as no model.
+      const readers = { ...(db.settings.backupReaders ?? {}) };
+      const now = {
+        model: { profileId: before.model, model: before.modelId },
+        vision: { profileId: before.vision, model: before.visionModelId },
+        backup: { profileId: readers[projectId], model: before.backupModelId },
+      };
+      const modelKey = { model: 'modelId', vision: 'visionModelId', backup: 'backupModelId' } as const;
+      for (const key of ['model', 'vision', 'backup'] as const) {
         const to = patch[key];
-        if (to === undefined || (to ?? undefined) === before[key]) continue;
-        if (to) {
-          const p = profileById(to);
-          next[key] = to;
-          said[key] = { profile: p.name, model: p.model, endpoint: p.baseUrl ?? 'api.anthropic.com' };
-        } else {
-          delete next[key];
-          said[key] = null;
-        }
+        if (to === undefined) continue;
+        const p = to ? modelFor(to.profileId, to.model) : null;
+        const own = p && p.model === profileById(p.id).model;
+        const was = now[key];
+        if ((p?.id ?? undefined) === was.profileId && (p && !own ? p.model : undefined) === was.model) continue;
+        if (key === 'backup') {
+          if (p) readers[projectId] = p.id;
+          else delete readers[projectId];
+        } else if (p) next[key] = p.id;
+        else delete next[key];
+        if (p && !own) next[modelKey[key]] = p.model;
+        else delete next[modelKey[key]];
+        said[key] = p ? { profile: p.name, model: p.model, endpoint: p.baseUrl ?? 'api.anthropic.com' } : null;
       }
       if (patch.transcribeFrom !== undefined && (patch.transcribeFrom ?? 'ocr') !== (before.transcribeFrom ?? 'ocr')) {
         if (patch.transcribeFrom === 'pictures') next.transcribeFrom = 'pictures';
@@ -702,6 +722,7 @@ export function chatMethods(
         said.transcribeFrom = patch.transcribeFrom ?? 'ocr';
       }
       if (Object.keys(said).length === 0) return;
+      db.settings.backupReaders = readers;
       const all = { ...(db.settings.projectModels ?? {}) };
       if (Object.keys(next).length > 0) all[projectId] = next;
       else delete all[projectId];

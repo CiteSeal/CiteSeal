@@ -260,6 +260,12 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
             ? `${which(d.vision)} looks at pictures for a session whose model cannot, and the pictures are sent there`
             : 'no other model looks at pictures for a session whose model cannot',
         );
+      if ('backup' in d)
+        said.push(
+          which(d.backup)
+            ? `${which(d.backup)} reads what a session's model's provider refuses, and those pages are sent there`
+            : "no other model reads what a session's model's provider refuses",
+        );
       if ('transcribeFrom' in d)
         said.push(
           `transcripts are made from ${d.transcribeFrom === 'pictures' ? 'page pictures' : 'the text read by OCR'} unless chosen otherwise`,

@@ -466,8 +466,9 @@ In a title, **Enter** moves to the next title, and after the last, to the button
 Text recognition often misreads a handwritten sticker number, so **Have a model read the titles**, above the list,
 sends a picture of the first page of each document that is in (not those left out, nor those already split) to a model
 that reads pictures and asks it for the exhibit label exactly as it is stamped or written, "State's Exhibit 302", or
-nothing where the page shows none. A window first asks you to choose the model, as **Transcribe…** does, only among
-models that read pictures or are not checked yet, says where the pictures go (**Page pictures go to Qwen Token Plan**,
+nothing where the page shows none. A window first asks you to choose the model, as **Transcribe…** does, each provider
+with its models, only among models that read pictures or are not checked yet, says where the pictures go (**Page
+pictures go to Qwen Token Plan · qwen3.8-flash**,
 with whether that is a private or public provider) and how many go (**2 page pictures will be sent to …**), and sends
 nothing until you press **Send 2 pictures**. It shows each page as it is read (**Reading page 164… 3 of 9**) and
 **Stop** keeps the pages already read. A page that cannot be read (it has no picture, or the model gave no usable

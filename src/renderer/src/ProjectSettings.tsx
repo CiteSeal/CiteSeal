@@ -1,19 +1,17 @@
 // A project's settings, from its ⋯ menu: the models it uses on this computer and what its transcripts are made from,
 // who is in it, and its audit log.
-import type { ModelProfile, Project } from '../../shared/types';
+import type { ModelPick, Project } from '../../shared/types';
 import { usableModel } from '../../shared/providers';
 import { seesPictures } from '../../shared/vision';
 import { api } from './api';
 import type { Ctx } from './App';
-import { modelsFor } from './ModelChoice';
+import { ModelSelect, projectPick, useProviderModels } from './ModelChoice';
 import type { Section } from './Settings';
 import { Field, Modal, TabList } from './ui';
 import { useState } from 'react';
 import { currentMember } from './derived';
 import { AuditTab } from './ProjectAudit';
 import { TeamTab } from './ProjectTeam';
-
-const label = (p: ModelProfile) => `${p.name} · ${p.model}`;
 
 function ModelsSection({
   ctx,
@@ -27,14 +25,21 @@ function ModelsSection({
   openSettings(at: Section): void;
 }) {
   const { settings } = ctx.state;
+  const offered = useProviderModels(settings);
   const chosen = settings.projectModels?.[project.id] ?? {};
-  const backup = settings.backupReaders?.[project.id] ?? '';
   const ready = settings.modelProfiles.filter(usableModel);
   const byId = (id: string | undefined) => ready.find((p) => p.id === id);
   const workspaceDefault = byId(settings.defaultModelProfileId ?? undefined) ?? ready[0];
-  const main = byId(chosen.model) ?? workspaceDefault;
-  const mainSees = main ? seesPictures(main, settings.visionModels) : undefined;
-  const { sees, untested } = modelsFor(settings, 'pictures');
+  const defaultPick = projectPick(settings, chosen.model, chosen.modelId);
+  const backupPick = projectPick(settings, settings.backupReaders?.[project.id], chosen.backupModelId);
+  const visionPick = projectPick(settings, chosen.vision, chosen.visionModelId);
+  // What new sessions start on: the project's choice, else the default under Settings › AI models.
+  const main =
+    defaultPick ?? (workspaceDefault ? { profileId: workspaceDefault.id, model: workspaceDefault.model } : null);
+  const mainProfile = byId(main?.profileId);
+  const mainSees =
+    mainProfile && main ? seesPictures({ ...mainProfile, model: main.model }, settings.visionModels) : undefined;
+  const named = (pick: ModelPick | null) => (pick ? `${byId(pick.profileId)?.name ?? 'a model'} · ${pick.model}` : '');
   const from = chosen.transcribeFrom ?? 'ocr';
   const set = (patch: Parameters<typeof api.setProjectModels>[1]) =>
     void ctx.act(() => api.setProjectModels(project.id, patch));
@@ -59,8 +64,8 @@ function ModelsSection({
       <div>
         <h2 className="h3">Models for this project</h2>
         <p className="muted small">
-          Kept on this computer, as your AI models are. Teammates choose their own on theirs. Each change is recorded in
-          the Audit log.
+          Each is one of a provider's models, listed under the provider. Kept on this computer, as your AI models are.
+          Teammates choose their own on theirs. Each change is recorded in the audit log.
         </p>
       </div>
 
@@ -68,75 +73,55 @@ function ModelsSection({
         label="Default model"
         hint="The model a new session in this project starts on. A session can still switch to another."
       >
-        <select value={chosen.model ?? ''} disabled={readOnly} onChange={(e) => set({ model: e.target.value || null })}>
-          <option value="">
-            The default under Settings › AI models{workspaceDefault ? ` (${label(workspaceDefault)})` : ''}
-          </option>
-          {ready.map((p) => (
-            <option key={p.id} value={p.id}>
-              {label(p)}
-            </option>
-          ))}
-        </select>
+        <ModelSelect
+          settings={settings}
+          offered={offered}
+          from="ocr"
+          value={defaultPick}
+          none={`The default under Settings › AI models${workspaceDefault ? ` (${workspaceDefault.name} · ${workspaceDefault.model})` : ''}`}
+          disabled={readOnly}
+          onChange={(pick) => set({ model: pick })}
+        />
       </Field>
 
       <Field
         label="Backup model for refusals"
         hint="When a session's model's provider refuses a passage for its content, a helper on this model reads it instead, for the same task. Without one, the passage is left out and listed as not read on the Chronology and Findings tabs."
       >
-        <select
-          value={backup}
+        <ModelSelect
+          settings={settings}
+          offered={offered}
+          from="ocr"
+          value={backupPick}
+          none="None"
           disabled={readOnly}
-          onChange={(e) => void ctx.act(() => api.setBackupReader(project.id, e.target.value || null))}
-        >
-          <option value="">None</option>
-          {ready.map((p) => (
-            <option key={p.id} value={p.id}>
-              {label(p)}
-            </option>
-          ))}
-        </select>
+          onChange={(pick) => set({ backup: pick })}
+        />
       </Field>
 
       <Field
         label="Model for pictures"
-        hint="Looks at pictures for a session whose model cannot read them: what the assistant asks to see, and the pages of a transcript made from page pictures. The pictures are sent to this model."
+        hint="Looks at pictures for a session whose model cannot read them: what the assistant asks to see, and the pages of a transcript made from page pictures. The pictures are sent to this model. Only models that read pictures, or are not checked yet, are listed."
       >
-        <select
-          value={chosen.vision ?? ''}
+        <ModelSelect
+          settings={settings}
+          offered={offered}
+          from="pictures"
+          value={visionPick}
+          none="None"
           disabled={readOnly}
-          onChange={(e) => set({ vision: e.target.value || null })}
-        >
-          <option value="">None</option>
-          {sees.length > 0 && (
-            <optgroup label="Can read pictures">
-              {sees.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {label(p)}
-                </option>
-              ))}
-            </optgroup>
-          )}
-          {untested.length > 0 && (
-            <optgroup label="Not checked yet">
-              {untested.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {label(p)}
-                </option>
-              ))}
-            </optgroup>
-          )}
-        </select>
+          onChange={(pick) => set({ vision: pick })}
+        />
       </Field>
       {main && (
         <p className="muted small">
           {mainSees === true
-            ? `${main.name} reads pictures itself, so sessions on it do not need this.`
+            ? `${named(main)} reads pictures itself, so sessions on it do not need this.`
             : mainSees === false
-              ? chosen.vision
-                ? `${main.name} does not read pictures: sessions on it have pictures looked at by ${byId(chosen.vision)?.name ?? 'the model above'}.`
-                : `${main.name} does not read pictures: without a model here, sessions on it cannot look at a page or a photograph.`
-              : `Not yet known whether ${main.name} reads pictures.`}
+              ? visionPick
+                ? `${named(main)} does not read pictures: sessions on it have pictures looked at by ${named(visionPick)}.`
+                : `${named(main)} does not read pictures: without a model here, sessions on it cannot look at a page or a photograph.`
+              : `Not yet known whether ${named(main)} reads pictures.`}
         </p>
       )}
 

@@ -46,6 +46,7 @@ import type {
   HighlightColor,
   HighlightEntry,
   Member,
+  ModelPick,
   ModelProfile,
   ModelTestResult,
   MovableProject,
@@ -171,10 +172,18 @@ export interface Api {
   /** The model profile that reads, in this project, what the session's model's provider refuses. Null: none. */
   backupReader(projectId: string): Promise<string | null>;
   setBackupReader(projectId: string, modelProfileId: string | null): Promise<void>;
-  /** Changes the project's choices of model on this computer; a field given as null goes back to the default. */
+  /**
+   * Changes the project's choices of model on this computer, each a provider's model profile and one of its models; a
+   * field given as null goes back to the default (for `backup`, to none).
+   */
   setProjectModels(
     projectId: string,
-    patch: { model?: string | null; vision?: string | null; transcribeFrom?: 'ocr' | 'pictures' | null },
+    patch: {
+      model?: ModelPick | null;
+      vision?: ModelPick | null;
+      backup?: ModelPick | null;
+      transcribeFrom?: 'ocr' | 'pictures' | null;
+    },
   ): Promise<void>;
   /** `modelId` picks one of the provider's models other than the one the profile was set up with. */
   createChat(projectId: string, modelProfileId: string, modelId?: string): Promise<ChatMeta>;
@@ -354,6 +363,8 @@ export interface Api {
     evidenceId: string,
     profileId: string,
     from?: 'pictures' | 'ocr',
+    /** Which of the provider's models; left out, the profile's own. */
+    modelId?: string,
   ): Promise<string>;
   /**
    * Throws away what was read from a PDF, picture or HEIC photograph and reads it again by text recognition. Two
@@ -385,7 +396,13 @@ export interface Api {
    * carried. Progress arrives as "progress" events for the job "read-labels:<evidenceId>" (step "Reading page 164").
    * Needs permission to change the project, as `splitDocument` does.
    */
-  readPartLabels(projectId: string, evidenceId: string, profileId: string, pages: number[]): Promise<PageLabelsRead>;
+  readPartLabels(
+    projectId: string,
+    evidenceId: string,
+    profileId: string,
+    pages: number[],
+    modelId?: string,
+  ): Promise<PageLabelsRead>;
   /** Stops the reading of labels under way for a file, keeping what was read so far. */
   cancelReadingLabels(evidenceId: string): Promise<void>;
   /** Sends the pages as one batch, answered within 24 hours for less. The copy is saved when the answers come back. */
@@ -394,6 +411,7 @@ export interface Api {
     evidenceId: string,
     profileId: string,
     from: 'pictures' | 'ocr',
+    modelId?: string,
   ): Promise<BatchJob>;
   /** Asks the services for news of every waiting batch now, instead of at the next regular check. */
   checkBatches(): Promise<void>;

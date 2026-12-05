@@ -342,9 +342,13 @@ app does not find (see [Tables on a scanned page](#tables-on-a-scanned-page)) be
     sits on the page; no picture leaves the computer. The words that come back are compared with the scanned text,
     and any word added, dropped or changed is listed on that page as **[Check: …]**. The model is asked to answer
     without thinking first, so this takes about a second a page. A word the scan reading got wrong stays wrong.
-  - **From page pictures:** best for handwriting and faded pages. Only models that can read pictures are offered:
-    models known to read pictures are listed under **Can read pictures**, and those not checked yet under **Not
-    checked yet**. A model that turns out not to read pictures is left out after that.
+  - **From page pictures:** best for handwriting and faded pages. Only models that can read pictures, or are not
+    checked yet (marked **not checked yet**), are offered. A model that turns out not to read pictures is left out
+    after that.
+
+  The **AI model** list has each provider you have set up with all the models its provider offers under it, the
+  provider's own first and marked **(its default)**, so a transcript can be made with another of a provider's models
+  than the one it was set up with.
 
   The dialog says whether the model is private or public before anything is sent. Viewers cannot make transcripts
   ([roles](10-teams.md#roles)).

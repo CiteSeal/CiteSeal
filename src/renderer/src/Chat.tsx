@@ -96,7 +96,14 @@ export function ReviewTab({
   /** The project's model for pictures on this computer, by name: it looks for a session whose model cannot. */
   const picturesModel = profiles.find((p) => p.id === ctx.state.settings.projectModels?.[project.id]?.vision)?.name;
   // Which of the provider's models answers; the profile's own unless another was picked.
-  const [modelId, setModelId] = useState(picked?.model ?? '');
+  const [modelId, setModelId] = useState(
+    // On the project's provider, the model the project chose of it.
+    (picked && picked.id === ctx.state.settings.projectModels?.[project.id]?.model
+      ? ctx.state.settings.projectModels[project.id].modelId
+      : undefined) ??
+      picked?.model ??
+      '',
+  );
   const [offered, setOffered] = useState<ProviderModels[]>([]);
   const profileKey = profiles.map((p) => `${p.id}:${p.model}:${p.hasKey}`).join(',');
   useEffect(() => {

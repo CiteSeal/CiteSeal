@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { type BatchJob, type EvidenceRecord, type Project } from '../../shared/types';
 import { batchOf } from '../../shared/providers';
+import { seesPictures } from '../../shared/vision';
 import { api, onAgentEvent } from './api';
 import type { Ctx } from './App';
 import { ConfirmButton, count, errorText, fmtDate, Modal } from './ui';
@@ -34,7 +35,7 @@ export function TranscribeDialog({
   /** From the OCR text any model will do and only words are sent; from pictures, the model has to see. */
   const [from, setFrom] = useState<'ocr' | 'pictures'>(opened);
   const { ready, sees, untested, usable } = modelsFor(settings, from);
-  const [profileId, setProfileId] = useState(firstModel(settings, opened, project.id));
+  const [chosen, setChosen] = useState(firstModel(settings, opened, project.id));
   const [busy, setBusy] = useState(false);
   /** Now, live at the usual price; or as a batch, answered within 24 hours for less, where the service takes one. */
   const [when, setWhen] = useState<'now' | 'batch'>('now');
@@ -47,12 +48,20 @@ export function TranscribeDialog({
       }),
     [record.id],
   );
-  const profile = usable.find((p) => p.id === profileId);
+  const found = usable.find((p) => p.id === chosen?.profileId);
+  // The provider's profile with the model chosen of it.
+  const profile = found && chosen ? { ...found, model: chosen.model } : undefined;
   const pick = (to: 'ocr' | 'pictures') => {
     setFrom(to);
     // Keep the chosen model if it can do this; otherwise take the one the project would start on.
     const can = to === 'ocr' ? ready : [...sees, ...untested];
-    if (!can.some((p) => p.id === profileId)) setProfileId(firstModel(settings, to, project.id));
+    const keeps =
+      chosen &&
+      can.some((p) => p.id === chosen.profileId) &&
+      (to === 'ocr' ||
+        seesPictures({ ...can.find((p) => p.id === chosen.profileId)!, model: chosen.model }, settings.visionModels) !==
+          false);
+    if (!keeps) setChosen(firstModel(settings, to, project.id));
   };
   const batch = (profile ? batchOf(profile) : null) ?? null;
   const batched = when === 'batch' && batch !== null;
@@ -60,7 +69,7 @@ export function TranscribeDialog({
     setBusy(true);
     if (batched) {
       try {
-        await api.batchTranscribe(project.id, record.id, profileId, from);
+        await api.batchTranscribe(project.id, record.id, chosen!.profileId, from, chosen!.model);
         ctx.notify(
           `The pages of ${record.name} were sent to ${profile!.name} as a batch. The copy is saved here when the answers come back, within 24 hours.`,
           'info',
@@ -74,7 +83,7 @@ export function TranscribeDialog({
     }
     setProgress({ done: 0, total: 0, step: 'Starting' });
     try {
-      onDone(await api.transcribeDocument(project.id, record.id, profileId, from));
+      onDone(await api.transcribeDocument(project.id, record.id, chosen!.profileId, from, chosen!.model));
       ctx.notify(`Copy of ${record.name} saved under it.`, 'info');
     } catch (err) {
       ctx.notify(errorText(err));
@@ -111,7 +120,7 @@ export function TranscribeDialog({
             <span className="choice-text">Best for handwriting. Needs a model that reads pictures.</span>
           </button>
         </div>
-        <ModelChoice settings={settings} from={from} profileId={profileId} disabled={busy} onChange={setProfileId} />
+        <ModelChoice settings={settings} from={from} value={chosen} disabled={busy} onChange={setChosen} />
         {batch && (
           <div className="choices" role="radiogroup" aria-label="When">
             <button

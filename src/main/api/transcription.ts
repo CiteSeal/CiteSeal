@@ -12,7 +12,7 @@ import { clientInfo, requireModelKey, type ApiContext } from './context';
 /** Transcripts: by a model page by page, as a batch, and of speech in recordings. */
 export function transcriptionMethods(
   ctx: Pick<ApiContext, 'deps' | 'store' | 'secrets' | 'audit' | 'evidence' | 'db' | 'runs' | 'state'> & {
-    models: Pick<ApiContext['models'], 'learnVision' | 'publicIpFor' | 'profileById'>;
+    models: Pick<ApiContext['models'], 'learnVision' | 'publicIpFor' | 'modelFor'>;
     team: Pick<ApiContext['team'], 'share'>;
     access: Pick<ApiContext['access'], 'me' | 'projectFor'>;
     transcripts: Pick<
@@ -39,13 +39,13 @@ export function transcriptionMethods(
 > {
   const { deps, store, secrets, audit, evidence, db, runs } = ctx;
   const { me, projectFor } = ctx.access;
-  const { learnVision, publicIpFor, profileById } = ctx.models;
+  const { learnVision, publicIpFor, modelFor } = ctx.models;
   const { scanLines, transcribe, batchFor, pageJobFor, publishBatch, checkBatchJobs } = ctx.transcripts;
   const { speechState, speechRuns, speechJobs, recordModelDownload, speech } = ctx.speechWork;
   return {
-    async transcribeDocument(projectId, evidenceId, profileId, from = 'pictures') {
+    async transcribeDocument(projectId, evidenceId, profileId, from = 'pictures', modelId) {
       const { project, member } = projectFor(projectId, true);
-      const profile = profileById(profileId);
+      const profile = modelFor(profileId, modelId);
       requireModelKey(profile, secrets, Boolean(deps.modelProviderFor));
       const provider = deps.modelProviderFor?.(profile) ?? createModelProvider(profile, secrets);
       const client = (deps.clientInfo ?? clientInfo)();
@@ -83,9 +83,9 @@ export function transcriptionMethods(
       }
     },
 
-    async batchTranscribe(projectId, evidenceId, profileId, from) {
+    async batchTranscribe(projectId, evidenceId, profileId, from, modelId) {
       const { project, member } = projectFor(projectId, true);
-      const profile = profileById(profileId);
+      const profile = modelFor(profileId, modelId);
       if (!batchOf(profile)) throw new Error(`${profile.name} does not take batches. Transcribe it now instead.`);
       requireModelKey(profile, secrets, Boolean(deps.batchClientFor));
       const batch = batchFor(profile);

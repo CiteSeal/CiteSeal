@@ -338,10 +338,10 @@ describe('having a model read the titles', () => {
     await screen.findByDisplayValue('Cover');
     fireEvent.click(screen.getByRole('button', { name: 'Have a model read the titles' }));
     // Pages 1 and 3: the two parts that are in; the placeholder run and the part made earlier are not sent.
-    expect(await screen.findByText('2 page pictures will be sent to Vision Co.')).toBeTruthy();
+    expect(await screen.findByText('2 page pictures will be sent to Vision Co · qwen3-vl.')).toBeTruthy();
     expect(screen.getByText(/Page pictures go to/).textContent).toContain('Vision Co');
     fireEvent.click(screen.getByRole('button', { name: 'Send 2 pictures' }));
-    await waitFor(() => expect(read).toHaveBeenCalledWith('prj_1', 'ev_1', 'm1', [1, 3]));
+    await waitFor(() => expect(read).toHaveBeenCalledWith('prj_1', 'ev_1', 'm1', [1, 3], 'qwen3-vl'));
     expect(await screen.findByText(/The model reads:/)).toBeTruthy();
     expect(screen.getByText("State's Exhibit 302")).toBeTruthy();
     expect(screen.getByText('The model sees no exhibit label on the first page.')).toBeTruthy();
@@ -429,9 +429,9 @@ describe('having a model read the titles', () => {
     setup(found(), undefined, undefined, { readPartLabels: read });
     await screen.findByDisplayValue('Cover');
     fireEvent.click(screen.getByRole('button', { name: 'Check each page for a sticker (3 pictures)' }));
-    expect(await screen.findByText('3 page pictures will be sent to Vision Co.')).toBeTruthy();
+    expect(await screen.findByText('3 page pictures will be sent to Vision Co · qwen3-vl.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Send 3 pictures' }));
-    await waitFor(() => expect(read).toHaveBeenCalledWith('prj_1', 'ev_1', 'm1', [3, 4, 5]));
+    await waitFor(() => expect(read).toHaveBeenCalledWith('prj_1', 'ev_1', 'm1', [3, 4, 5], 'qwen3-vl'));
     expect(await screen.findByText(/Page 5 looks like the start of/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Split here' }));
     expect(screen.getByDisplayValue("State's Exhibit 303")).toBeTruthy();

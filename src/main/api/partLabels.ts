@@ -11,20 +11,20 @@ import { clientInfo, requireModelKey, type ApiContext } from './context';
  */
 export function partLabelMethods(
   ctx: Pick<ApiContext, 'deps' | 'secrets' | 'audit' | 'evidence' | 'runs'> & {
-    models: Pick<ApiContext['models'], 'learnVision' | 'publicIpFor' | 'profileById'>;
+    models: Pick<ApiContext['models'], 'learnVision' | 'publicIpFor' | 'modelFor'>;
     access: Pick<ApiContext['access'], 'projectFor'>;
   },
 ): Pick<Api, 'readPartLabels' | 'cancelReadingLabels'> {
   const { deps, secrets, audit, evidence, runs } = ctx;
   const { projectFor } = ctx.access;
-  const { learnVision, publicIpFor, profileById } = ctx.models;
+  const { learnVision, publicIpFor, modelFor } = ctx.models;
   // One reading at a time for a file; the screen's Cancel stops it.
   const reading = new Map<string, AbortController>();
   return {
-    async readPartLabels(projectId, evidenceId, profileId, pages) {
+    async readPartLabels(projectId, evidenceId, profileId, pages, modelId) {
       // It changes nothing, but it sends pictures out and spends the person's model: allowed to whoever may split.
       const { project, member } = projectFor(projectId, true);
-      const profile = profileById(profileId);
+      const profile = modelFor(profileId, modelId);
       requireModelKey(profile, secrets, Boolean(deps.modelProviderFor));
       if (reading.has(evidenceId)) throw new Error('The pages of this file are already being read.');
       const controller = new AbortController();

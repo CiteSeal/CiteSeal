@@ -31,7 +31,7 @@ export function ReadLabelsDialog({
   onRead(result: PageLabelsRead): void;
 }) {
   const { settings } = ctx.state;
-  const [profileId, setProfileId] = useState(firstModel(settings, 'pictures'));
+  const [pick, setPick] = useState(firstModel(settings, 'pictures', project.id));
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number; step: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -43,13 +43,13 @@ export function ReadLabelsDialog({
       }),
     [evidenceId],
   );
-  const profile = modelsFor(settings, 'pictures').usable.find((p) => p.id === profileId);
+  const profile = modelsFor(settings, 'pictures').usable.find((p) => p.id === pick?.profileId);
   const run = async () => {
     setBusy(true);
     setError(null);
     setProgress({ done: 0, total: pages.length, step: 'Starting' });
     try {
-      onRead(await api.readPartLabels(project.id, evidenceId, profileId, pages));
+      onRead(await api.readPartLabels(project.id, evidenceId, pick!.profileId, pages, pick!.model));
     } catch (err) {
       setError(errorText(err));
       setBusy(false);
@@ -65,16 +65,10 @@ export function ReadLabelsDialog({
           {about} A model reads the exhibit label on each, as it is stamped or written. What it reads is only a
           suggestion: nothing changes until you use it. Check anything important against the page.
         </p>
-        <ModelChoice
-          settings={settings}
-          from="pictures"
-          profileId={profileId}
-          disabled={busy}
-          onChange={setProfileId}
-        />
+        <ModelChoice settings={settings} from="pictures" value={pick} disabled={busy} onChange={setPick} />
         <p className="small" aria-live="polite">
           {profile
-            ? `${count(pages.length, 'page picture', 'page pictures')} will be sent to ${profile.name}.`
+            ? `${count(pages.length, 'page picture', 'page pictures')} will be sent to ${profile.name} · ${pick!.model}.`
             : 'No page picture will be sent until a model is chosen.'}
         </p>
         {busy && progress && (
