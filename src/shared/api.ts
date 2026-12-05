@@ -305,7 +305,9 @@ export interface Api {
    */
   unlockDocument(projectId: string, evidenceId: string, password: string): Promise<void>;
   /**
-   * For a scanned page read by OCR: each line's words with their boxes, as fractions of the page.
+   * For a scanned page read by OCR: each line's words with their boxes, as fractions of the page as it is shown
+   * (for a PDF, the part of the page inside its crop box, turned as the page says; the words are kept as places in
+   * the page's picture, which is often a little larger, and are carried to the page here).
    * Null when the page has its own text or no picture to read.
    */
   scanWords(projectId: string, evidenceId: string, page: number): Promise<ScanWord[][] | null>;
