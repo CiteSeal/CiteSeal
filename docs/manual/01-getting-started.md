@@ -155,6 +155,9 @@ sent to that model.
 - **Tables:** press a column heading to sort by it, again to reverse the order, and a third time to return to the
   table's usual order. Empty cells always sort last. To resize a column, drag the edge of its heading, or move to the
   edge with Tab and use the arrow keys; double-click the edge, or press Home there, to put every column back.
+  A column made narrower than what it holds cuts it short rather than letting it run into the next column. The
+  Files list keeps the widths you give its columns, for each project, on this computer; other tables go back to their
+  own widths when you leave them.
 - **A project:** tabs for Sessions, Files, Highlights, Findings, Chronology, Review, People, Sources and Automated
   checks, plus a **⋯** menu at the top right with **Edit project**, **Project settings** (its models, its team and its
   audit log), **Export review** and, for an owner, **Delete project…**. The same menu opens from **⋮** beside

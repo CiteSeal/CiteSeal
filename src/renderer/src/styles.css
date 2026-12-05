@@ -341,8 +341,12 @@ li,
 .scroll:has(.table-scroll) {
   overflow-x: auto;
 }
+/* The box is as wide as its table when the table is wider than the tab, so the tab's padding comes after the table
+   at the end of the sideways scroll, as it does when the table fits. */
 .scroll .table-scroll {
   overflow-x: visible;
+  width: fit-content;
+  min-width: 100%;
 }
 .table-scroll thead {
   position: sticky;
@@ -6418,6 +6422,18 @@ body.resizing-column * {
 table[style*='fixed'] td {
   overflow-wrap: anywhere;
 }
+/* A field in a cell is never wider than the column it was given: what does not fit is cut short inside the field. */
+table[style*='fixed'] input.cell {
+  min-width: 0;
+  max-width: calc(100% + 7px);
+}
+/* A column made narrower than its heading cuts the heading short rather than letting it run over the next one. */
+table[style*='fixed'] th .sort-head {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: clip;
+  overflow-clip-margin: 3px;
+}
 
 /* Page navigator in the document viewer's header. */
 .page-nav {
@@ -8017,6 +8033,9 @@ input.cell::-webkit-calendar-picker-indicator {
 }
 .files-table td.file-size {
   white-space: nowrap;
+  /* Kept on one line, so in a column made too narrow for it, it is cut short inside its cell. */
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-variant-numeric: tabular-nums;
 }
 

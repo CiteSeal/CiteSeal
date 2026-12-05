@@ -229,13 +229,17 @@ export function FileList({
     if (files.target)
       reveal([...(rows.current?.children ?? [])].find((r) => (r as HTMLElement).dataset.key === files.target));
   }, [files.target]);
-  const sort = useSort<FileNote>({
-    file: (f) => f.title || f.name,
-    category: (f) => f.category,
-    tags: (f) => [...f.tags].sort().join(' '),
-    written: (f) => f.authoredAt,
-    size: (f) => f.size,
-  });
+  const sort = useSort<FileNote>(
+    {
+      file: (f) => f.title || f.name,
+      category: (f) => f.category,
+      tags: (f) => [...f.tags].sort().join(' '),
+      written: (f) => f.authoredAt,
+      size: (f) => f.size,
+    },
+    // The widths the columns are dragged to are kept for this project, on this computer.
+    `citeseal:columns:files:${project.id}`,
+  );
   const all = useMemo(() => [...index.files, ...index.others], [index]);
   const matches = (f: FileNote) =>
     !needle ||
@@ -598,7 +602,7 @@ export function FileList({
         </div>
       )}
       <div className="table-scroll">
-        <table className="files-table">
+        <table className="files-table" ref={sort.table}>
           <thead>
             <tr>
               {sort.th('file', 'File')}

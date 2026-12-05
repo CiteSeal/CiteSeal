@@ -17,7 +17,9 @@ import { APP_CITE, appCitations } from '../../shared/citations';
 import DOMPurify from 'dompurify';
 import { marked } from 'marked';
 import { createPortal } from 'react-dom';
+import { forget, recall, remember } from './remembered';
 import {
+  useCallback,
   type KeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
@@ -908,7 +910,8 @@ const MIN_COLUMN = 48;
  * Drag a column's edge to resize it. On the first drag every column but the last is fixed at the
  * width it has, so only the one being dragged changes. The table keeps filling its box: the last
  * column takes up whatever the window adds or removes. When the fixed columns no longer fit, the
- * table scrolls sideways. Widths last until the table is shown again.
+ * table scrolls sideways. Widths last until the table is shown again, unless the table keeps them (see
+ * useSort's `widthsKey`).
  */
 function columnSizer(handle: HTMLElement): ((width: number) => void) | null {
   const th = handle.parentElement as HTMLTableCellElement;
@@ -935,6 +938,53 @@ function columnSizer(handle: HTMLElement): ((width: number) => void) | null {
   };
 }
 
+/** The widths a table's columns were given, by column: for the last one, how narrow it may get. */
+type ColumnWidths = Record<string, number>;
+
+/** Keeps the widths the table's columns have now, where the table says under which name (its data-widths-key). */
+function keepColumns(table: HTMLTableElement | null) {
+  const key = table?.dataset.widthsKey;
+  if (!table || !key) return;
+  if (table.style.tableLayout !== 'fixed') return forget(key);
+  const cells = [...table.querySelectorAll<HTMLTableCellElement>('thead th')];
+  const widths: ColumnWidths = {};
+  cells.forEach((c, i) => {
+    const w = parseFloat(i === cells.length - 1 ? (c.dataset.minWidth ?? '') : c.style.width);
+    if (c.dataset.col && w > 0) widths[c.dataset.col] = w;
+  });
+  remember(key, JSON.stringify(widths));
+}
+
+/** Gives the table's columns the widths kept for them, or its own when none are, or when its columns have changed since. */
+function restoreColumns(table: HTMLTableElement, key: string) {
+  const cells = [...table.querySelectorAll<HTMLTableCellElement>('thead th')];
+  const last = cells[cells.length - 1];
+  let kept: ColumnWidths = {};
+  try {
+    const read: unknown = JSON.parse(recall(key) ?? '{}');
+    if (read && typeof read === 'object') kept = read as ColumnWidths;
+  } catch {
+    /* kept in a form no longer read: the table's own widths */
+  }
+  const width = (c: HTMLTableCellElement) => {
+    const w = kept[c.dataset.col ?? ''];
+    return typeof w === 'number' && w >= MIN_COLUMN ? w : null;
+  };
+  table.style.tableLayout = '';
+  table.style.minWidth = '';
+  cells.forEach((c) => {
+    c.style.width = '';
+    delete c.dataset.minWidth;
+  });
+  const fixed = cells.filter((c) => c !== last);
+  if (fixed.length === 0 || fixed.some((c) => width(c) === null)) return;
+  fixed.forEach((c) => (c.style.width = `${width(c)}px`));
+  const least = width(last) ?? MIN_COLUMN;
+  if (width(last)) last.dataset.minWidth = String(least);
+  table.style.tableLayout = 'fixed';
+  table.style.minWidth = `${fixed.reduce((sum, c) => sum + width(c)!, 0) + least}px`;
+}
+
 function startResize(e: ReactPointerEvent<HTMLSpanElement>) {
   e.preventDefault();
   e.stopPropagation();
@@ -951,6 +1001,7 @@ function startResize(e: ReactPointerEvent<HTMLSpanElement>) {
     handle.removeEventListener('pointerup', up);
     handle.removeEventListener('pointercancel', up);
     document.body.classList.remove('resizing-column');
+    keepColumns(handle.closest('table'));
   };
   handle.addEventListener('pointermove', move);
   handle.addEventListener('pointerup', up);
@@ -968,6 +1019,7 @@ function resizeByKey(e: KeyboardEvent<HTMLSpanElement>) {
   e.stopPropagation();
   const width = (e.currentTarget.parentElement as HTMLElement).offsetWidth;
   columnSizer(e.currentTarget)?.(width + (e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 48 : 16));
+  keepColumns(e.currentTarget.closest('table'));
 }
 
 function resetColumns(e: { stopPropagation(): void; currentTarget: HTMLElement }) {
@@ -980,13 +1032,25 @@ function resetColumns(e: { stopPropagation(): void; currentTarget: HTMLElement }
     c.style.width = '';
     delete c.dataset.minWidth;
   });
+  keepColumns(table);
 }
 
 /**
  * Sorting for a table. A header press sorts by that column, a second press reverses it, a third
  * goes back to the table's own order. Blank values always go last.
+ *
+ * With `widthsKey`, and `table` given to the <table> as its ref, the widths its columns are dragged to are kept on
+ * this computer under that name and given back when the table is next shown.
  */
-export function useSort<T>(columns: Record<string, (row: T) => SortValue>) {
+export function useSort<T>(columns: Record<string, (row: T) => SortValue>, widthsKey?: string) {
+  const table = useCallback(
+    (el: HTMLTableElement | null) => {
+      if (!el || !widthsKey) return;
+      el.dataset.widthsKey = widthsKey;
+      restoreColumns(el, widthsKey);
+    },
+    [widthsKey],
+  );
   const [sort, setSort] = useState<{ col: string; dir: 1 | -1 } | null>(null);
   const sorted = (rows: T[]): T[] => {
     if (!sort || !columns[sort.col]) return rows;
@@ -1003,7 +1067,7 @@ export function useSort<T>(columns: Record<string, (row: T) => SortValue>) {
     const on = sort?.col === col ? sort.dir : 0;
     const press = () => setSort(on === 0 ? { col, dir: 1 } : on === 1 ? { col, dir: -1 } : null);
     return (
-      <th aria-sort={on === 1 ? 'ascending' : on === -1 ? 'descending' : 'none'}>
+      <th data-col={col} aria-sort={on === 1 ? 'ascending' : on === -1 ? 'descending' : 'none'}>
         <button className={`sort-head${on ? ' on' : ''}`} onClick={press}>
           {label}
           <svg
@@ -1032,7 +1096,7 @@ export function useSort<T>(columns: Record<string, (row: T) => SortValue>) {
       </th>
     );
   };
-  return { sorted, th };
+  return { sorted, th, table };
 }
 
 /** A notice the app shows for a moment: a confirmation, or a problem to act on. */

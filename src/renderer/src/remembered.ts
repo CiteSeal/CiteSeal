@@ -21,6 +21,15 @@ export function remember(key: string, value: string): void {
   }
 }
 
+/** Forgets what was remembered under `key`. */
+export function forget(key: string): void {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    /* nothing to forget */
+  }
+}
+
 /** Whether a key was pressed while typing in a field, where Escape and the like belong to the field. */
 export const typingIn = (e: KeyboardEvent): boolean =>
   e.target instanceof HTMLElement && e.target.matches('input, textarea, select');
