@@ -118,6 +118,9 @@ export function ConfirmButton(props: {
   onConfirm(): Promise<unknown> | void;
   className?: string;
   disabled?: boolean;
+  /** For a trigger that is only an icon: its name, and what it does when pointed at. */
+  ariaLabel?: string;
+  hint?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -133,7 +136,14 @@ export function ConfirmButton(props: {
   return (
     <>
       {/* Never a submit: inside a form, a button without a type would send the form instead of asking. */}
-      <button type="button" className={props.className} disabled={props.disabled} onClick={() => setOpen(true)}>
+      <button
+        type="button"
+        className={props.className}
+        disabled={props.disabled}
+        aria-label={props.ariaLabel}
+        title={props.hint}
+        onClick={() => setOpen(true)}
+      >
         {props.label}
       </button>
       {open &&

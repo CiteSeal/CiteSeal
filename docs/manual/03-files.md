@@ -716,29 +716,36 @@ that hold sound. Reading it in a session sends it to the session's model like an
 A speech transcript may come out differently on another computer, which is why it is kept like the app's other copies
 (see [Copies the app makes](#copies-the-app-makes)).
 
-### Deleting a transcript
+### Deleting a transcript or text version
 
-A formatted transcript or a speech transcript that came out wrong (blank or garbled pages, the wrong document, a
-model that read the scan badly) can be deleted, so that it is not quoted or searched and a better one can take its
-place. Open it, and under **This transcript** in the details beside it press **Delete this transcript…**, then
-**Delete transcript**. Beside its original, its pane closes and the original stays; on its own, the original opens.
+A formatted transcript, a speech transcript or an OCR text version that came out wrong (blank or garbled pages, the
+wrong document, a model or recognizer that read the scan badly) can be deleted, so that it is not quoted or searched
+and a better one can take its place. Either:
 
-- **Findings on it go with it.** A finding that quotes the transcript, or is about it, is deleted with it, whatever
-  its status; the dialog says how many. Each is kept whole in the audit log, in a **Finding deleted** entry. New
-  findings are never made on a formatted transcript (see
+- on the **Files** tab, point at its row under the original and press the trash can beside its name; or
+- open it, and under **This transcript** (or **This text version**) in the details beside it press **Delete this
+  transcript…**. Beside its original, its pane closes and the original stays; on its own, the original opens.
+
+Then confirm with **Delete transcript** (or **Delete text version**).
+
+- **Findings on it go with it.** A finding that quotes it, or is about it, is deleted with it, whatever its status;
+  on its own screen the dialog says how many. Each is kept whole in the audit log, in a **Finding deleted** entry.
+  New findings are never made on a formatted transcript or text version (see
   [chapter 5](05-findings.md#findings-are-made-on-the-original)), so these are findings made before that rule, or on
   a speech transcript.
 - **Other work holds it.** While a chronology fact, a person in Who's who or a review table answer that cites it is
   not rejected, or a highlight is on it, it is not deleted, and the app says what cites it. Reject those, or remove
   the highlights, and delete it then.
-- **What goes:** the transcript, from Files, from search (by words and by meaning) and from what the assistant can
-  read, and its copy on this computer. In a shared project it goes from every member's list. A copy already saved
-  beside the original in its folder stays there.
-- **What stays:** the original, unchanged, and the audit log's record of the transcript: the entry made when it was
-  written, and a **Transcript deleted** entry with who deleted it, its name and SHA-256, the model or recognizer that
-  made it and the original it was made from. It cannot be undone; make a new transcript from the original instead.
-- OCR text versions are not deleted this way: **Read again with text recognition** on the original makes a new one.
-- Viewers cannot delete transcripts ([roles](10-teams.md#roles)).
+- **What goes:** the copy, from Files, from search (by words and by meaning) and from what the assistant can read,
+  and its file on this computer. In a shared project it goes from every member's list. A copy already saved beside
+  the original in its folder stays there.
+- **A text version is the original's reading,** so that reading goes too: the original is read again by text
+  recognition the next time it is opened or searched, which makes a new text version, and until then its pages are
+  not in word search. To read it again at once, use **Read again with text recognition**.
+- **What stays:** the original, unchanged, and the audit log's record of the copy: the entry made when it was made,
+  and a **Transcript or text version deleted** entry with who deleted it, its name and SHA-256, the model or
+  recognizer that made it and the original it was made from. It cannot be undone; make a new one from the original.
+- Viewers cannot delete them ([roles](10-teams.md#roles)).
 
 #### A recording with its transcript
 

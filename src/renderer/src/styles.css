@@ -2854,6 +2854,25 @@ td.derived {
 .files-table tr.derived-row td {
   border-top: 1px dashed var(--line);
 }
+/* A copy the app made can be deleted from its row: the can shows on the row's hover, or when reached by keyboard. */
+.files-table .row-delete {
+  margin-left: 4px;
+  vertical-align: middle;
+  opacity: 0;
+  transition: opacity 120ms ease-out;
+}
+.files-table tr:hover .row-delete,
+.files-table .row-delete:focus-visible {
+  opacity: 1;
+}
+.files-table .row-delete:hover {
+  color: var(--bad);
+}
+@media (hover: none) {
+  .files-table .row-delete {
+    opacity: 1;
+  }
+}
 .files-table tr.unlabelled .cell::placeholder {
   opacity: 0.5;
 }

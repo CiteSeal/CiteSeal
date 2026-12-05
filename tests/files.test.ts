@@ -1840,6 +1840,61 @@ describe('reading a document again by text recognition', () => {
     store.db.workspace.currentMemberId = vic;
     await expect(api.readAgain(project.id, original.id)).rejects.toThrow(/owner or reviewer/);
   });
+
+  it('deletes a text version, and the original is then read afresh rather than given its words back', async () => {
+    const dir = tempDir();
+    const store = new Store(dir);
+    const audit = new AuditLog(path.join(dir, 'audit.jsonl'));
+    const evidence = new EvidenceStore(dir, store, audit);
+    let said = 'Inv0ice 7';
+    let calls = 0;
+    evidence.ocr = async () => {
+      calls += 1;
+      return { text: said, confidence: 80 };
+    };
+    const fx = fixture();
+    fx.drive.put('/Case/invoice.png', fs.readFileSync(path.join(__dirname, 'fixtures', 'scan.png')));
+    const api = createApi({
+      store,
+      audit,
+      secrets: new MemorySecretStore(),
+      evidence,
+      openUrl: async () => {},
+      emit: () => {},
+      chooseSavePath: async () => null,
+      connectorFor: () => fx.drive,
+      publicIp: async () => null,
+    });
+    store.db.connections.push({ id: 'conn_1', provider: 'box', label: 'x', addedBy: 'x', addedAt: '' });
+    const project = await api.createProject({ name: 'P', description: '' });
+    await api.addSource(project.id, 'conn_1', { ref: '/Case', kind: 'folder', name: 'Case', path: '/Case' });
+    const original = await evidence.acquire({
+      projectId: project.id,
+      source: store.db.projects[0].sources[0],
+      connector: fx.drive,
+      fileRef: '/Case/invoice.png',
+      actor: store.db.workspace.currentMemberId,
+    });
+    await evidence.text(original);
+    const [bad] = evidence.textVersionsOf(original);
+    expect(evidence.readVerified(bad).toString()).toContain('Inv0ice 7');
+
+    await api.deleteTranscript(project.id, bad.id);
+    expect(evidence.textVersionsOf(original)).toEqual([]);
+    expect(audit.readAll().find((e) => e.action === 'evidence.delete')?.detail).toMatchObject({
+      evidenceId: bad.id,
+      method: 'ocr-text',
+      parentEvidenceId: original.id,
+    });
+
+    // Read again by the recognizer, not from what was kept: a new version, of the new reading.
+    said = 'Invoice 7';
+    expect((await evidence.text(original)).pages[0]).toBe('Invoice 7');
+    expect(calls).toBe(2);
+    const [fresh] = evidence.textVersionsOf(original);
+    expect(fresh.id).not.toBe(bad.id);
+    expect(evidence.readVerified(fresh).toString()).toContain('Invoice 7');
+  });
 });
 
 describe('the tables found on a page read by text recognition', () => {

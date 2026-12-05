@@ -350,7 +350,9 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
       const kind =
         d.method === 'speech-transcript'
           ? `transcript of the speech, written by ${str(d.engine) ?? 'a speech recognizer'}`
-          : `formatted transcript written by ${str(d.engine) ?? 'a model'}`;
+          : d.method === 'ocr-text'
+            ? `plain-text version read by ${str(d.engine) ?? 'OCR'}`
+            : `formatted transcript written by ${str(d.engine) ?? 'a model'}`;
       return `${who} deleted the ${kind}, ${q(str(d.name) ?? 'a transcript')} (SHA-256 ${hash(d.sha256)}), of ${doc(d.parentEvidenceId)}. The original is unchanged.`;
     }
     case 'finding.delete': {

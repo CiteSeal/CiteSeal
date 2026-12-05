@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FileIndex, FileNote, Project } from '../../shared/types';
 import { api } from './api';
 import { derivedKind } from './derived';
+import { canDeleteCopy, copyNoun, DeleteCopy } from './DeleteCopy';
 import { activeAdvanced, type Either, type Filters, NO_FILTERS, passes, tally, toggle } from './fileFilters';
 import type { Ctx } from './App';
 import { count, Icon, fmtSize, useSort } from './ui';
@@ -306,6 +307,18 @@ export function FileList({
           <button className="doc-link" title="Open" onClick={() => files.openRecord(d.record.id)}>
             {d.record.name}
           </button>
+          {!readOnly && canDeleteCopy(d.record) && (
+            <DeleteCopy
+              ctx={ctx}
+              project={project}
+              record={d.record}
+              className="icon-btn ghost small-icon row-delete"
+              label={<Icon name="trash" size={14} />}
+              ariaLabel={`Delete ${d.record.name}`}
+              hint={`Delete this ${copyNoun(d.record)}`}
+              onDeleted={reload}
+            />
+          )}
         </div>
         <div className="muted small">
           {derivedKind(d.record)} · {fmtSize(d.record.size)}

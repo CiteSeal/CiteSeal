@@ -9,7 +9,7 @@ This chapter covers who can do what in a project, and how a team shares projects
 | Read projects they belong to, their findings, evidence and sessions | Yes (on one computer: all projects) | Yes | Yes |
 | Start sessions, send in shared sessions, confirm or reject findings, answers in review tables, facts in the chronology and entries in who's who; set up review tables | Yes | Yes | No |
 | Reply under highlights and captured frames, and resolve their threads | Yes | Yes | No |
-| Make transcripts, and delete one that came out wrong and nothing cites ([chapter 3](03-files.md#deleting-a-transcript)) | Yes | Yes | No |
+| Make transcripts, and delete a transcript or text version that came out wrong ([chapter 3](03-files.md#deleting-a-transcript-or-text-version)) | Yes | Yes | No |
 | Connect their own cloud account, create a project | Yes | Yes | No |
 | Rename a project or change its description | Yes | Yes | No |
 | Delete a project | Yes | No | No |

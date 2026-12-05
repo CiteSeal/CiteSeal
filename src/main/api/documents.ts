@@ -271,8 +271,8 @@ export function documentMethods(
       const { member } = projectFor(projectId, true);
       const record = evidence.get(evidenceId, projectId);
       const method = record.derivedFrom?.method;
-      if (method !== 'model-transcript' && method !== 'speech-transcript')
-        throw new Error('Only a transcript the app made, formatted or of speech, can be deleted.');
+      if (method !== 'model-transcript' && method !== 'speech-transcript' && method !== 'ocr-text')
+        throw new Error('Only a transcript or a text version the app made can be deleted.');
       // Findings made on it go with it. Other work that rests on it (facts, people, answers, highlights) holds it until
       // that is rejected or removed.
       const cites = (c: { evidenceId: string }[]) => c.some((x) => x.evidenceId === evidenceId);
@@ -317,6 +317,8 @@ export function documentMethods(
           });
       }
       ctx.storage.fullText.forgetDocument(projectId, evidenceId);
+      // A text version's words are the original's in word search too: they go, and are read again when next needed.
+      if (method === 'ocr-text') ctx.storage.fullText.forgetDocument(projectId, record.derivedFrom!.evidenceId);
       evidence.deleteTranscript(record, member.id);
       ctx.storage.meaning.kick();
     },

@@ -2051,10 +2051,19 @@ export class EvidenceStore {
    */
   deleteTranscript(rec: EvidenceRecord, actor: string): void {
     const method = rec.derivedFrom?.method;
-    if (method !== 'model-transcript' && method !== 'speech-transcript')
-      throw new Error(`"${rec.name}" is not a transcript the app made, and cannot be deleted.`);
+    if (method !== 'model-transcript' && method !== 'speech-transcript' && method !== 'ocr-text')
+      throw new Error(`"${rec.name}" is not a transcript or text version the app made, and cannot be deleted.`);
     const db = this.store.db;
     db.evidence = db.evidence.filter((e) => e.id !== rec.id);
+    // A text version is the original's reading: that reading, and the pages kept as it was made, go with it, so the
+    // original is read afresh by text recognition the next time it is opened, rather than given the same words back.
+    if (method === 'ocr-text') {
+      const original = db.evidence.find((e) => e.id === rec.derivedFrom!.evidenceId);
+      if (original) {
+        if (original.readingSha256 === rec.sha256) delete original.readingSha256;
+        if (this.hasCopy(original)) this.discardKeptText(original);
+      }
+    }
     db.dirtyDerived = db.dirtyDerived.filter((id) => id !== rec.id);
     const shas = [rec.sha256, ...(rec.positions ? [rec.positions.sha256] : [])].filter(
       (sha) => !db.evidence.some((e) => e.sha256 === sha || e.positions?.sha256 === sha),

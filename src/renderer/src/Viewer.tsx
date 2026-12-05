@@ -36,6 +36,7 @@ import { NAMED, PagesNamed } from './PagesNamed';
 import { originalPageMark } from './paneLayout';
 import { pagesText } from './reviewParts';
 import { derivedKind, madeBy } from './derived';
+import { canDeleteCopy, copyNoun, DeleteCopy } from './DeleteCopy';
 import { Overflow, type OverflowItem } from './Overflow';
 import { type ParsedVersion, parsedVersions } from './parsedVersions';
 import { type Embedded, SideBySide } from './SideBySide';
@@ -45,7 +46,7 @@ import { measure, type Side } from './useLinkedScroll';
 /** What text recognition can read again: PDFs, pictures and HEIC photographs. */
 const READABLE_AGAIN = /\.(pdf|png|jpe?g|webp|gif|bmp|heic|heif)$/i;
 import { UnlockDocument } from './UnlockDocument';
-import { ConfirmButton, count, errorText, Icon, Loading, SealCheck, shortHash, warnFailed } from './ui';
+import { count, errorText, Icon, Loading, SealCheck, shortHash, warnFailed } from './ui';
 import { pdfAsset, type Pdf, type Tool, placesOf, PdfPage, TextSection, PictureAreas } from './ViewerPages';
 import { type PickedCell, type Seek, SheetSection } from './ViewerSheet';
 import { EmailSection, ThreadBar } from './ViewerEmail';
@@ -887,19 +888,13 @@ function DocumentPane(
   const partPages = partOf ? pagesText(partOf.from, partOf.to).toLowerCase() : '';
   const canReadAgain = !readOnly && !record.derivedFrom && READABLE_AGAIN.test(record.name);
   /** A transcript the app made, which can be deleted when it is wrong and nothing cites it. */
-  const canDelete =
-    !readOnly &&
-    (record.derivedFrom?.method === 'model-transcript' || record.derivedFrom?.method === 'speech-transcript');
+  const canDelete = !readOnly && canDeleteCopy(record);
   /** Findings that cite this transcript, or are about it: deleted with it. */
   const citingFindings = new Set([...doc.about, ...doc.citations].map((f) => f.findingId)).size;
-  const deleteTranscript = async () => {
-    const original = record.derivedFrom!.evidenceId;
-    const done = await ctx.act(() => api.deleteTranscript(project.id, evidenceId));
-    if (!done) return;
-    ctx.notify(`${record.name} was deleted.`, 'info');
-    // Beside its original, its pane closes and the original stays; on its own, the original opens in its place.
+  /** Deleted: beside its original, its pane closes and the original stays; on its own, the original opens in its place. */
+  const afterDelete = () => {
     if (embedded) props.onClose();
-    else props.onOpen(original);
+    else props.onOpen(record.derivedFrom!.evidenceId);
   };
   const unsure = doc.unsurePages ?? [];
   /** Pages an earlier version of the app left unread, when it read at most 300 pages of a document. */
@@ -1760,33 +1755,24 @@ function DocumentPane(
 
             {canDelete && (
               <>
-                <h2>This transcript</h2>
+                <h2>This {copyNoun(record)}</h2>
                 <p className="muted small">
-                  {madeBy(record) || 'The app'} made it from the original.
-                  {record.derivedFrom?.method === 'model-transcript' &&
+                  {record.derivedFrom?.method === 'ocr-text' ? 'Text recognition' : madeBy(record) || 'The app'} made it
+                  from the original.
+                  {record.derivedFrom?.method !== 'speech-transcript' &&
                     " A finding made here is recorded on the original's same page, so its quote has to read the same there."}{' '}
                   If it is wrong (blank or garbled pages, the wrong document), delete it and make it again.
                 </p>
                 <div className="row">
-                  <ConfirmButton
+                  <DeleteCopy
+                    ctx={ctx}
+                    project={project}
+                    record={record}
+                    findings={citingFindings}
                     className="small"
-                    label="Delete this transcript…"
-                    title="Delete this transcript?"
-                    confirm="Delete transcript"
-                    onConfirm={deleteTranscript}
-                  >
-                    <p>
-                      {record.name} will be removed from the project: from Files, from search and from what the
-                      assistant can read. The original is not changed.
-                      {citingFindings > 0 &&
-                        ` ${count(citingFindings, 'finding', 'findings')} that ${citingFindings === 1 ? 'cites' : 'cite'} it ${citingFindings === 1 ? 'is' : 'are'} deleted with it.`}
-                    </p>
-                    <p className="muted small">
-                      The audit log keeps a record that you deleted it, with its name and fingerprint. This cannot be
-                      undone, but you can make a new transcript from the original. A copy already saved beside the
-                      original in its folder stays there.
-                    </p>
-                  </ConfirmButton>
+                    label={`Delete this ${copyNoun(record)}…`}
+                    onDeleted={afterDelete}
+                  />
                 </div>
               </>
             )}
