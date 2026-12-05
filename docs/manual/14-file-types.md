@@ -346,8 +346,9 @@ app does not find (see [Tables on a scanned page](#tables-on-a-scanned-page)) be
     checked yet (marked **not checked yet**), are offered. A model that turns out not to read pictures is left out
     after that.
 
-  The **AI model** list has each provider you have set up with all the models its provider offers under it, the
-  provider's own first and marked **(its default)**, so a transcript can be made with another of a provider's models
+  The **AI model** choice opens the same searchable list as the project's settings
+  ([chapter 2](02-projects-and-sessions.md#project-settings)): each provider you have set up with all the models it
+  offers, found by typing a few of a model's letters, so a transcript can be made with another of a provider's models
   than the one it was set up with.
 
   The dialog says whether the model is private or public before anything is sent. Viewers cannot make transcripts

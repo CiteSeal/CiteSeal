@@ -80,6 +80,7 @@ function ModelsSection({
           value={defaultPick}
           none={`The default under Settings › AI models${workspaceDefault ? ` (${workspaceDefault.name} · ${workspaceDefault.model})` : ''}`}
           disabled={readOnly}
+          label="Default model"
           onChange={(pick) => set({ model: pick })}
         />
       </Field>
@@ -95,6 +96,7 @@ function ModelsSection({
           value={backupPick}
           none="None"
           disabled={readOnly}
+          label="Backup model for refusals"
           onChange={(pick) => set({ backup: pick })}
         />
       </Field>
@@ -110,6 +112,7 @@ function ModelsSection({
           value={visionPick}
           none="None"
           disabled={readOnly}
+          label="Model for pictures"
           onChange={(pick) => set({ vision: pick })}
         />
       </Field>

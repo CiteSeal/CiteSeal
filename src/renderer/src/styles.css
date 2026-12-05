@@ -10463,3 +10463,186 @@ details[open] > :not(summary) {
 .project-settings-modal .scroll.pad-lg .table-scroll thead {
   top: 46px;
 }
+
+/* ---------- A provider's model, found by typing (ModelSelect) ---------- */
+/* The closed choice reads like the app's pick lists: the provider small and quiet, the model in full. */
+.model-select {
+  width: 100%;
+  min-height: var(--control);
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 10px;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: var(--r-md);
+  text-align: left;
+  white-space: nowrap;
+}
+.model-select:hover:not(:disabled) {
+  border-color: var(--text);
+}
+.model-select:focus-visible,
+.model-select[aria-expanded='true'] {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.ms-value {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.ms-provider {
+  flex: none;
+  font-size: 12px;
+  color: var(--muted);
+}
+.ms-model {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ms-none {
+  color: var(--muted);
+}
+.ms-chevron {
+  display: grid;
+  flex: none;
+  color: var(--muted);
+  transform: rotate(90deg);
+  transition: transform 0.14s var(--ease-out);
+}
+.model-select[aria-expanded='true'] .ms-chevron {
+  transform: rotate(-90deg);
+}
+.ms-tag {
+  flex: none;
+  font-size: 11px;
+  color: var(--muted);
+}
+.ms-unknown {
+  flex: none;
+  font-size: 11px;
+  font-style: italic;
+  color: var(--muted);
+}
+
+/* The list opens on the search, at the choice's width or wider, below it or above when there is no room. */
+.model-select-pop {
+  position: fixed;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  max-width: calc(100vw - 32px);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-pop);
+  font-size: 13px;
+  padding-top: 4px;
+  transform-origin: top center;
+  animation: ms-open 0.12s var(--ease-out);
+}
+.model-select-pop.up {
+  transform: translateY(-100%);
+  transform-origin: bottom center;
+  animation-name: ms-open-up;
+}
+@keyframes ms-open {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+  }
+}
+@keyframes ms-open-up {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-100% + 4px)) scale(0.985);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .model-select-pop {
+    animation: none;
+  }
+}
+.model-select-pop .mm-search {
+  padding: 4px 12px 6px;
+  border-bottom: 1px solid var(--line);
+}
+.model-select-pop .mm-search input {
+  font-size: 14px;
+}
+.ms-list {
+  max-height: min(340px, 50vh);
+  overflow-y: auto;
+  /* No padding on top: a provider's heading sticks flush to the edge, with nothing showing above it. */
+  padding: 0 0 4px;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+/* Each provider heads its models, with how many it has, or how many of them the search found. */
+.ms-group {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 12px 3px;
+  background: var(--panel);
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--muted);
+}
+.ms-count {
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.ms-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 4px;
+  padding: 5px 8px;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+}
+.ms-option.active {
+  background: var(--hover);
+}
+.ms-option[aria-selected='true'] .ms-option-name {
+  font-weight: 600;
+}
+.ms-none-option {
+  color: var(--muted);
+}
+.ms-option-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The letters typed, where the search found them in the name. */
+.ms-option-name mark {
+  background: none;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+.ms-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--line);
+  font-size: 11px;
+  color: var(--muted);
+}
+.ms-foot kbd {
+  padding: 1px 4px;
+  margin-right: 2px;
+}

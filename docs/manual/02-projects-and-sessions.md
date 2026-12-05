@@ -46,9 +46,15 @@ their own on theirs. Each change is recorded in the audit log. Viewers see the c
 
 ![Project settings, Models section: DeepSeek · deepseek-flash as the default model and the backup model for refusals, Qwen Token Plan · deepseek-v4.1-flash-1017 as the model for pictures with the note that DeepSeek · deepseek-flash reads pictures itself, and transcripts made from page pictures](../screens/project-settings.png)
 
-Each model choice lists every provider you have set up under Settings › AI models, with all the models its provider
-offers listed under it, the provider's own first and marked **(its default)**, as in a session's model menu. Choose
-any of them: a project can start its sessions on another of a provider's models than the one it was set up with.
+Each model choice shows the provider in small type and the model beside it, with **default** when it is the provider's
+own and **Vision** when it reads pictures. Click it, or start typing on it, and a list opens on a search box: every
+provider you have set up under Settings › AI models, each with all the models its provider offers and how many. Type a
+few of a model's letters in order and only the models that have them stay, best first, the letters underlined:
+`v41f` finds deepseek-v4.1-flash. **↑** and **↓** move, **Enter** chooses, **Escape** clears what you typed and then
+closes the list (not the window). A project can start its sessions on any of a provider's models, not only the one it
+was set up with.
+
+![The Default model choice open on a search for "v41": under Qwen Token Plan, 4 of its 16 models, deepseek-v4.1-flash first and marked Vision, the letters typed underlined in each name, and a line of the keys that move, choose and close](../screens/model-picker.png)
 
 - **Default model.** The model a new session in this project starts on. Left at **The default under Settings › AI
   models**, a session starts on that one, as in any other project. A session can still switch to another model in
@@ -62,7 +68,8 @@ any of them: a project can start its sessions on another of a provider's models 
   a photograph or a video frame, this model looks at it instead and writes what it sees, every word it can read, and
   its answer to what the assistant wanted to know; the session's model is given those words, not the picture, and is
   told whose reading it is. The same model makes a transcript from page pictures for such a session. Only models that
-  read pictures, or are not checked yet, are listed; one not checked yet is marked **not checked yet**. A line under
+  read pictures, or are not checked yet, are listed; one not checked yet is marked **not checked yet**, and a search
+  says when the models it would find are known not to read pictures. A line under
   the choice says whether the project's default model reads pictures itself, in which case sessions on it do not use
   this. The line under the message box of such a session says that pictures go to this model.
 - **Transcripts are made from.** **The scanned text** (the default) or **Page pictures**: what **Transcribe…** starts
