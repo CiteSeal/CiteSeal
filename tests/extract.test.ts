@@ -1,12 +1,21 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { extractPages, type PageRead, quoteAppears, splitSections, UnsupportedDocument } from '../src/main/extract';
+import zlib from 'node:zlib';
+import {
+  extractPages,
+  onWhite,
+  type PageRead,
+  pdfPageScan,
+  quoteAppears,
+  splitSections,
+  UnsupportedDocument,
+} from '../src/main/extract';
 import { imageSize } from '../src/main/forensics/imagesize';
 import { readingRule, type PageFacts } from '../src/main/forensics/pagekind';
 import type { ScanWord } from '../src/shared/types';
 import { pageSpans } from '../src/shared/text';
-import { scanPdf } from './helpers';
+import { maskScanPdf, scanPdf } from './helpers';
 
 /** Two-page PDF built by hand; offsets are computed so the xref table is valid. */
 function tinyPdf(pageTexts: string[]): Buffer {
@@ -488,5 +497,54 @@ describe('the size of a picture', () => {
     bmp.writeInt32LE(-5, 22);
     expect(imageSize(bmp)).toEqual({ width: 7, height: 5 });
     expect(imageSize(Buffer.from('plain text, not a picture at all'))).toBeNull();
+  });
+});
+
+/** The pixels of a PNG the app wrote (RGBA, no row filters), as RGBA bytes. */
+function pngPixels(png: Buffer): { width: number; rgba: Buffer } {
+  const width = png.readUInt32BE(16);
+  const chunks: Buffer[] = [];
+  for (let i = 8; i < png.length;) {
+    const n = png.readUInt32BE(i);
+    if (png.toString('latin1', i + 4, i + 8) === 'IDAT') chunks.push(png.subarray(i + 8, i + 8 + n));
+    i += 12 + n;
+  }
+  const raw = zlib.inflateSync(Buffer.concat(chunks));
+  const stride = width * 4 + 1;
+  const rows: Buffer[] = [];
+  for (let at = 0; at < raw.length; at += stride) rows.push(raw.subarray(at + 1, at + stride));
+  return { width, rgba: Buffer.concat(rows) };
+}
+
+describe('a scan whose ink is an image mask (as JBIG2 scans often are)', () => {
+  const pixel = (p: { width: number; rgba: Buffer }, x: number, y: number) => [
+    ...p.rgba.subarray((y * p.width + x) * 4, (y * p.width + x) * 4 + 4),
+  ];
+
+  it('is read by the recognizer, from a picture that is white where nothing is painted', async () => {
+    const seen: Buffer[] = [];
+    const t = await extractPages(await maskScanPdf(), 'interview.pdf', {
+      ocr: async (image) => {
+        seen.push(image);
+        return { text: 'BRENDAN: Yeah.', confidence: 90, lines: [] };
+      },
+    });
+    expect(seen).toHaveLength(1);
+    expect(t.pages[0]).toContain('BRENDAN: Yeah.');
+    const p = pngPixels(seen[0]);
+    expect(pixel(p, 10, 10)).toEqual([255, 255, 255, 255]); // not painted: white, not see-through black
+    expect(pixel(p, 200, 200)).toEqual([0, 0, 0, 255]); // the band of ink
+  });
+
+  it('is the same white page when a model is shown it', async () => {
+    const scan = await pdfPageScan(await maskScanPdf(), 1);
+    expect(scan).toMatchObject({ width: 400, height: 400 });
+    expect(pixel(pngPixels(scan!.image), 10, 390)).toEqual([255, 255, 255, 255]);
+  });
+
+  it('leaves an opaque picture as it is, and paints a half-clear pixel half white', () => {
+    const opaque = new Uint8Array([10, 20, 30, 255]);
+    expect(onWhite(opaque)).toBe(opaque);
+    expect([...onWhite(new Uint8Array([0, 0, 0, 0, 0, 0, 0, 128]))]).toEqual([255, 255, 255, 255, 127, 127, 127, 255]);
   });
 });

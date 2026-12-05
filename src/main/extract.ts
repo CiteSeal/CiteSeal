@@ -2,6 +2,7 @@ import path from 'node:path';
 import { spreadTimes, type VideoOpener, withVideo } from './forensics/video';
 import { withoutLineNumbers } from './forensics/transcript';
 import { tagPages, type PageLayout } from './forensics/layout';
+import { encodePng } from './forensics/heic';
 import { imageSize } from './forensics/imagesize';
 import { pictureFacts } from './forensics/pdfpage';
 import { readingRule, type PageReading } from './forensics/pagekind';
@@ -138,11 +139,36 @@ export async function pdfPageScanIn(
   page: number,
 ): Promise<{ image: Buffer; width: number; height: number } | null> {
   const { extractImages } = await import('unpdf');
-  const images = await extractImages(pdf, page, { format: 'png' } as never);
+  const images = await extractImages(pdf, page, { format: 'rgba' });
   const best = images.sort((a, b) => b.width * b.height - a.width * a.height)[0];
-  return best && best.width * best.height >= 200 * 200
-    ? { image: Buffer.from(best.data), width: best.width, height: best.height }
-    : null;
+  if (!best || best.width * best.height < 200 * 200) return null;
+  return { image: encodePng(best.width, best.height, onWhite(best.data), 6), width: best.width, height: best.height };
+}
+
+/**
+ * A picture's pixels as they look on a white page. A scan stored as an image mask (a stencil of the text, often
+ * JBIG2) comes out black where it paints and see-through elsewhere, and its see-through pixels are black with no
+ * opacity: OCR, and the conversions a picture goes through before a model sees it, drop the opacity and read a black
+ * page. Painted onto white, it reads as it prints.
+ */
+export function onWhite(rgba: Uint8Array): Uint8Array {
+  let clear = false;
+  for (let i = 3; i < rgba.length; i += 4)
+    if (rgba[i] !== 255) {
+      clear = true;
+      break;
+    }
+  if (!clear) return rgba;
+  const out = new Uint8Array(rgba.length);
+  for (let i = 0; i < rgba.length; i += 4) {
+    const a = rgba[i + 3];
+    const white = 255 * (255 - a);
+    out[i] = Math.round((rgba[i] * a + white) / 255);
+    out[i + 1] = Math.round((rgba[i + 1] * a + white) / 255);
+    out[i + 2] = Math.round((rgba[i + 2] * a + white) / 255);
+    out[i + 3] = 255;
+  }
+  return out;
 }
 
 export class UnsupportedDocument extends Error {

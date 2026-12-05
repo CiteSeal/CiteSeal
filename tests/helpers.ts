@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {
   PDFDocument,
+  PDFName,
   popGraphicsState,
   pushGraphicsState,
   setTextRenderingMode,
@@ -373,6 +374,33 @@ export async function scanPdf(pages: { text?: string; how?: 'invisible' | 'under
     page.drawImage(image, { x: 0, y: 0, width: image.width, height: image.height });
     if (how !== 'under') draw();
   }
+  return Buffer.from(await doc.save());
+}
+
+/**
+ * A one-page PDF scanned the way JBIG2 scans often are: the page's ink as an image mask (a stencil painted in the fill
+ * colour), 400 by 400, painting a band across its middle and nothing elsewhere. No text layer.
+ */
+export async function maskScanPdf(): Promise<Buffer> {
+  const size = 400;
+  const row = size / 8;
+  const bits = Buffer.alloc(row * size, 0xff); // 1: not painted
+  for (let y = 180; y < 220; y++) bits.fill(0x00, y * row, (y + 1) * row); // 0: painted
+  const doc = await PDFDocument.create();
+  const page = doc.addPage([size, size]);
+  const mask = doc.context.stream(bits, {
+    Type: 'XObject',
+    Subtype: 'Image',
+    ImageMask: true,
+    Width: size,
+    Height: size,
+    BitsPerComponent: 1,
+  });
+  const ref = doc.context.register(mask);
+  page.node.setXObject(PDFName.of('Ink'), ref);
+  const ops = `q 0 0 0 rg ${size} 0 0 ${size} 0 0 cm /Ink Do Q`;
+  const content = doc.context.register(doc.context.stream(ops));
+  page.node.set(PDFName.of('Contents'), content);
   return Buffer.from(await doc.save());
 }
 

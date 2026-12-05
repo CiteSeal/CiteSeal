@@ -67,7 +67,13 @@ export async function heicToPng(bytes: Buffer): Promise<ConvertedPicture> {
  * A plain RGBA PNG. Written here rather than by a library so the same pixels always give the same bytes,
  * on any computer: the copy's fingerprint can then be checked by making it again.
  */
-export function encodePng(width: number, height: number, rgba: Uint8ClampedArray | Uint8Array): Buffer {
+export function encodePng(
+  width: number,
+  height: number,
+  rgba: Uint8ClampedArray | Uint8Array,
+  /** How hard to compress: the most by default; less for a picture made only to be read now, such as a page's scan. */
+  level = 9,
+): Buffer {
   const stride = width * 4;
   // Each row is preceded by its filter type; 0 (none) keeps the encoding simple and deterministic.
   const raw = Buffer.alloc((stride + 1) * height);
@@ -91,7 +97,7 @@ export function encodePng(width: number, height: number, rgba: Uint8ClampedArray
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
     chunk('IHDR', ihdr),
-    chunk('IDAT', zlib.deflateSync(raw, { level: 9 })),
+    chunk('IDAT', zlib.deflateSync(raw, { level })),
     chunk('IEND', Buffer.alloc(0)),
   ]);
 }

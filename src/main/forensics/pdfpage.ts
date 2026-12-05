@@ -85,10 +85,11 @@ export function pictureFacts(list: OperatorList, ops: Record<string, number>, vi
     else if (shows.has(fn)) {
       const chars = glyphCount(args);
       if (chars > 0) texts.push({ at: i, chars, invisible: state.mode === INVISIBLE });
-    } else if (fn === ops.paintImageXObject || fn === ops.paintInlineImageXObject) {
+    } else if (fn === ops.paintImageXObject || fn === ops.paintInlineImageXObject || fn === ops.paintImageMaskXObject) {
       const a = args as unknown[];
-      // An image XObject is named, then sized; an inline image carries its own size.
-      const inline = fn === ops.paintInlineImageXObject ? (a[0] as { width?: number; height?: number } | null) : null;
+      // An image XObject is named, then sized; an inline image carries its own size, as does an image mask: a stencil
+      // of the page's ink, which is how a scan compressed as JBIG2 often holds its text.
+      const inline = fn === ops.paintImageXObject ? null : (a[0] as { width?: number; height?: number } | null);
       const pixels = inline ? (inline.width ?? 0) * (inline.height ?? 0) : Number(a[1]) * Number(a[2]);
       const area = Math.min(1, unitSquareArea(state.ctm) / pageArea);
       if (pixels > largest.pixels) largest = { pixels, area };
