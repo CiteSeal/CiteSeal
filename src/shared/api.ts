@@ -512,17 +512,12 @@ export interface Api {
    * Saves the review where the person chooses and returns where it went and its SHA-256 (the same one
    * the audit log records), or null if they cancel.
    * "pdf": a report to read, with findings, documents, models and their providers' data policies, every
-   * conversation and the audit trail. "json": the same records as data, without conversations.
+   * conversation and the audit trail. "docx": the same report as a Word document. "xlsx": the findings and their
+   * quotations as a workbook. "json": the same records as data, without conversations.
    */
   exportProject(projectId: string, format?: ExportFormat): Promise<ExportResult | null>;
   /** Shows a file this app exported in the system's file manager. Refuses any other path. */
   showExportedFile(file: string): Promise<void>;
-  /**
-   * Saves a PDF where the person chooses: for a PDF, the original with its highlights drawn on and
-   * numbered, followed by the comments and findings; otherwise the comments and findings alone.
-   * pictures: area highlights as PNG data addresses; places: where each quoted highlight sits on its
-   * page; both by highlight id. Returns the path, or null if canceled.
-   */
   /** Whether the speech model is on this computer, and how big the download is if it is not. */
   speechModel(): Promise<SpeechModelState>;
   /** Search by meaning on this computer: whether it is on, and how far its documents have got. */
@@ -543,16 +538,25 @@ export interface Api {
   cancelSpeech(evidenceId: string): Promise<void>;
   /** Put away a finished, stopped or failed transcription, so it no longer shows. */
   dismissSpeechJob(evidenceId: string): Promise<void>;
+  /**
+   * Saves a document's comments where the person chooses. "pdf" (the default): for a PDF, the original with its
+   * highlights drawn on and numbered, followed by the comments and findings; otherwise the comments and findings
+   * alone. "docx": the comments and findings as a Word document, without the document's pages.
+   * pictures: area highlights as PNG data addresses; places: where each quoted highlight sits on its
+   * page; both by highlight id. Returns where it went and its SHA-256 (as logged), or null if canceled.
+   */
   exportDocumentReview(
     projectId: string,
     evidenceId: string,
     extras?: { pictures?: Record<string, string>; places?: Record<string, PageRegion[]> },
-  ): Promise<string | null>;
+    format?: 'pdf' | 'docx',
+  ): Promise<ExportResult | null>;
   /**
-   * Saves one session as a PDF where the person chooses: every message, every reply and every step the
-   * assistant took with its result. Returns where it went and its SHA-256 (as logged), or null if canceled.
+   * Saves one session where the person chooses, as a PDF (the default) or a Word document: every message, every
+   * reply and every step the assistant took with its result. Returns where it went and its SHA-256 (as logged), or
+   * null if canceled.
    */
-  exportChat(chatId: string): Promise<ExportResult | null>;
+  exportChat(chatId: string, format?: 'pdf' | 'docx'): Promise<ExportResult | null>;
   /** Save the chronology as a PDF to read or a CSV file for a spreadsheet. Null when the person cancels. */
   exportChronology(projectId: string, format: 'pdf' | 'docx' | 'csv'): Promise<ExportResult | null>;
   /** Saves a copy of a document the app made (checked against its fingerprint) where the person chooses. Returns the path, or null if canceled. */

@@ -1902,7 +1902,7 @@ export interface SpeechModelState {
   hosts: { profileId: string; name: string; host: string; label: string }[];
 }
 
-export type ExportFormat = 'pdf' | 'json' | 'xlsx';
+export type ExportFormat = 'pdf' | 'docx' | 'json' | 'xlsx';
 
 /** A saved export: where it went, and the fingerprint the audit log recorded for it. */
 export interface ExportResult {

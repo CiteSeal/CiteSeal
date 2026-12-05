@@ -128,6 +128,13 @@ function ExportReview({ ctx, project, onClose }: { ctx: Ctx; project: Project; o
           saved: 'Report saved',
         },
         {
+          format: 'docx',
+          title: 'Word report',
+          busyTitle: 'Preparing the report…',
+          text: 'The same report as the PDF, to edit or paste from.',
+          saved: 'Report saved',
+        },
+        {
           format: 'xlsx',
           title: 'Excel workbook of findings',
           busyTitle: 'Saving…',
@@ -148,7 +155,7 @@ function ExportReview({ ctx, project, onClose }: { ctx: Ctx; project: Project; o
       ]}
       save={(format) => api.exportProject(project.id, format)}
       note={
-        "The PDF includes today's data-handling terms of each AI provider used, so the app visits their websites. " +
+        "The report includes today's data-handling terms of each AI provider used, so the app visits their websites. " +
         'They learn nothing about the project. No export includes the documents. Each export is noted in the ' +
         'audit log.'
       }

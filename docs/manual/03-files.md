@@ -422,7 +422,8 @@ check.
 
 ### Exporting a document's comments
 
-**Export** at the top of the document screen saves a PDF of the document with its comments:
+**Export…** at the top of the document screen asks which kind of file you want, a PDF or a Word document. The PDF is
+the document with its comments:
 
 - **For a PDF,** the original's pages come first, each highlight drawn in place and numbered, nothing else changed.
   Over each mark is a real PDF annotation, the standard kind: a PDF reader such as Adobe Acrobat opens its comment
@@ -436,8 +437,15 @@ check.
   number, color, quoted words (or a picture of a highlighted area), comment, author and time, replies and whether it
   was resolved; and the findings that quote the document.
 
-Other documents export the comments and findings alone. The audit log records each export and whether the original
-was included.
+Other documents export the comments and findings alone.
+
+The **Word document** holds the comments and findings alone, for any kind of document: the same list as the PDF's
+last pages, with the document's fingerprint, the pictures of highlighted areas, and a line at the foot of each page
+with its number. It is for editing and pasting from; the document's own pages are not in it, and making it does not
+open the document.
+
+When the file is saved, the dialog shows its fingerprint with a **Copy** button, and **Show in folder**. The audit
+log records each export, the kind of file, and whether the original was included.
 
 To export one session with the assistant, see [chapter 2](02-projects-and-sessions.md#exporting-a-session).
 

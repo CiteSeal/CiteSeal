@@ -30,7 +30,7 @@ below is tabled until it is taken up again:
 - reading Outlook data files (PST), ZIP archives, older PowerPoint files (.ppt) and chat exports (Slack, Teams,
   WhatsApp);
 - languages other than English; first-pass coding with measured accuracy; reusable instructions;
-- Word output for saved documents and reports, and captured frames in the exports;
+- the assistant saving a document as Word, and captured frames in the exports;
 - a quality-check step and batches in review (rows can be given to teammates);
 - everything under **Later**, **To decide** and **Not planned**.
 
@@ -192,8 +192,12 @@ setting chosen at the start.
 assistant saves an Excel workbook when asked (`save_spreadsheet`), with numbers, dates and formulas as Excel keeps them,
 quotations in cells checked like a saved document's, and a Sources sheet listing each one. **Findings as Excel
 built the same day** ([chapter 12](manual/12-audit-evidence-and-export.md#excel-workbook-of-findings)): a sheet of
-findings and a sheet of every quotation with its document, place and fingerprint. Still open: Word, and frames in the
-exports.
+findings and a sheet of every quotation with its document, place and fingerprint. **Word built on December 5, 2026**:
+every export that was only a PDF can be saved as a Word document too, written from the same pages the PDF is printed
+from (`htmlDocx.ts`): the review report ([chapter 12](manual/12-audit-evidence-and-export.md#word-report)), a session
+([chapter 2](manual/02-projects-and-sessions.md#exporting-a-session)) and a document's comments
+([chapter 3](manual/03-files.md#exporting-a-documents-comments)); the chronology had one already. Still open: the
+assistant saving a document as Word, and frames in the exports.
 
 The assistant saves only Markdown; findings export only as PDF or JSON; captured video frames are in neither export.
 Add Word for saved documents and reports, Excel or CSV for findings, and frames with their notes in both exports.

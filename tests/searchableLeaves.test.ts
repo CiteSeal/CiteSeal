@@ -6,6 +6,7 @@ import { createApi } from '../src/main/api';
 import { AuditLog } from '../src/main/audit';
 import { EvidenceStore } from '../src/main/evidence';
 import { SEARCHABLE_ENGINE } from '../src/main/forensics/searchablePdf';
+import { readDocx } from '../src/main/docx';
 import { MemorySecretStore } from '../src/main/secrets';
 import { Store } from '../src/main/store';
 import { describeAudit } from '../src/shared/auditText';
@@ -82,7 +83,7 @@ describe('a scanned PDF as it leaves the app', () => {
     const f = await setup();
     const scan = await f.acquire('/Case/scan.pdf');
     await f.evidence.text(scan);
-    expect(await f.api.exportDocumentReview(f.project.id, scan.id)).toBe(f.out.file);
+    expect((await f.api.exportDocumentReview(f.project.id, scan.id))?.file).toBe(f.out.file);
     // The scan's two pages, each with the words read on it, then the page of the review.
     const pages = await pagesOf(f.out.file);
     expect(pages).toHaveLength(3);
@@ -100,6 +101,26 @@ describe('a scanned PDF as it leaves the app', () => {
     expect(f.state.calls).toBe(2);
     expect(f.store.db.evidence.filter((e) => e.derivedFrom?.method === 'ocr-pdf')).toHaveLength(0);
     expect(f.store.db.evidence.find((e) => e.id === scan.id)!.sha256).toBe(scan.sha256);
+  }, 60_000);
+
+  it('has its comments exported as a Word document without its pages, and without being opened', async () => {
+    const f = await setup();
+    const scan = await f.acquire('/Case/scan.pdf');
+    await f.evidence.text(scan);
+    const opened = () => f.audit.readAll().filter((e) => e.action === 'evidence.access').length;
+    const before = opened();
+    const result = await f.api.exportDocumentReview(f.project.id, scan.id, {}, 'docx');
+    expect(f.out.asked).toBe('scan.pdf-comments.docx');
+    const bytes = fs.readFileSync(f.out.file);
+    expect(result).toMatchObject({ file: f.out.file, bytes: bytes.length });
+    const text = await readDocx(bytes);
+    expect(text).toContain('scan.pdf');
+    expect(text).toContain(scan.sha256);
+    expect(text).toContain('The document itself is not included; its fingerprint above identifies it.');
+    expect(opened()).toBe(before);
+    const [logged] = f.audit.readAll().filter((e) => e.action === 'document.export');
+    expect(logged.detail).toMatchObject({ format: 'docx', originalIncluded: false, originalSha256: scan.sha256 });
+    expect(describeAudit(logged, names)).toContain('as a Word document');
   }, 60_000);
 
   it('exports a PDF that was not read by text recognition as it is', async () => {

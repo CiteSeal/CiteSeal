@@ -125,7 +125,7 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
     case 'project.update':
       return `${who} changed the project's ${series(Object.keys(d)) || 'details'}.`;
     case 'document.export':
-      return `${who} exported the comments on ${doc(d.evidenceId, d.name)} as a PDF: ${num(d.highlights) ?? 0} highlight${num(d.highlights) === 1 ? '' : 's'} and ${num(d.findings) ?? 0} finding${num(d.findings) === 1 ? '' : 's'} (${bytes(num(d.bytes))}, SHA-256 ${hash(d.sha256)}).${d.searchable ? ` Its pages went as a searchable PDF, laid over with the text read by ${str((d.searchable as { engine?: unknown }).engine) ?? 'OCR'}.` : ''}`;
+      return `${who} exported the comments on ${doc(d.evidenceId, d.name)} as ${d.format === 'docx' ? 'a Word document' : 'a PDF'}: ${num(d.highlights) ?? 0} highlight${num(d.highlights) === 1 ? '' : 's'} and ${num(d.findings) ?? 0} finding${num(d.findings) === 1 ? '' : 's'} (${bytes(num(d.bytes))}, SHA-256 ${hash(d.sha256)}).${d.searchable ? ` Its pages went as a searchable PDF, laid over with the text read by ${str((d.searchable as { engine?: unknown }).engine) ?? 'OCR'}.` : ''}`;
     case 'evidence.save_derived':
       return `${who} saved ${doc(d.evidenceId, d.name)} as a new file in the ${str(d.folder) ?? '_CiteSeal'} folder${d.provider === 'local' ? ' on this computer' : ''} (SHA-256 ${hash(d.sha256)}).`;
     case 'evidence.positions':
@@ -137,7 +137,7 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
       return `${who} saved a copy of ${doc(d.evidenceId, d.name)} to a file (${bytes(num(d.bytes))}, SHA-256 ${hash(d.sha256)}).`;
     }
     case 'chat.export':
-      return `${who} exported the session ${q(str(d.title) ?? 'untitled')} as a PDF: ${num(d.turns) ?? 0} message${num(d.turns) === 1 ? '' : 's'} and ${num(d.steps) ?? 0} step${num(d.steps) === 1 ? '' : 's'} (${bytes(num(d.bytes))}, SHA-256 ${hash(d.sha256)}).`;
+      return `${who} exported the session ${q(str(d.title) ?? 'untitled')} as ${d.format === 'docx' ? 'a Word document' : 'a PDF'}: ${num(d.turns) ?? 0} message${num(d.turns) === 1 ? '' : 's'} and ${num(d.steps) ?? 0} step${num(d.steps) === 1 ? '' : 's'} (${bytes(num(d.bytes))}, SHA-256 ${hash(d.sha256)}).`;
     case 'finding.second_check':
       return `${who} had ${str(d.model) ?? str(d.profile) ?? 'a model'} check whether the quotations behind the finding ${q(str(d.title) ?? 'untitled')} support it: ${({ supports: 'it said they do', partly: 'it said they do in part', 'does-not-support': 'it said they do not', contradicts: 'it said they contradict it' } as Record<string, string>)[String(d.verdict)] ?? 'it answered'}. The model's reading, not a verification.`;
     case 'draft.cite_check':
@@ -147,6 +147,8 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
     case 'project.export':
       if (d.format === 'xlsx')
         return `${who} exported the project's findings as an Excel workbook: ${plural(num(d.findings) ?? 0, 'finding')} and ${plural(num(d.quotations) ?? 0, 'quotation')} (${bytes(num(d.bytes))}, SHA-256 ${hash(d.sha256)}).`;
+      if (d.format === 'docx')
+        return `${who} exported the project's review report as a Word document (${bytes(num(d.bytes))}, SHA-256 ${hash(d.sha256)}).`;
       return `${who} exported the project as ${String(d.format ?? '').toUpperCase() || 'a file'} (${bytes(num(d.bytes))}, SHA-256 ${hash(d.sha256)}).`;
     case 'project.search': {
       const sent = list(d.sentTo)

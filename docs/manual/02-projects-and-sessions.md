@@ -380,12 +380,14 @@ archived state reach your teammates' copies too. Each rename and archive is reco
 
 ### Exporting a session
 
-Choose **Export session** from **Actions** at the top of a session to save it as a PDF to hand over: your messages, the assistant's
+Choose **Export session…** from **Actions** at the top of a session to save it as a PDF to hand over, or as a Word
+document to edit or paste from. Both hold the same: your messages, the assistant's
 replies, and each step it took in plain words (for example "Opened document 01-email.txt, 1 page"). A document the
 assistant saved is printed in full as saved, with its tables laid out, each checked quotation's document and page
 marked ✓, and a line saying how many quotations were checked. An appendix lists each step as recorded, with the
 fingerprint of the result the model received. The export is recorded in the audit log with the file's fingerprint,
-which the app shows when the file is saved. The button is grayed out while the assistant is answering. The PDF review
+which the app shows when the file is saved. The Word document carries meaning over, not looks: headings, tables and
+quotations are Word's own, without the PDF's colors. The button is grayed out while the assistant is answering. The PDF review
 report ([chapter 12](12-audit-evidence-and-export.md#pdf-report)) also contains every session.
 
 ## What the assistant can do

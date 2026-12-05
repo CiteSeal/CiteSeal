@@ -301,14 +301,14 @@ describe('a document beside its transcription', () => {
     const left = await screen.findByRole('region', { name: 'Original' });
     await within(left).findByText('scan.pdf first page');
     // It is not a button of the bar itself.
-    expect(within(left).queryByRole('button', { name: 'Export' })).toBeNull();
+    expect(within(left).queryByRole('button', { name: 'Export…' })).toBeNull();
     fireEvent.click(within(left).getByRole('button', { name: 'More for the original' }));
     const menu = await screen.findByRole('menu', { name: 'More for the original' });
     expect(
       within(menu)
         .getAllByRole('menuitem')
         .map((i) => i.textContent?.trim()),
-    ).toEqual(['Export']);
+    ).toEqual(['Export…']);
     // The transcription has a menu of its own.
     expect(screen.getByRole('button', { name: 'More for the transcription' })).toBeTruthy();
   });

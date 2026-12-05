@@ -20,6 +20,7 @@ import { useSessions } from './useSessions';
 import { useTranscriptScroll } from './useTranscriptScroll';
 import type { Ctx } from './App';
 import type { Section } from './Settings';
+import { ExportChoices } from './ProjectMenu';
 import { Empty, errorText, fmtDate, Icon, type IconName, Markdown, warnFailed } from './ui';
 import { Overflow } from './Overflow';
 
@@ -152,6 +153,8 @@ export function ReviewTab({
   }, [project.id, isRunning]);
   // How often each model's provider refused text in this project, read again when an answer ends.
   const [refusals, setRefusals] = useState<Record<string, number>>({});
+  /** The choice of what to export the session as is open. */
+  const [exporting, setExporting] = useState(false);
   // The project's backup reader on this computer: the model that reads what a session's model is refused.
   const [backup, setBackup] = useState<string | null>(null);
   useEffect(() => {
@@ -643,23 +646,40 @@ export function ReviewTab({
                         ]
                       : []),
                     {
-                      label: 'Export session',
+                      label: 'Export session…',
                       icon: 'file' as const,
                       apart: true,
                       disabled: isRunning || chat.turns.length === 0,
-                      hint: 'Save this session as a PDF: your messages, the replies and every step the assistant took',
-                      onSelect: () =>
-                        void ctx.act(async () => {
-                          const saved = await api.exportChat(chat.id);
-                          if (saved)
-                            ctx.notify(
-                              `Session saved as ${saved.file.split(/[\\/]/).pop()}. Its fingerprint (SHA-256 ${saved.sha256}) is in the audit log.`,
-                              'info',
-                            );
-                        }),
+                      hint: 'Save this session as a PDF or a Word document: your messages, the replies and every step the assistant took',
+                      onSelect: () => setExporting(true),
                     },
                   ]}
                 />
+                {exporting && (
+                  <ExportChoices<'pdf' | 'docx'>
+                    ctx={ctx}
+                    title="Export session"
+                    choices={[
+                      {
+                        format: 'pdf',
+                        title: 'PDF',
+                        busyTitle: 'Preparing the PDF…',
+                        text: 'To read and hand over: your messages, the replies and every step the assistant took, with what each step returned.',
+                        saved: 'Session saved',
+                      },
+                      {
+                        format: 'docx',
+                        title: 'Word document',
+                        busyTitle: 'Writing the document…',
+                        text: 'The same, to edit or paste from.',
+                        saved: 'Session saved',
+                      },
+                    ]}
+                    save={(format) => api.exportChat(chat.id, format)}
+                    note="Each export is noted in the audit log with the file's fingerprint."
+                    onClose={() => setExporting(false)}
+                  />
+                )}
               </div>
             </div>
             <div className="transcript-wrap">

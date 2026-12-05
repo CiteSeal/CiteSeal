@@ -47,7 +47,8 @@ import { measure, type Side } from './useLinkedScroll';
 /** What text recognition can read again: PDFs, pictures and HEIC photographs. */
 const READABLE_AGAIN = /\.(pdf|png|jpe?g|webp|gif|bmp|heic|heif)$/i;
 import { UnlockDocument } from './UnlockDocument';
-import { Busy, ConfirmButton, count, errorText, Icon, Loading, SealCheck, shortHash, warnFailed } from './ui';
+import { ExportChoices } from './ProjectMenu';
+import { ConfirmButton, count, errorText, Icon, Loading, SealCheck, shortHash, warnFailed } from './ui';
 import { pdfAsset, type Pdf, type Tool, placesOf, PdfPage, TextSection, PictureAreas } from './ViewerPages';
 import { type PickedCell, type Seek, SheetSection } from './ViewerSheet';
 import { EmailSection, ThreadBar } from './ViewerEmail';
@@ -491,24 +492,16 @@ function DocumentPane(
     }
     setMakingSearchable(false);
   };
+  /** The choice of what to export the comments as is open. */
   const [exporting, setExporting] = useState(false);
-  const exportComments = async () => {
-    if (!doc) return;
-    setExporting(true);
-    try {
-      const words = doc.annotations.filter(
-        (a) => !a.region && !a.point && (a.evidenceId === doc.record.id || a.markedOn),
-      );
-      const places = pdf ? await placesOf(pdf, words, scanWords) : {};
-      const file = await api.exportDocumentReview(project.id, doc.record.id, {
-        pictures: await areaPictures(),
-        places,
-      });
-      if (file) ctx.notify(`Comments saved to ${file}.`, 'info');
-    } catch (err) {
-      ctx.notify(errorText(err));
-    }
-    setExporting(false);
+  const exportComments = async (format: 'pdf' | 'docx') => {
+    if (!doc) return null;
+    const words = doc.annotations.filter(
+      (a) => !a.region && !a.point && (a.evidenceId === doc.record.id || a.markedOn),
+    );
+    // Where each highlight sits is drawn only on the PDF's pages; the Word document lists them.
+    const places = pdf && format === 'pdf' ? await placesOf(pdf, words, scanWords) : {};
+    return api.exportDocumentReview(project.id, doc.record.id, { pictures: await areaPictures(), places }, format);
   };
 
   // The words read on a page do not change until the document is read again: a page drawn a second time (one that was
@@ -1154,7 +1147,8 @@ function DocumentPane(
     setDrawing((d) => (d === t ? false : t));
     setPending(null);
   };
-  const EXPORT_HINT = 'Save a PDF of this document with its highlights, followed by the comments and findings';
+  const EXPORT_HINT =
+    'Save this document with its highlights, comments and findings as a PDF, or the comments and findings as a Word document';
   const partHint = partOf && `Open ${partOf.name}, the file this was split from, at the page you are on`;
   const openPartFile = () => partOf && props.onOpen(partOf.evidenceId, partOf.from + current - 1);
 
@@ -1191,12 +1185,11 @@ function DocumentPane(
       },
     );
   menu.push({
-    label: exporting ? 'Exporting…' : 'Export',
+    label: 'Export…',
     icon: 'external',
     apart: menu.length > 0,
-    disabled: exporting,
     hint: EXPORT_HINT,
-    onSelect: () => void exportComments(),
+    onSelect: () => setExporting(true),
   });
   const paneTools = embedded && (
     <>
@@ -1354,10 +1347,8 @@ function DocumentPane(
             </>
           )}
           {zoomBox}
-          <button disabled={exporting} title={EXPORT_HINT} onClick={() => void exportComments()}>
-            <Busy on={exporting} label="Exporting…">
-              Export
-            </Busy>
+          <button title={EXPORT_HINT} onClick={() => setExporting(true)}>
+            Export…
           </button>
           <button
             id="panel-toggle"
@@ -1682,6 +1673,34 @@ function DocumentPane(
                 setTranscribing(false);
                 props.onOpen(id);
               }}
+            />
+          )}
+          {exporting && (
+            <ExportChoices<'pdf' | 'docx'>
+              ctx={ctx}
+              title="Export comments"
+              choices={[
+                {
+                  format: 'pdf',
+                  title: 'PDF',
+                  busyTitle: 'Preparing the PDF…',
+                  text:
+                    doc.kind === 'pdf'
+                      ? 'The document’s own pages with each highlight drawn in place and numbered, then the comments and findings. A scan goes out with its text searchable.'
+                      : 'The comments and findings, with the document’s fingerprint. The document itself is not included.',
+                  saved: 'PDF saved',
+                },
+                {
+                  format: 'docx',
+                  title: 'Word document',
+                  busyTitle: 'Writing the document…',
+                  text: 'The comments and findings to edit or paste from, with the document’s fingerprint. The document’s pages are not included.',
+                  saved: 'Word document saved',
+                },
+              ]}
+              save={exportComments}
+              note="Each export is noted in the audit log with the file's fingerprint."
+              onClose={() => setExporting(false)}
             />
           )}
           {splitting && (

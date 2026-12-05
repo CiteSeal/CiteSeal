@@ -1,3 +1,4 @@
+import { readDocx } from '../src/main/docx';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -369,6 +370,27 @@ describe('exporting from the app', () => {
       action: 'project.export',
       detail: { format: 'pdf', sha256: sha256Hex(fs.readFileSync(out.file)), policyPages: 1, policyPagesFailed: 1 },
     });
+  });
+
+  it('writes the same report as a Word document, and logs it as one', async () => {
+    const { api, audit, out, printed } = desktop();
+    const project = await api.createProject({ name: 'Vendor review', description: 'Renewals' });
+    const result = await api.exportProject(project.id, 'docx');
+    const bytes = fs.readFileSync(out.file);
+    expect(result).toEqual({ file: out.file, sha256: sha256Hex(bytes), bytes: bytes.length });
+    // Nothing was printed: the document is written from the report's own pages.
+    expect(printed).toHaveLength(0);
+    const text = await readDocx(bytes);
+    expect(text).toContain('Vendor review');
+    expect(text).toContain('Renewals');
+    const exported = audit
+      .readAll()
+      .filter((e) => e.projectId === project.id)
+      .at(-1)!;
+    expect(exported).toMatchObject({ action: 'project.export', detail: { format: 'docx', sha256: sha256Hex(bytes) } });
+    expect(describeAudit(exported, { member: () => 'Ana', evidence: () => undefined })).toContain(
+      "exported the project's review report as a Word document",
+    );
   });
 
   it('still exports the records as JSON, without contacting anyone', async () => {

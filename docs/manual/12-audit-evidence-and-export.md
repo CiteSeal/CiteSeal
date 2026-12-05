@@ -177,7 +177,8 @@ project it covers every member's calls, because the audit log is shared.
 
 ## Exporting a review
 
-**Export review…** asks which kind of file you want: a PDF report, an Excel workbook of the findings, or JSON data.
+**Export review…** asks which kind of file you want: a PDF report, the same report as a Word document, an Excel
+workbook of the findings, or JSON data.
 Whichever you choose, the export is written to the audit log with the file's fingerprint, so a copy can later be
 checked against the log. None of them contains the documents themselves.
 
@@ -219,6 +220,14 @@ entry in the audit log.
 
 What the copy tells you: what the provider published that day. It does not show which terms your own account is under,
 or that the provider keeps to them.
+
+### Word report
+
+The PDF report's contents as a Word document, to edit or paste from: the same sections in the same order, with
+headings, tables and quotations as Word's own, fingerprints in a monospace face, and a line at the foot of each page
+with its number. It is written from the same pages the PDF is printed from, so it also copies the providers'
+data-handling terms as of now. The PDF's colors and layout are not carried over. Hand over the PDF when the report
+must not be changed; the audit log records the fingerprint of whichever you saved.
 
 ### Excel workbook of findings
 

@@ -1,5 +1,6 @@
 // The assistant's one write: a document it wrote in a session, saved as a new file in the app's own
 // folder and recorded like every other copy the app makes. And exporting a whole session.
+import { readDocx } from '../src/main/docx';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -401,6 +402,21 @@ describe('exporting a session', () => {
       detail: { chatId, format: 'pdf', sha256: sha256Hex(bytes), steps: 2 },
     });
     await expect(f.api.showExportedFile(f.out)).resolves.toBeUndefined();
+
+    // As a Word document: the same session, written from the same pages, and logged as one.
+    const printedBefore = f.printed.length;
+    const word = await f.api.exportChat(chatId, 'docx');
+    const docx = fs.readFileSync(f.out);
+    expect(word).toEqual({ file: f.out, sha256: sha256Hex(docx), bytes: docx.length });
+    expect(f.printed.length).toBe(printedBefore);
+    const text = await readDocx(docx);
+    expect(text).toContain('Make me a timeline of the renewal.');
+    expect(text).toContain('3 March 2022');
+    expect(text).toContain('Appendix: the steps as recorded');
+    expect(f.audit.readAll().at(-1)).toMatchObject({
+      action: 'chat.export',
+      detail: { chatId, format: 'docx', sha256: sha256Hex(docx) },
+    });
   });
 });
 

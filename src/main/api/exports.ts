@@ -8,6 +8,7 @@ import { repliesUnder } from '../threads';
 import { fileKey } from '../fileindex';
 import { detectType } from '../forensics/metadata';
 import { docReviewHtml, type DrawnMark, withOriginal } from '../forensics/docReport';
+import { htmlToDocx } from '../htmlDocx';
 import { fetchPage, snapshotPage } from '../policyPages';
 import { chatHtml, modelsUsed, policyUrls, reportHtml, type ReportInput } from '../report';
 import { chronologyCsv, chronologyDocx, chronologyHtml } from '../chronologyReport';
@@ -69,16 +70,16 @@ export function exportMethods(
     return out;
   };
   return {
-    async exportDocumentReview(projectId, evidenceId, extras = {}) {
+    async exportDocumentReview(projectId, evidenceId, extras = {}, format = 'pdf') {
       const { member } = projectFor(projectId, false);
-      if (!deps.freeze) throw new Error('A PDF cannot be made in this session.');
+      if (format === 'pdf' && !deps.freeze) throw new Error('A PDF cannot be made in this session.');
       const found = evidence.get(evidenceId, projectId);
       const note = ((file) =>
         db.fileNotes.find((n) => n.projectId === projectId && n.key === fileKey(file.sourceId, file.fileRef)) ?? null)(
         fileOfDocument(projectId, found.id),
       );
       const base = (note?.title || found.name).replace(/[^\w.-]+/g, '_').slice(0, 80);
-      const file = await deps.chooseSavePath(`${base}-with-comments.pdf`);
+      const file = await deps.chooseSavePath(format === 'docx' ? `${base}-comments.docx` : `${base}-with-comments.pdf`);
       if (!file) return null;
       const annotations = annotationsFor(store, projectId, found.id);
       const replies = repliesUnder(
@@ -97,6 +98,52 @@ export function exportMethods(
         ),
       );
 
+      if (format === 'docx') {
+        // A Word document holds the comments and findings, not the document's pages: the original is not opened.
+        const exportedAt = now();
+        const title = note?.title || found.name;
+        const bytes = await htmlToDocx(
+          docReviewHtml({
+            record: found,
+            note,
+            annotations,
+            replies,
+            findings,
+            pictures,
+            exportedAt,
+            exportedBy: member.name,
+            withPages: false,
+            memberName: (id) => db.workspace.members.find((m) => m.id === id)?.name ?? 'someone',
+            ...(evidence.partOf(found)
+              ? { partOf: ((p) => ({ name: p.parent.name, from: p.from, to: p.to }))(evidence.partOf(found)!) }
+              : {}),
+          }),
+          `Comments and findings: ${title}`,
+          `${title} · comments · exported ${exportedAt}`,
+        );
+        saveChosenFile(file, bytes);
+        audit.append({
+          actor: member.id,
+          projectId,
+          action: 'document.export',
+          detail: {
+            evidenceId: found.id,
+            name: found.name,
+            format: 'docx',
+            originalSha256: found.sha256,
+            originalIncluded: false,
+            sha256: sha256Hex(bytes),
+            bytes: bytes.length,
+            highlights: annotations.length,
+            findings: findings.length,
+          },
+        });
+        exported.add(file);
+        return { file, sha256: sha256Hex(bytes), bytes: bytes.length };
+      }
+
+      const freeze = deps.freeze;
+      if (!freeze) throw new Error('A PDF cannot be made in this session.');
       // The original goes first when it is a PDF. Reading it for the export is an access like any other.
       const record = evidence.open(found.id, projectId, {
         actor: member.id,
@@ -165,14 +212,14 @@ export function exportMethods(
             .map((r) => ({ id: r.id, by: who(r.by), at: r.at, body: r.body })),
         }));
         try {
-          bytes = await withOriginal(layer?.bytes ?? original, await deps.freeze(html(true), footer), marks);
+          bytes = await withOriginal(layer?.bytes ?? original, await freeze(html(true), footer), marks);
           included = true;
         } catch {
           // An original that cannot be edited (damaged, or locked against changes) is left out.
-          bytes = await deps.freeze(html(false), footer);
+          bytes = await freeze(html(false), footer);
         }
       } else {
-        bytes = await deps.freeze(html(false), footer);
+        bytes = await freeze(html(false), footer);
       }
       if (runs.size === 0) evidence.releaseWorkingCopies();
       saveChosenFile(file, bytes);
@@ -192,17 +239,21 @@ export function exportMethods(
           findings: findings.length,
         },
       });
-      return file;
+      exported.add(file);
+      return { file, sha256: sha256Hex(bytes), bytes: bytes.length };
     },
 
     async exportProject(projectId, format = 'json') {
       const { project, member } = projectFor(projectId, false);
-      const print = deps.freeze;
+      // The report, printed as a PDF or written as a Word document from the same pages.
+      const print: typeof deps.freeze =
+        format === 'docx' ? (html, footer) => htmlToDocx(html, `${project.name} · review report`, footer) : deps.freeze;
+      const report = format === 'pdf' || format === 'docx';
       if (format === 'pdf' && !print) throw new Error('A PDF report cannot be made in this session.');
       const base = project.name.replace(/[^\w.-]+/g, '_');
       const file = await deps.chooseSavePath(
-        format === 'pdf'
-          ? `${base}-review-report.pdf`
+        report
+          ? `${base}-review-report.${format}`
           : format === 'xlsx'
             ? `${base}-findings.xlsx`
             : `${base}-review-export.json`,
@@ -236,7 +287,7 @@ export function exportMethods(
         : 'this computer';
       await refreshMirror();
 
-      if (format === 'pdf' && print) {
+      if (report && print) {
         // What the providers' own pages say now, copied before the trail is read so the copying is in it.
         const models = modelsUsed(projectLog(projectId));
         const fetcher = deps.fetchPage ?? fetchPage;
@@ -311,7 +362,7 @@ export function exportMethods(
           projectId,
           action: 'project.export',
           detail: {
-            format: 'pdf',
+            format,
             sha256,
             bytes: bytes.length,
             chats: chats.length,
@@ -376,12 +427,12 @@ export function exportMethods(
       return { file, sha256, bytes: Buffer.byteLength(json) };
     },
 
-    async exportChat(chatId) {
+    async exportChat(chatId, format = 'pdf') {
       const chat = await ctx.api.getChat(chatId);
       const { project, member } = projectFor(chat.projectId, false);
-      if (!deps.freeze) throw new Error('A PDF cannot be made in this session.');
+      if (format === 'pdf' && !deps.freeze) throw new Error('A PDF cannot be made in this session.');
       const base = fileNameBase(`${project.name}-${chat.title}`);
-      const file = await deps.chooseSavePath(`${base}-session.pdf`);
+      const file = await deps.chooseSavePath(`${base}-session.${format}`);
       if (!file) return null;
       const exportedAt = now();
       const html = chatHtml({
@@ -393,7 +444,11 @@ export function exportMethods(
         exportedAt,
         exportedBy: member.name,
       });
-      const bytes = await deps.freeze(html, `${chat.title} · CiteSeal session · exported ${exportedAt}`);
+      const footer = `${chat.title} · CiteSeal session · exported ${exportedAt}`;
+      const bytes =
+        format === 'docx'
+          ? await htmlToDocx(html, `${chat.title} · session`, footer)
+          : await deps.freeze!(html, footer);
       saveChosenFile(file, bytes);
       const sha256 = sha256Hex(bytes);
       audit.append({
@@ -403,7 +458,7 @@ export function exportMethods(
         detail: {
           chatId,
           title: chat.title,
-          format: 'pdf',
+          format,
           sha256,
           bytes: bytes.length,
           turns: chat.turns.filter((t) => t.role !== 'tool' && t.role !== 'summary').length,
