@@ -8,7 +8,7 @@ import type { Ctx } from './App';
 import { ModelSelect, projectPick, useProviderModels } from './ModelChoice';
 import type { Section } from './Settings';
 import { Field, Modal, TabList } from './ui';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { currentMember } from './derived';
 import { AuditTab } from './ProjectAudit';
 import { TeamTab } from './ProjectTeam';
@@ -30,9 +30,18 @@ function ModelsSection({
   const ready = settings.modelProfiles.filter(usableModel);
   const byId = (id: string | undefined) => ready.find((p) => p.id === id);
   const workspaceDefault = byId(settings.defaultModelProfileId ?? undefined) ?? ready[0];
-  const defaultPick = projectPick(settings, chosen.model, chosen.modelId);
-  const backupPick = projectPick(settings, settings.backupReaders?.[project.id], chosen.backupModelId);
-  const visionPick = projectPick(settings, chosen.vision, chosen.visionModelId);
+  // A choice shows the moment it is made: saving it reads the app's whole state again, which takes a moment. Once the
+  // saved settings arrive they are what is shown; a save that fails puts the choice back as it was.
+  type Patch = Parameters<typeof api.setProjectModels>[1];
+  const [made, setMade] = useState<Patch>({});
+  useEffect(() => setMade({}), [settings.projectModels, settings.backupReaders]);
+  const defaultPick = 'model' in made ? (made.model ?? null) : projectPick(settings, chosen.model, chosen.modelId);
+  const backupPick =
+    'backup' in made
+      ? (made.backup ?? null)
+      : projectPick(settings, settings.backupReaders?.[project.id], chosen.backupModelId);
+  const visionPick =
+    'vision' in made ? (made.vision ?? null) : projectPick(settings, chosen.vision, chosen.visionModelId);
   // What new sessions start on: the project's choice, else the default under Settings › AI models.
   const main =
     defaultPick ?? (workspaceDefault ? { profileId: workspaceDefault.id, model: workspaceDefault.model } : null);
@@ -40,9 +49,15 @@ function ModelsSection({
   const mainSees =
     mainProfile && main ? seesPictures({ ...mainProfile, model: main.model }, settings.visionModels) : undefined;
   const named = (pick: ModelPick | null) => (pick ? `${byId(pick.profileId)?.name ?? 'a model'} · ${pick.model}` : '');
-  const from = chosen.transcribeFrom ?? 'ocr';
-  const set = (patch: Parameters<typeof api.setProjectModels>[1]) =>
-    void ctx.act(() => api.setProjectModels(project.id, patch));
+  const from = made.transcribeFrom ?? chosen.transcribeFrom ?? 'ocr';
+  const set = (patch: Patch) => {
+    setMade((m) => ({ ...m, ...patch }));
+    void ctx
+      .act(() => api.setProjectModels(project.id, patch))
+      .then((ok) => {
+        if (!ok) setMade({});
+      });
+  };
 
   if (ready.length === 0)
     return (
