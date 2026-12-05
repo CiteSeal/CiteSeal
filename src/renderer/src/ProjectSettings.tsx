@@ -179,7 +179,29 @@ export function ProjectSettingsModal({
   const [section, setSection] = useState<ProjectSection>(initial ?? 'Models');
   const readOnly = currentMember(ctx.state.workspace)?.role === 'viewer' || Boolean(project.movedTo);
   return (
-    <Modal title={`${project.name} · Project settings`} onClose={onClose} wide fixed className="project-settings-modal">
+    <Modal
+      title={`${project.name} · Project settings`}
+      onClose={onClose}
+      wide
+      fixed
+      className="project-settings-modal"
+      footer={
+        <>
+          {/* The app's own settings, at the part where this section's choices are set up. */}
+          <button
+            onClick={() => {
+              onClose();
+              openSettings(section === 'Team' ? 'Team' : section === 'Models' ? 'AI models' : 'Your profile');
+            }}
+          >
+            System settings
+          </button>
+          <button className="primary" onClick={onClose}>
+            Close
+          </button>
+        </>
+      }
+    >
       <TabList
         label="Project settings sections"
         className="tabs"

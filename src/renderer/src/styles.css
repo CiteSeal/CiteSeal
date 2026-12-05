@@ -10452,3 +10452,14 @@ details[open] > :not(summary) {
   overflow: visible;
   padding: 12px 0 0;
 }
+
+/* Buttons at the foot of a window, under its body, which scrolls above them. */
+.modal > .modal-foot {
+  flex: none;
+  padding: 12px 20px;
+  border-top: 1px solid var(--line);
+}
+/* In a project's settings the section tabs stay at the top; a table's header sticks just under them. */
+.project-settings-modal .scroll.pad-lg .table-scroll thead {
+  top: 46px;
+}

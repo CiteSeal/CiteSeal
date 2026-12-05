@@ -45,6 +45,8 @@ export function Modal(props: {
   fixed?: boolean;
   /** A class of its own, for a dialog that needs another size. */
   className?: string;
+  /** Buttons at the foot of the window, kept in view below whatever scrolls. */
+  footer?: ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const close = useRef(props.onClose);
@@ -92,6 +94,7 @@ export function Modal(props: {
           </button>
         </header>
         <div className="modal-body">{props.children}</div>
+        {props.footer && <footer className="modal-foot row end">{props.footer}</footer>}
       </div>
     </div>
   );

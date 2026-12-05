@@ -37,6 +37,10 @@ three sections:
 - **Audit log**: everything that happened in the project (see
   [chapter 12](12-audit-evidence-and-export.md#audit-log)).
 
+At the foot of the window, **Close** closes it and **System settings** opens the app's own Settings (see
+[chapter 1](01-getting-started.md)) at the part that goes with the section in view: **AI models** from **Models**,
+**Team** from **Team**.
+
 The choices under **Models** are kept on this computer, as your AI models and their keys are, so each teammate makes
 their own on theirs. Each change is recorded in the audit log. Viewers see the choices but cannot change them.
 

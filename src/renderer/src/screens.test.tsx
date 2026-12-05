@@ -234,7 +234,10 @@ describe('a project on screen', () => {
     await within(settings).findAllByText('Rev Reviewer');
     fireEvent.click(within(settings).getByRole('tab', { name: 'Audit log' }));
     await within(settings).findAllByText(/project\.create|Olive Owner/);
-    fireEvent.click(within(settings).getByRole('button', { name: 'Close' }));
+    // At its foot: the app's own settings, and Close.
+    expect(within(settings).getByRole('button', { name: 'System settings' })).toBeTruthy();
+    fireEvent.click(within(settings).getAllByRole('button', { name: 'Close' }).at(-1)!);
+    expect(screen.queryByRole('dialog', { name: `${project.name} · Project settings` })).toBeNull();
 
     tab('Sessions');
     await waitFor(() =>
