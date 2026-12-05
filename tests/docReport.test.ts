@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PDFDocument } from 'pdf-lib';
+import { PDFArray, PDFDict, PDFHexString, PDFName, PDFDocument } from 'pdf-lib';
 import { docReviewHtml, withOriginal } from '../src/main/forensics/docReport';
 import type { Annotation, EvidenceRecord } from '../src/shared/types';
 
@@ -125,5 +125,88 @@ describe('withOriginal', () => {
     expect(done.getPageCount()).toBe(3);
     expect(done.getPage(0).getSize()).toEqual({ width: 600, height: 800 });
     expect(out.length).toBeGreaterThan(original.length);
+  });
+
+  it('marks highlights as annotations a PDF reader can open, with their comments and threads', async () => {
+    const make = async (pages: number) => {
+      const d = await PDFDocument.create();
+      for (let i = 0; i < pages; i++) d.addPage([600, 800]);
+      return Buffer.from(await d.save());
+    };
+    const at = '2026-11-29T23:00:00.000Z';
+    const out = await withOriginal(await make(2), await make(1), [
+      {
+        n: 1,
+        page: 1,
+        color: 'yellow',
+        area: false,
+        boxes: [{ x0: 0.1, y0: 0.1, x1: 0.4, y1: 0.12 }],
+        id: 'ann_1',
+        quote: 'the personal rating',
+        comment: 'Check this',
+        by: 'Rey',
+        at,
+        replies: [{ id: 'rep_1', by: 'Ana', at: '2026-11-30T00:00:00.000Z', body: 'Checked' }],
+      },
+      {
+        n: 2,
+        page: 2,
+        color: 'pink',
+        area: true,
+        boxes: [{ x0: 0.2, y0: 0.5, x1: 0.6, y1: 0.7 }],
+        id: 'ann_2',
+        comment: 'Signature block',
+        by: 'Rey',
+        at,
+      },
+      {
+        n: 3,
+        page: 2,
+        color: 'blue',
+        area: false,
+        boxes: [],
+        point: { x: 0.5, y: 0.5, n: 3 },
+        id: 'ann_3',
+        comment: 'Here',
+        by: 'Rey',
+        at,
+      },
+    ]);
+    const done = await PDFDocument.load(out);
+    const dict = (ref: unknown) => done.context.lookupMaybe(ref as never, PDFDict)!;
+    const name = (d: PDFDict, key: string) => d.get(PDFName.of(key))?.toString();
+    const text = (d: PDFDict, key: string) => (d.get(PDFName.of(key)) as PDFHexString).decodeText();
+
+    // The highlight, and the reply in its thread, on the first page.
+    const first = done.getPage(0).node.Annots()!;
+    expect(first.size()).toBe(2);
+    const h = dict(first.get(0));
+    expect(name(h, 'Subtype')).toBe('/Highlight');
+    // One quadrilateral per box, in the page's own coordinates: the box (0.1, 0.1)-(0.4, 0.12) of 600 by 800.
+    const quads = h.lookup(PDFName.of('QuadPoints'), PDFArray);
+    expect(quads.size()).toBe(8);
+    expect(quads.get(0).toString()).toBe('60');
+    expect(quads.get(1).toString()).toBe('720');
+    expect(h.lookup(PDFName.of('Rect'), PDFArray).toString()).toBe('[ 60 704 240 720 ]');
+    expect(text(h, 'Contents')).toBe('Check this');
+    expect(text(h, 'T')).toBe('Rey');
+    expect(name(h, 'M')).toBe("(D:20261129230000+00'00')");
+    expect(name(h, 'NM')).toBe('(ann_1)');
+    // It carries its own appearance, and prints.
+    expect(h.get(PDFName.of('AP'))).toBeDefined();
+    expect(h.get(PDFName.of('F'))?.toString()).toBe('4');
+    const reply = dict(first.get(1));
+    expect(name(reply, 'Subtype')).toBe('/Text');
+    expect(text(reply, 'Contents')).toBe('Checked');
+    expect(text(reply, 'T')).toBe('Ana');
+    expect(reply.get(PDFName.of('IRT'))?.toString()).toBe(first.get(0).toString());
+
+    // An area is a square annotation; a point is a note beside its pin.
+    const second = done.getPage(1).node.Annots()!;
+    expect(second.size()).toBe(2);
+    expect(name(dict(second.get(0)), 'Subtype')).toBe('/Square');
+    expect(text(dict(second.get(0)), 'Contents')).toBe('Signature block');
+    expect(name(dict(second.get(1)), 'Subtype')).toBe('/Text');
+    expect(text(dict(second.get(1)), 'Contents')).toBe('Here');
   });
 });

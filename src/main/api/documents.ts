@@ -56,6 +56,7 @@ export function documentMethods(
   | 'deleteTranscript'
   | 'findDocumentParts'
   | 'splitDocument'
+  | 'makeSearchablePdf'
   | 'viewDocument'
   | 'documentLinks'
   | 'captureFrame'
@@ -107,6 +108,7 @@ export function documentMethods(
     const marked = evidence.dismissedPages(record, text.pages.length);
     const dismissed = Object.keys(marked).length > 0 ? marked : undefined;
     return {
+      ...(readable && text.ocr && Object.keys(text.ocr).length > 0 ? { ocrRead: true } : {}),
       ...(unsure.length > 0 ? { unsurePages: unsure } : {}),
       ...(readable && text.unread?.length ? { unreadPages: text.unread } : {}),
       ...(readable && text.tables ? { tablePages: text.tables } : {}),
@@ -357,6 +359,21 @@ export function documentMethods(
       }
     },
 
+    async makeSearchablePdf(projectId, evidenceId) {
+      const { member } = projectFor(projectId, true);
+      const record = evidence.open(evidenceId, projectId, {
+        actor: member.id,
+        via: 'searchable_pdf',
+        user: { id: member.id, name: member.name },
+        client: (deps.clientInfo ?? clientInfo)(),
+      });
+      try {
+        return await evidence.makeSearchablePdf(record, member.id);
+      } finally {
+        if (runs.size === 0) evidence.releaseWorkingCopies();
+      }
+    },
+
     async viewDocument(projectId, evidenceId) {
       const { member } = projectFor(projectId, false);
       // A text version that is no longer on this computer would have to be made again by reading the
@@ -495,6 +512,9 @@ export function documentMethods(
         ]),
         ...(evidence.frozenOf(record) ? { frozenId: evidence.frozenOf(record)!.id } : {}),
         ...(evidence.textVersionOf(record) ? { textVersionId: evidence.textVersionOf(record)!.id } : {}),
+        ...(evidence.searchablesOf(record).length > 0
+          ? { searchableId: evidence.searchablesOf(record).at(-1)!.id }
+          : {}),
         ...(evidence.speechTranscriptOf(record) ? { speechId: evidence.speechTranscriptOf(record)!.id } : {}),
         annotations,
         citations: db.findings

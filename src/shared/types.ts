@@ -771,6 +771,8 @@ export interface EmailView {
  * document opened before then has none, and `documentHints` gives them when the reading is done.
  */
 export interface DocumentHints {
+  /** Set when text recognition read at least one page of this document: a searchable PDF can be made of it. */
+  ocrRead?: boolean;
   /** The pages text recognition read with little confidence (under `LOW_OCR_CONFIDENCE`), by number; absent when there are none. */
   unsurePages?: number[];
   /** The pages of a document read by text recognition that have tables, and how many each has, by page number; absent when there are none. */
@@ -836,6 +838,8 @@ export interface ViewedDocument extends DocumentHints {
   frozenId?: string;
   /** The plain-text version the recognizer in use now made of this document, if there is one: shown beside it on request. */
   textVersionId?: string;
+  /** The searchable PDF copy already made of this document (its pages laid over with the OCR text), if there is one. */
+  searchableId?: string;
   /** The newest speech transcript made of this recording or video, if there is one: shown beside the player. */
   speechId?: string;
   annotations: Annotation[];
@@ -1010,9 +1014,13 @@ export interface EvidenceRecord {
      * page copied as it is; `pages` says which (first and last, from 1, inclusive), `part` the same as "3-5", and
      * `proposedBy` who drew the boundaries. It is made again exactly from the original when its copy is not at hand,
      * and its text, words and tables are the original's for those pages, not read a second time.
+     * "ocr-pdf": a copy of a scanned PDF with the words OCR read laid over its pages as a hidden text layer, so any
+     * PDF reader can search and copy its text; `engine` names the recognizer whose reading it carries. Made from
+     * the words kept beside the original, and made again exactly from them when its copy is not at hand.
      */
     method:
       | 'ocr-text'
+      | 'ocr-pdf'
       | 'frozen-pdf'
       | 'model-transcript'
       | 'speech-transcript'

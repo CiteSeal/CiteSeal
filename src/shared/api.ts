@@ -406,6 +406,14 @@ export interface Api {
    */
   splitDocument(projectId: string, evidenceId: string, parts: PartToSplit[]): Promise<EvidenceRecord[]>;
   /**
+   * Makes a copy of a scanned PDF with the words text recognition read laid over its pages as a hidden text layer,
+   * so any PDF reader can search, select and copy its text while the pages still show the scan. The copy is a
+   * document of its own, linked to the original and made from the words already kept beside it (the document is
+   * read first if it has not been); one already made from the same words is returned as it is. Only a PDF the
+   * recognizer read: an original, or a part of one. Needs permission to change the project. Logged.
+   */
+  makeSearchablePdf(projectId: string, evidenceId: string): Promise<EvidenceRecord>;
+  /**
    * Sends a picture of each of `pages` of a PDF (from 1) to a model that reads pictures, and asks for the exhibit
    * label on each exactly as stamped or written ("State's Exhibit 302"), or nothing where the page shows none. What
    * comes back is a suggestion for the review of a split: nothing is changed. A page that fails (no picture on it,

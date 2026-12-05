@@ -80,6 +80,11 @@ export function exportMethods(
       const file = await deps.chooseSavePath(`${base}-with-comments.pdf`);
       if (!file) return null;
       const annotations = annotationsFor(store, projectId, found.id);
+      const replies = repliesUnder(
+        store,
+        projectId,
+        annotations.map((a) => ({ kind: 'annotation' as const, id: a.id })),
+      );
       const findings = (await ctx.api.listFindings(projectId)).filter(
         (f) => f.about?.evidenceId === found.id || f.citations.some((c) => c.evidenceId === found.id),
       );
@@ -108,11 +113,7 @@ export function exportMethods(
           record,
           note,
           annotations,
-          replies: repliesUnder(
-            store,
-            projectId,
-            annotations.map((a) => ({ kind: 'annotation' as const, id: a.id })),
-          ),
+          replies,
           findings,
           pictures,
           exportedAt,
@@ -131,6 +132,9 @@ export function exportMethods(
         const ordered = [...annotations].sort((a, b) => a.page - b.page || a.at.localeCompare(b.at));
         const valid = (r: PageRegion) =>
           [r.x0, r.y0, r.x1, r.y1].every((v) => typeof v === 'number' && Number.isFinite(v) && v >= -0.01 && v <= 1.01);
+        const nameOf = (id: string) => db.workspace.members.find((m) => m.id === id)?.name ?? 'someone';
+        const who = (by: string) =>
+          by.startsWith('agent:') ? `the AI assistant (for ${nameOf(by.slice(6))})` : nameOf(by);
         const marks: DrawnMark[] = ordered.map((a, i) => ({
           n: i + 1,
           page: a.page,
@@ -145,6 +149,15 @@ export function exportMethods(
               : a.region
                 ? [a.region]
                 : (extras.places?.[a.id] ?? []).filter(valid).slice(0, 50),
+          // What the annotation carries, so a PDF reader shows the comment, its writer and its thread.
+          id: a.id,
+          quote: a.quote,
+          comment: a.comment,
+          by: who(a.by),
+          at: a.updatedAt ?? a.at,
+          replies: replies
+            .filter((r) => r.target.kind === 'annotation' && r.target.id === a.id && !r.deletedAt)
+            .map((r) => ({ id: r.id, by: who(r.by), at: r.at, body: r.body })),
         }));
         try {
           bytes = await withOriginal(original, await deps.freeze(html(true), footer), marks);

@@ -320,6 +320,7 @@ const ARGS: { [K in keyof Api]: z.ZodType[] } = {
       .min(1)
       .max(2000),
   ],
+  makeSearchablePdf: [id, id],
   readPartLabels: [id, id, id, z.array(z.number().int().min(1).max(1_000_000)).min(1).max(600), opt(id)],
   cancelReadingLabels: [id],
   batchTranscribe: [id, id, id, from, opt(id)],

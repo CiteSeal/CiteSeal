@@ -274,5 +274,6 @@ describe('what a copy the app made is called in a list', () => {
     expect(derivedKind(made({ method: 'split-pdf', pages: [7, 7] }))).toBe('Page 7 of the file');
     expect(derivedKind(made({ method: 'split-pdf' }))).toBe('Part of the file');
     expect(derivedKind(made({ method: 'email-attachment' }))).toBe('Attachment, unpacked from the email');
+    expect(derivedKind(made({ method: 'ocr-pdf' }))).toBe('Searchable PDF copy, with the OCR text laid over its pages');
   });
 });
