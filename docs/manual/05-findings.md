@@ -37,7 +37,7 @@ is listed under **Findings** in the panel beside it ([chapter 3](03-files.md#fin
 
 ## Changing or deleting a finding
 
-Once a finding is confirmed or rejected, its card in a document's panel offers **Edit** and **Delete**.
+Once a finding is confirmed or rejected, its card in a document's panel offers **Edit** and **Delete**, and on the Findings tab they are in its **⋯** menu, beside **Reopen**.
 
 - **Edit** changes its title, what was found and its severity; its quotations stay as they are. A finding you wrote
   stays confirmed in your name. One the assistant or someone else wrote goes back to **proposed**, since whoever

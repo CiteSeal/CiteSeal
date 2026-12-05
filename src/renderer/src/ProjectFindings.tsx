@@ -17,6 +17,7 @@ import {
   fmtDate,
   Icon,
   Loading,
+  Modal,
   SealCheck,
   shortHash,
   StatusBadge,
@@ -24,6 +25,8 @@ import {
 import type { Jump } from './Project';
 import { SecondCheckDialog, SecondCheckResult } from './SecondCheck';
 import { Picker } from './Picker';
+import { Overflow } from './Overflow';
+import { FindingBox } from './ViewerPanel';
 
 // The Findings tab, and the form a person writes a finding in.
 
@@ -58,6 +61,9 @@ export function FindingsTab({
   const [adding, setAdding] = useState(false);
   /** The finding a second check is being asked for. */
   const [checking, setChecking] = useState<Finding | null>(null);
+  /** A decided finding being changed in place, or about to be deleted. */
+  const [changing, setChanging] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<Finding | null>(null);
   // Findings already listed when the tab opens are simply there; one recorded while it is open arrives.
   // Worked out once per load, so a later redraw does not cut the arrival short.
   const seen = useRef<{ list: Finding[] | null; ids: Set<string> | null; arrived: Set<string> }>({
@@ -113,6 +119,39 @@ export function FindingsTab({
       {checking && (
         <SecondCheckDialog ctx={ctx} finding={checking} onClose={() => setChecking(null)} onDone={() => reload()} />
       )}
+      {deleting && (
+        <Modal title="Delete this finding?" onClose={() => setDeleting(null)}>
+          <div className="confirm-text">
+            <p>
+              “{deleting.title}” goes from the project: from Findings, from the documents it quotes and from the
+              reports.
+            </p>
+            <p className="muted small">
+              The audit log keeps it whole, with who deleted it. This cannot be undone. To set it aside instead, leave
+              it rejected.
+            </p>
+          </div>
+          <div className="row end">
+            <button autoFocus onClick={() => setDeleting(null)}>
+              Cancel
+            </button>
+            <button
+              className="danger"
+              onClick={() => {
+                const id = deleting.id;
+                setDeleting(null);
+                void ctx
+                  .act(() => api.deleteFinding(id))
+                  .then((ok) => {
+                    if (ok) reload();
+                  });
+              }}
+            >
+              Delete finding
+            </button>
+          </div>
+        </Modal>
+      )}
       {adding ? (
         <FindingForm
           ctx={ctx}
@@ -152,9 +191,22 @@ export function FindingsTab({
               <StatusBadge status={f.status} pressed={sealed === f.id} />
             </div>
           </div>
-          <p className="pre-wrap">
-            <Mentions text={f.summary} onOpen={openDocument} />
-          </p>
+          {changing === f.id ? (
+            <EditFinding
+              ctx={ctx}
+              project={project}
+              finding={f}
+              onClose={() => setChanging(null)}
+              onSaved={() => {
+                setChanging(null);
+                reload();
+              }}
+            />
+          ) : (
+            <p className="pre-wrap">
+              <Mentions text={f.summary} onOpen={openDocument} />
+            </p>
+          )}
           {f.about && (
             <div className="cite-meta">
               About{' '}
@@ -206,6 +258,15 @@ export function FindingsTab({
                   >
                     Confirm
                   </button>
+                )}
+                {f.status !== 'proposed' && changing !== f.id && (
+                  <Overflow
+                    label={`More for “${f.title}”`}
+                    items={[
+                      { label: 'Edit', icon: 'pencil', onSelect: () => setChanging(f.id) },
+                      { label: 'Delete…', icon: 'trash', danger: true, onSelect: () => setDeleting(f) },
+                    ]}
+                  />
                 )}
               </div>
             )}
@@ -302,6 +363,27 @@ export function CitationQuote({
 }
 
 /** A person's own finding or note. Quotes are optional; each one given is checked against the document before it is saved. */
+/** A decided finding's words changed in place: its title, what was found and its severity, not its quotations. */
+function EditFinding(props: { ctx: Ctx; project: Project; finding: Finding; onClose(): void; onSaved(): void }) {
+  const [evidence] = useLoader<EvidenceRecord[]>(
+    props.project.id,
+    () => api.listEvidence(props.project.id),
+    props.ctx.notify,
+  );
+  return (
+    <FindingBox
+      docs={(evidence ?? []).filter((d) => !d.derivedFrom)}
+      about=""
+      unit="page"
+      editing={props.finding}
+      onCancel={props.onClose}
+      onSave={async (f) => {
+        if (await props.ctx.act(() => api.editFinding(props.finding.id, f))) props.onSaved();
+      }}
+    />
+  );
+}
+
 function FindingForm({
   ctx,
   project,
