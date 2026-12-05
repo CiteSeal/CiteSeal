@@ -9,7 +9,7 @@ import { type QuoteDraft, quoteCitations, QuoteRows, ReviewFoot } from './FactFi
 import { CitationQuote } from './ProjectFindings';
 import { useDrawMore, useLoader } from './useLoader';
 import { memberName } from './derived';
-import { Busy, count, Empty, errorText, Field, Icon, Loading, StatusBadge } from './ui';
+import { enterSaves, Busy, count, Empty, errorText, Field, Icon, Loading, StatusBadge } from './ui';
 import { Picker } from './Picker';
 
 // The People tab: who's who in the documents, each entry with the chronology's facts that name them.
@@ -293,7 +293,7 @@ export function PeopleTab({
           <Icon name="sliders" /> Filters{narrowed > 0 && <span className="filter-count">{narrowed}</span>}
         </button>
         <span className="grow" />
-        <div className="chron-actions">{!adding && addButton}</div>
+        <div className="row-actions">{!adding && addButton}</div>
       </div>
       {advanced && (
         <div className="filter-panel two" id="people-filters" role="group" aria-label="More filters">
@@ -762,7 +762,11 @@ function PersonForm({
     setBusy(false);
   };
   return (
-    <section className="card stack fact-form" aria-label="Add someone to who's who">
+    <section
+      className="card stack fact-form"
+      aria-label="Add someone to who's who"
+      onKeyDown={enterSaves(() => void save(), !busy && !!draft.name.trim())}
+    >
       <h2 className="h3">Add someone</h2>
       <p className="muted small">
         Add a quote that shows who they are, and the app checks it word for word against the document, as it does for
@@ -826,8 +830,12 @@ function EditPerson({
     setBusy(false);
   };
   return (
-    <section className="stack fact-form" aria-label={`Change ${person.name}`}>
-      <h2 className="h3">Change this entry</h2>
+    <section
+      className="stack fact-form"
+      aria-label={`Edit ${person.name}`}
+      onKeyDown={enterSaves(() => void save(), !busy && !!draft.name.trim())}
+    >
+      <h2 className="h3">Edit this entry</h2>
       <p className="muted small">
         Its quotations stay as they were checked.{' '}
         {own

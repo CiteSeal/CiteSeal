@@ -1,6 +1,6 @@
 import { usableModel } from '../../shared/providers';
 import { currentMember } from './derived';
-import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import type { AppState } from '../../shared/types';
 import { api, onStateChanged, windowReady } from './api';
 import { type Destination, MOD, Palette } from './Palette';
@@ -21,6 +21,13 @@ export interface Ctx {
   /** Run an action, surface its error as a toast, then refresh shared state. */
   act(fn: () => Promise<unknown>): Promise<boolean>;
   notify(message: string, kind?: 'error' | 'info'): void;
+  /**
+   * Take something away with a way back: the screen stops showing it at once (the caller sees to that), a notice
+   * says so with Undo, and `commit` runs only when the notice goes, by itself, by its × or because another takes
+   * its place. Nothing is removed, or written to the audit log, before then. Undo, or a `commit` that fails, calls
+   * `undo` to show it again.
+   */
+  removeLater(message: string, commit: () => Promise<unknown>, undo: () => void): void;
   /** While the sidebar is put away: the small logo and the button that brings it back, to sit before a page's title. */
   lead?: ReactNode;
 }
@@ -50,15 +57,57 @@ export function App() {
   const [jump, setJump] = useState<(Jump & { projectId: string }) | null>(null);
   const [toast, setToast] = useState<Notice | null>(null);
 
-  // The same message again is counted on the notice already showing, not drawn over it.
-  const notify = useCallback((message: string, kind: 'error' | 'info' = 'error') => {
-    setToast((t) =>
-      t && t.message === message && t.kind === kind
-        ? { ...t, times: t.times + 1 }
-        : { id: Date.now(), message, kind, times: 1 },
-    );
+  // A removal waiting behind its Undo notice: carried out when the notice goes, whatever makes it go.
+  const waiting = useRef<{ id: number; commit: () => Promise<unknown>; undo: () => void } | null>(null);
+  const carryOut = useCallback(() => {
+    const w = waiting.current;
+    waiting.current = null;
+    if (!w) return;
+    void w.commit().catch((err: unknown) => {
+      w.undo();
+      setToast({ id: Date.now(), message: errorText(err), kind: 'error', times: 1 });
+    });
   }, []);
-  const dismiss = useCallback(() => setToast(null), []);
+  // The same message again is counted on the notice already showing, not drawn over it.
+  const notify = useCallback(
+    (message: string, kind: 'error' | 'info' = 'error') => {
+      carryOut();
+      setToast((t) =>
+        t && t.message === message && t.kind === kind
+          ? { ...t, times: t.times + 1 }
+          : { id: Date.now(), message, kind, times: 1 },
+      );
+    },
+    [carryOut],
+  );
+  const dismiss = useCallback(() => {
+    carryOut();
+    setToast(null);
+  }, [carryOut]);
+  const removeLater = useCallback(
+    (message: string, commit: () => Promise<unknown>, undo: () => void) => {
+      carryOut();
+      const id = Date.now();
+      waiting.current = { id, commit, undo };
+      setToast({
+        id,
+        message,
+        kind: 'info',
+        times: 1,
+        undo: () => {
+          if (waiting.current?.id === id) waiting.current = null;
+          undo();
+          setToast(null);
+        },
+      });
+    },
+    [carryOut],
+  );
+  // Closing the window is not a way to take it back.
+  useEffect(() => {
+    window.addEventListener('beforeunload', carryOut);
+    return () => window.removeEventListener('beforeunload', carryOut);
+  }, [carryOut]);
 
   const refresh = useCallback(async () => {
     try {
@@ -197,7 +246,7 @@ export function App() {
       </button>
     </span>
   );
-  const ctx: Ctx = { state, refresh, act, notify, lead };
+  const ctx: Ctx = { state, refresh, act, notify, removeLater, lead };
   const project = state.projects.find((p) => p.id === projectId) ?? null;
   const me = currentMember(state.workspace);
   const canCreate = me?.role !== 'viewer';

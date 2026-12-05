@@ -26,22 +26,29 @@ import { FileCombo } from './FileFilter';
 /** A frame's point is yellow until it is given a color. */
 const colorOf = (n: { color?: HighlightColor }): HighlightColor => n.color ?? 'yellow';
 
-/** One button for each highlight color, the one in use pressed. */
+/** One button for each highlight color, the one in use ringed. A choice of one, so a radio group. */
 function Swatches(props: {
+  /** What is being colored, for screen readers. */
+  name: string;
   value?: HighlightColor;
   label(c: HighlightColor): string;
   onPick(c: HighlightColor): void;
 }) {
-  return HIGHLIGHT_COLORS.map((c) => (
-    <button
-      key={c}
-      className={`swatch mark-${c}${c === props.value ? ' on' : ''}`}
-      aria-label={props.label(c)}
-      aria-pressed={c === props.value}
-      title={props.label(c)}
-      onClick={() => props.onPick(c)}
-    />
-  ));
+  return (
+    <span className="swatches" role="radiogroup" aria-label={props.name}>
+      {HIGHLIGHT_COLORS.map((c) => (
+        <button
+          key={c}
+          role="radio"
+          className={`swatch mark-${c}${c === props.value ? ' on' : ''}`}
+          aria-label={props.label(c)}
+          aria-checked={c === props.value}
+          title={props.label(c)}
+          onClick={() => props.onPick(c)}
+        />
+      ))}
+    </span>
+  );
 }
 
 // The panel beside the page on the review screen: the file's details, findings, and the frames taken from a video.
@@ -772,8 +779,9 @@ export function GrabCard(props: {
                 </>
               )}
               {coloring === n.id && !props.readOnly && (
-                <div className="grab-colors" role="group" aria-label={`Color of note ${i + 1}`}>
+                <div className="grab-colors">
                   <Swatches
+                    name={`Color of note ${i + 1}`}
                     value={colorOf(n)}
                     label={(c) => c}
                     onPick={(c) => {
@@ -899,6 +907,7 @@ export function Note(props: {
       {!props.readOnly && (
         <div className="hl-note-tools">
           <Swatches
+            name="Color of this highlight"
             value={a.color}
             label={(c) => `Change the highlight to ${c}`}
             onPick={(c) => c !== a.color && props.onSave({ color: c })}

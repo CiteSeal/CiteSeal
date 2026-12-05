@@ -127,26 +127,18 @@ row, how dates and counts are written) and of whether the rules above held every
 | 50 | The Highlights bar's buttons were small buttons stretched to full height: a control's height with a small one's type and corners (found by measuring) | Ordinary buttons |
 | 49 | 80 lines of styles for the old model menu's rows, used by nothing | Removed |
 
-### Looked at and left
+### The eight looked at and left, then changed
 
-- **Color choices** (a highlight's color in the viewer; the color filter on Highlights) say `aria-pressed`. The
-  filter is a toggle: pressing the chosen color again shows all. The viewer's is a choice of one and should be a
-  radio group; its look is drawn from the pressed state, so it is left for a change of its own.
-- **Removing a highlight, a frame, a link or a reply** acts at once, with no question and no undo, though a
-  highlight can carry a thread of comments. Every other removal asks. Not changed: it needs deciding whether to ask
-  or to offer Undo.
-- **Checkboxes** are `label.check` in most forms and `label.row` in Move and three places in Review tables, which
-  draw a little differently.
-- **Forms that do nothing on Enter**: adding or changing a finding, a fact or a person on their tabs is a
-  `<section>` with a button; the same forms beside a document are a `<form>`.
-- **"Change this fact"** and **"Change this entry"**, against **"Edit project"**, **"Edit the review table"**.
-- **Findings** have no Edit button and draw their Reject and Confirm at full size; facts and people use `ReviewFoot`
-  with small ones.
-- **Styles that repeat**: four classes for a row of actions at the end of a line (`item-actions`, `member-actions`,
-  `chat-actions`, `chron-actions`), four popover footers, eight ways to write a muted count, and seven popover
-  shells that differ in layer and animation. One base class each would do.
-- **"N of M"** is worded differently in Relocate, the label reader, the review table's foot, the reading tray and
-  the setup steps.
+| # | What differed | Now |
+| --- | --- | --- |
+| 51 | Removing a highlight, a captured frame, a link or a reply acted at once, with no question and no way back | It leaves the screen at once and a notice says so with **Undo** for six seconds. The removal is carried out, and written to the audit log, only when the notice goes (by itself, by its ×, or when another notice or closing the window takes its place); Undo puts it back with nothing recorded. `ctx.removeLater(message, commit, undo)` in `App.tsx`; the viewer hides what is waiting through `useViewedDocument` |
+| 52 | A highlight's and a note's color was a choice of one marked as a toggle | A radio group (`Swatches`). The color filter on the Highlights tab stays a toggle: pressing the chosen color shows all again |
+| 53 | Three form checkboxes were `label.row` | `label.check`. "Only rows not yet confirmed" stays as it is: it is a control on a filter bar, not an option in a form |
+| 54 | Enter did nothing in the add and edit forms for findings, facts and who's who on their tabs | `enterSaves` (`ui.tsx`): Enter in a one-line field saves, as in a dialog's form; not in a text area or a box that opens a list |
+| 55 | "Change this fact", "Change this entry" | "Edit this fact", "Edit this entry", as "Edit project" and "Edit the review table" |
+| 56 | A finding's Second check, Reopen, Reject and Confirm were full size, and Confirm was always the primary button | Small, and Confirm is primary only while the finding is proposed, as on a fact and a person. A finding still has no Edit: the app has no way to change one after it is recorded |
+| 57 | Four classes for the buttons at the end of a row; five sheets that open (menu, tag list, picker, context meter, mention list) each restating their ground, edge, corner and shadow; three footers; four muted counts | `row-actions`; one shared rule for each of the others |
+| 58 | "3 of 12", "2 of 4 done", "Showing 40 of 120 documents" | "N of M things": "3 of 12 pictures", "2 of 4 steps done", "40 of 120 documents shown" |
 
 ## Not seen running
 

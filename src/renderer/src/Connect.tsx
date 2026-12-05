@@ -412,7 +412,7 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
                 </div>
               )}
             </div>
-            <div className="item-actions">
+            <div className="row-actions">
               {/* One action on the row: the key a model still needs, or else the test. The rest wait in the menu. */}
               {!p.hasKey && p.kind === 'anthropic' ? (
                 <button className="primary" onClick={() => edit({ ...p })}>
@@ -881,7 +881,7 @@ export function CloudSetup({ ctx }: { ctx: Ctx }) {
                 : 'Reads your files; adds only its own copies, in a _CiteSeal folder'}
             </div>
           </div>
-          <div className="item-actions">
+          <div className="row-actions">
             <ConfirmButton
               label="Disconnect account…"
               title={`Disconnect ${CLOUD_LABEL[c.provider]}?`}

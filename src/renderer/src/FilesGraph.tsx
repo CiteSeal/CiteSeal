@@ -125,7 +125,12 @@ export function FileGraph({
   readOnly: boolean;
   reload(): void;
 }) {
-  const { index } = given;
+  // A link just removed can still be put back (see Ctx.removeLater): it is not drawn, though still on record.
+  const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
+  const index = useMemo(
+    () => (gone.size ? { ...given.index, links: given.index.links.filter((l) => !gone.has(l.id)) } : given.index),
+    [given.index, gone],
+  );
   const [picked, setPicked] = useState<string | null>(null);
   const linked = useMemo(() => new Set(index.links.flatMap((l) => [l.from, l.to])), [index]);
   // Files a mention joins appear with the labeled ones, though nothing has labeled them.
@@ -620,8 +625,21 @@ export function FileGraph({
                     ) : (
                       <button
                         className="small"
-                        onClick={async () => {
-                          if (await ctx.act(() => api.removeFileLink(project.id, l.id))) reload();
+                        onClick={() => {
+                          setGone((g) => new Set(g).add(l.id));
+                          ctx.removeLater(
+                            'Link removed.',
+                            async () => {
+                              await api.removeFileLink(project.id, l.id);
+                              reload();
+                            },
+                            () =>
+                              setGone((g) => {
+                                const next = new Set(g);
+                                next.delete(l.id);
+                                return next;
+                              }),
+                          );
                         }}
                       >
                         Remove link

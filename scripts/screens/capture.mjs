@@ -649,6 +649,22 @@ shot('form-files-graph', async () => {
   await w.getByRole('tab', { name: 'Graph' }).click();
   await w.waitForTimeout(1500);
 });
+// A link taken off the graph's table: gone from the screen, with the notice that puts it back. Undo is then pressed,
+// so the copy is left as it was.
+shot('form-undo', async () => {
+  await openProject();
+  await tab('Files');
+  await w.getByRole('tab', { name: 'Graph' }).click();
+  const remove = w.getByRole('button', { name: 'Remove link' });
+  const before = await remove.count();
+  await remove.first().click();
+  await w.getByRole('button', { name: 'Undo' }).waitFor({ timeout: 5000 });
+  if ((await remove.count()) !== before - 1) throw new Error('the removed link is still listed');
+  await snap('form-undo-shown');
+  await w.getByRole('button', { name: 'Undo' }).click();
+  await w.waitForTimeout(300);
+  if ((await remove.count()) !== before) throw new Error('Undo did not put the link back');
+});
 shot('form-files-timeline', async () => {
   await openProject();
   await tab('Files');

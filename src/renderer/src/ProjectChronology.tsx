@@ -24,7 +24,7 @@ import { CitationQuote } from './ProjectFindings';
 import { ExportChoices } from './ProjectMenu';
 import { useDrawMore, useLoader } from './useLoader';
 import { memberName } from './derived';
-import { Busy, ConfirmDialog, count, Empty, errorText, Icon, Loading, SealCheck, StatusBadge } from './ui';
+import { enterSaves, Busy, ConfirmDialog, count, Empty, errorText, Icon, Loading, SealCheck, StatusBadge } from './ui';
 import { Picker } from './Picker';
 
 // The Chronology tab: the project's dated events, each with the passages that show it.
@@ -360,7 +360,7 @@ export function ChronologyTab({
           <Icon name="sliders" /> Filters{narrowed > 0 && <span className="filter-count">{narrowed}</span>}
         </button>
         <span className="grow" />
-        <div className="chron-actions">
+        <div className="row-actions">
           {!readOnly && waiting > 0 && (
             <button onClick={() => setConfirmingAll(true)}>
               <Icon name="check" size={14} /> {filtered ? `Confirm ${waiting} proposed…` : 'Confirm all proposed…'}
@@ -746,7 +746,11 @@ function FactForm({
     setBusy(false);
   };
   return (
-    <section className="card stack fact-form" aria-label="Add a fact to the chronology">
+    <section
+      className="card stack fact-form"
+      aria-label="Add a fact to the chronology"
+      onKeyDown={enterSaves(() => void save(), !busy && draftReady(draft))}
+    >
       <h2 className="h3">Add a fact</h2>
       <p className="muted small">
         Add a quote and the app checks it word for word against the document, as it does for the AI assistant. Without
@@ -801,8 +805,12 @@ function EditFact({
     setBusy(false);
   };
   return (
-    <section className="stack fact-form" aria-label="Change this fact">
-      <h2 className="h3">Change this fact</h2>
+    <section
+      className="stack fact-form"
+      aria-label="Edit this fact"
+      onKeyDown={enterSaves(() => void save(), !busy && draftReady(draft))}
+    >
+      <h2 className="h3">Edit this fact</h2>
       <p className="muted small">
         Its quotations stay as they were checked; to quote other words, add a new fact.{' '}
         {own

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { errorText } from '../../shared/text';
 import type { EvidenceRecord, ViewedDocument } from '../../shared/types';
 import { api } from './api';
@@ -18,7 +18,32 @@ export function useViewedDocument(
   notify: (message: string) => void,
   onGone: () => void,
 ) {
-  const [doc, setDoc] = useState<ViewedDocument | null>(null);
+  const [whole, setDoc] = useState<ViewedDocument | null>(null);
+  // What was just taken away and can still be put back (see Ctx.removeLater): not shown, though still on record.
+  const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
+  const hide = useCallback((id: string) => setGone((g) => new Set(g).add(id)), []);
+  const show = useCallback(
+    (id: string) =>
+      setGone((g) => {
+        const next = new Set(g);
+        next.delete(id);
+        return next;
+      }),
+    [],
+  );
+  const doc = useMemo(
+    () =>
+      whole && gone.size > 0
+        ? {
+            ...whole,
+            annotations: whole.annotations.filter((a) => !gone.has(a.id)),
+            grabs: whole.grabs.filter((g) => !gone.has(g.id)),
+            links: whole.links.filter((l) => !gone.has(l.link.id)),
+            replies: whole.replies.map((r) => (gone.has(r.id) && !r.deletedAt ? { ...r, deletedAt: r.at } : r)),
+          }
+        : whole,
+    [whole, gone],
+  );
   // The newest handlers, without making a new one a reason to read the document again.
   const handlers = useRef({ notify, onGone });
   handlers.current = { notify, onGone };
@@ -80,5 +105,5 @@ export function useViewedDocument(
   }, [evidenceId, askHints]);
 
   // A table was dismissed or shown again: the pages that have tables are not the same as they were.
-  return { doc, load, readNow, askHints };
+  return { doc, load, readNow, askHints, gone, hide, show };
 }

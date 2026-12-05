@@ -424,7 +424,7 @@ export function ReviewTablesTab({
               </button>
             )}
           </div>
-          <div className="chron-actions">
+          <div className="row-actions">
             {!readOnly && ask && (
               <button
                 className={firstRun ? undefined : 'primary'}
@@ -710,7 +710,7 @@ export function ReviewTablesTab({
             </table>
             {hasMore && (
               <div ref={more} className="rt-more muted small">
-                Showing {drawn} of {rows.length} documents; more appear as you scroll.
+                {drawn} of {count(rows.length, 'document', 'documents')} shown; more appear as you scroll.
               </div>
             )}
           </div>
@@ -1078,9 +1078,11 @@ function AnswerForm({
         void save();
       }}
     >
-      <label className="row">
+      <label className="check">
         <input type="checkbox" checked={notStated} onChange={(e) => setNotStated(e.target.checked)} />
-        <span>The document does not say</span>
+        <span>
+          <span>The document does not say</span>
+        </span>
       </label>
       {!notStated && (
         <Field
@@ -1126,9 +1128,11 @@ function AnswerForm({
         </div>
       </Field>
       {cell && cell.citations.length > 0 && (
-        <label className="row">
+        <label className="check">
           <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />
-          <span>Keep the {count(cell.citations.length, 'passage', 'passages')} already quoted</span>
+          <span>
+            <span>Keep the {count(cell.citations.length, 'passage', 'passages')} already quoted</span>
+          </span>
         </label>
       )}
       <p className="muted small">Your answer is kept as confirmed in your name.</p>

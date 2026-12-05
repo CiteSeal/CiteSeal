@@ -210,6 +210,22 @@ export function ConfirmButton(props: {
 }
 
 /**
+ * Enter in a one-line field of a form saves it, as in a dialog's form, for the forms that are a section of a tab
+ * with a button of their own. Not in a text area (Enter is a new line there), nor in a box that opens a list
+ * (Enter chooses from it), nor while the form cannot be saved.
+ */
+export function enterSaves(save: () => void, canSave: boolean) {
+  return (e: KeyboardEvent<HTMLElement>) => {
+    const t = e.target as HTMLElement;
+    if (e.key !== 'Enter' || e.defaultPrevented || e.nativeEvent.isComposing || !canSave) return;
+    if (!(t instanceof HTMLInputElement) || t.getAttribute('role') === 'combobox') return;
+    if (!['text', 'number', 'search', 'email', 'url', 'date', ''].includes(t.type)) return;
+    e.preventDefault();
+    save();
+  };
+}
+
+/**
  * The mark on a button that opens and closes what is under it: a chevron that turns down when open. The button
  * itself says `aria-expanded`, and keeps one name whether open or shut. (A `<details>` draws the same mark in CSS.)
  */
@@ -1233,6 +1249,8 @@ export interface Notice {
   message: string;
   kind: 'error' | 'info';
   /** How many times in a row it was said. */ times: number;
+  /** For something just taken away: puts it back. The notice then carries an Undo button. */
+  undo?: () => void;
 }
 
 /** How long a confirmation stays, unless the pointer or focus is on it. Problems stay until dismissed. */
@@ -1313,9 +1331,16 @@ export function Toast({ notice, onDismiss }: { notice: Notice; onDismiss(): void
           </button>
         )}
       </div>
-      <button className="icon-btn ghost small-icon toast-close" aria-label="Dismiss" onClick={onDismiss}>
-        <Icon name="close" size={14} />
-      </button>
+      <span className="toast-end">
+        {notice.undo && (
+          <button className="small" onClick={notice.undo}>
+            Undo
+          </button>
+        )}
+        <button className="icon-btn ghost small-icon toast-close" aria-label="Dismiss" onClick={onDismiss}>
+          <Icon name="close" size={14} />
+        </button>
+      </span>
       {info && (
         <span
           key={`${notice.id}:${notice.times}`}

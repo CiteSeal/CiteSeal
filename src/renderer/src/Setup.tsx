@@ -426,7 +426,7 @@ export function Home(props: {
                 <span key={s} className={done[s] ? 'on' : ''} />
               ))}
               <span className="progress-text">
-                {count} of {order.length} done
+                {count} of {order.length} steps done
               </span>
             </div>
           </header>

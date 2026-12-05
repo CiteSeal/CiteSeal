@@ -292,7 +292,27 @@ function DocumentPane(
     });
   };
   // The document itself is kept by useViewedDocument; opening another one starts the page view afresh.
-  const { doc, load, readNow } = useViewedDocument(project.id, evidenceId, ctx.notify, props.onClose);
+  const {
+    doc,
+    load,
+    readNow,
+    gone,
+    hide,
+    show: unhide,
+  } = useViewedDocument(project.id, evidenceId, ctx.notify, props.onClose);
+  /** Takes something off the screen now and off the record when its Undo notice goes (see Ctx.removeLater). */
+  const removeLater = (id: string, said: string, remove: () => Promise<unknown>) => {
+    hide(id);
+    ctx.removeLater(
+      said,
+      async () => {
+        await remove();
+        await load();
+        void ctx.refresh();
+      },
+      () => unhide(id),
+    );
+  };
   // A document read for the first time is not shown until its pages are read: say how far that has got.
   const reading = useOcrJob(evidenceId, ctx.state.ocrJobs, props.readingOf);
   useEffect(() => {
@@ -597,7 +617,10 @@ function DocumentPane(
         onOpenDoc={props.onOpen}
         onReply={(body) => then(() => api.replyToThread(project.id, target, body))}
         onEdit={(id, body) => then(() => api.editThreadReply(project.id, id, body))}
-        onDelete={(id) => then(() => api.deleteThreadReply(project.id, id))}
+        onDelete={(id) => {
+          removeLater(id, 'Reply deleted.', () => api.deleteThreadReply(project.id, id));
+          return Promise.resolve(true);
+        }}
         onResolve={(yes) => then(() => api.resolveThread(project.id, target, yes))}
       />
     );
@@ -777,7 +800,7 @@ function DocumentPane(
       }),
     [project.id, evidenceId],
   );
-  const links = freshLinks ?? doc?.links ?? [];
+  const links = (freshLinks ?? doc?.links ?? []).filter((l) => !gone.has(l.link.id));
 
   const startFinding = () => {
     if (!pending) return;
@@ -946,9 +969,7 @@ function DocumentPane(
         comment: a.comment,
         ...patch,
       }),
-    onRemove: async () => {
-      if (await ctx.act(() => api.removeAnnotation(project.id, a.id))) void load();
-    },
+    onRemove: () => removeLater(a.id, 'Highlight removed.', () => api.removeAnnotation(project.id, a.id)),
   });
   const copies = fromCopies.filter((a) => !withSpeech || a.evidenceId !== speechId);
 
@@ -1830,9 +1851,9 @@ function DocumentPane(
                 opening={openingLinked}
                 onOpen={(f) => void openLinked(f, l.link.id)}
                 onOpenPlace={(m) => props.onOpen(m.evidenceId, m.page ?? m.atSeconds)}
-                onRemove={async () => {
-                  if (await ctx.act(() => api.removeFileLink(project.id, l.link.id))) void load();
-                }}
+                onRemove={() =>
+                  removeLater(l.link.id, 'Link removed.', () => api.removeFileLink(project.id, l.link.id))
+                }
               />
             ))}
 
@@ -2021,11 +2042,9 @@ function DocumentPane(
                         return true;
                       },
                     })}
-                    onRemove={async () => {
-                      if (await ctx.act(() => api.removeFrameGrab(project.id, g.id))) {
-                        setOpenGrab(null);
-                        void load();
-                      }
+                    onRemove={() => {
+                      setOpenGrab(null);
+                      removeLater(g.id, 'Frame removed.', () => api.removeFrameGrab(project.id, g.id));
                     }}
                   />
                 ))}

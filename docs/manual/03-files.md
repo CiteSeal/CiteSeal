@@ -343,7 +343,7 @@ The link is listed on both files, each naming the other, marked with two joined 
 the assistant's links look the same. Click the other file's name to open it; the link you came by is briefly marked
 there. Links also appear on the **Graph** view (see
 [Organizing files](#organizing-files-labels-links-and-a-timeline)).
-**Remove link** takes one away. Making and removing links are written to the audit log with your name. A frozen copy
+**Remove link** takes one away, with **Undo** on the notice that says so for a few seconds. Making and removing links are written to the audit log with your name. A frozen copy
 shares the links of its original. Nothing is written to either file.
 
 A file is also linked to every file it **mentions**. When you type **@** and choose another document in a highlight's

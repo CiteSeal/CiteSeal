@@ -555,7 +555,7 @@ function SharedTeam({ ctx }: { ctx: Ctx }) {
                 <span className="badge">{m.role}</span>
                 {m.status === 'invited' && <span className="badge warn">invited, not joined yet</span>}
               </span>
-              <div className="row wrap member-actions">
+              <div className="row-actions">
                 {(isOwner || m.id === workspace.currentMemberId) && (
                   <button onClick={() => void anotherComputer(m.id, m.name)}>Add a computer</button>
                 )}

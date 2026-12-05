@@ -187,6 +187,7 @@ afterEach(() => {
 
 const ctx: Ctx = {
   state,
+  removeLater: (_said, commit) => void commit(),
   refresh: async () => {},
   act: async (fn) => {
     await fn();

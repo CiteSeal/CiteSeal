@@ -20,7 +20,10 @@ A highlight marks a passage in a document, with an optional comment and replies 
   moves to the words themselves, and for a passage a finding quotes, to the cells the citation names, outlined (see
   [Spreadsheets](03-files.md#spreadsheets)).
 - **Change or remove:** each highlight has color dots and a **Remove highlight** button. Removing a highlight also
-  removes its replies, and the audit log keeps a record of what it said.
+  removes its replies, and the audit log keeps a record of what it said. A notice at the top right says
+  "Highlight removed." with **Undo** for a few seconds: press it and the highlight is back as it was, with nothing
+  recorded. The removal happens, and is logged, when the notice goes. Deleting a reply, removing a captured frame and
+  removing a link between files work the same way.
 - **Reply:** once a highlight has a comment, the button reads **Reply**. Write and save a reply as you would a
   comment. Each reply shows who wrote it and when. Only its writer can change or delete it, with
   the pencil and bin that appear beside their name when you point at it. A deleted reply leaves "A reply by … was deleted" in

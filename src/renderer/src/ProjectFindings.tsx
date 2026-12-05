@@ -7,7 +7,20 @@ import { useLoader } from './useLoader';
 import { MentionArea, Mentions } from './Mention';
 import type { Ctx } from './App';
 import { memberName } from './derived';
-import { Busy, count, Empty, errorText, Field, fmtDate, Icon, Loading, SealCheck, shortHash, StatusBadge } from './ui';
+import {
+  enterSaves,
+  Busy,
+  count,
+  Empty,
+  errorText,
+  Field,
+  fmtDate,
+  Icon,
+  Loading,
+  SealCheck,
+  shortHash,
+  StatusBadge,
+} from './ui';
 import type { Jump } from './Project';
 import { SecondCheckDialog, SecondCheckResult } from './SecondCheck';
 import { Picker } from './Picker';
@@ -169,17 +182,28 @@ export function FindingsTab({
               <div className="row">
                 {f.citations.length > 0 && (
                   <button
-                    className="ghost"
+                    className="ghost small"
                     title="Ask an AI model whether the quotations support this finding, and for the reading against it"
                     onClick={() => setChecking(f)}
                   >
                     {f.secondCheck ? 'Check again' : 'Second check'}
                   </button>
                 )}
-                {f.status !== 'proposed' && <button onClick={() => void setStatus(f.id, 'proposed')}>Reopen</button>}
-                {f.status !== 'rejected' && <button onClick={() => void setStatus(f.id, 'rejected')}>Reject</button>}
+                {f.status !== 'proposed' && (
+                  <button className="small" onClick={() => void setStatus(f.id, 'proposed')}>
+                    Reopen
+                  </button>
+                )}
+                {f.status !== 'rejected' && (
+                  <button className="small" onClick={() => void setStatus(f.id, 'rejected')}>
+                    Reject
+                  </button>
+                )}
                 {f.status !== 'confirmed' && (
-                  <button className="primary" onClick={() => void setStatus(f.id, 'confirmed')}>
+                  <button
+                    className={`small${f.status === 'proposed' ? ' primary' : ''}`}
+                    onClick={() => void setStatus(f.id, 'confirmed')}
+                  >
                     Confirm
                   </button>
                 )}
@@ -316,7 +340,11 @@ function FindingForm({
     setBusy(false);
   };
   return (
-    <section className="card stack finding-form" aria-label="Add a finding or note">
+    <section
+      className="card stack finding-form"
+      aria-label="Add a finding or note"
+      onKeyDown={enterSaves(() => void save(), !busy && !!title.trim() && !!summary.trim())}
+    >
       <h2 className="h3">Your own finding or note</h2>
       <p className="muted small">
         Add a quote and the app checks it word for word against the document, as it does for the AI assistant. Without a

@@ -118,7 +118,7 @@ export function SourcesTab({
               </div>
             )}
           </div>
-          <div className="item-actions">
+          <div className="row-actions">
             {!readOnly && s.provider !== 'local' && !s.uploads && (
               <button onClick={() => setRelocating(s)} title="The folder was moved, or is now in another account">
                 Folder moved…

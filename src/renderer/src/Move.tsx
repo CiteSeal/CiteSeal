@@ -223,9 +223,11 @@ function MoveModal({
                     </li>
                   ))}
                 </ul>
-                <label className="row">
+                <label className="check">
                   <input type="checkbox" checked={leaveBehind} onChange={(e) => setLeaveBehind(e.target.checked)} />
-                  Leave these behind: their records and findings move, marked as not reachable from the team
+                  <span>
+                    Leave these behind: their records and findings move, marked as not reachable from the team
+                  </span>
                 </label>
               </>
             )}

@@ -596,7 +596,7 @@ export function ReviewTab({
                   Shared
                 </span>
               )}
-              <div className="chat-actions">
+              <div className="row-actions chat-actions">
                 <Overflow
                   label="Actions for this session"
                   text="Actions"

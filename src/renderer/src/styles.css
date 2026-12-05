@@ -1344,10 +1344,6 @@ tr.bad-row td {
   bottom: calc(100% + 8px);
   width: 316px;
   max-width: calc(100vw - 32px);
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-pop);
   z-index: 20;
   padding: 14px 16px;
   font-size: 13px;
@@ -1370,10 +1366,6 @@ tr.bad-row td {
 }
 .context-pop-head > span:first-child {
   font-weight: 600;
-}
-.context-pop-count {
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
 }
 .context-pop-count strong {
   color: var(--text);
@@ -2123,6 +2115,12 @@ button.browser-row .row .icon {
 .toast-close {
   margin-top: -1px;
 }
+/* The end of a notice: Undo, where there is something to put back, then the ×. */
+.toast-end {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
 /* How long a confirmation has left, drawn along the bottom edge; it waits while the pointer or focus is on it. */
 .toast-time {
   position: absolute;
@@ -2518,8 +2516,10 @@ button.browser-row .row .icon {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.item-actions {
+/* The buttons at the end of a row or a bar: pushed to its far side, wrapping under each other when there is no room. */
+.row-actions {
   display: flex;
+  align-items: center;
   gap: 6px;
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -3271,11 +3271,7 @@ textarea {
   left: 0;
   z-index: 9;
   width: 272px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
   padding: 8px;
-  box-shadow: var(--shadow-pop);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -3290,12 +3286,17 @@ textarea {
 .tag-none {
   padding: 6px 8px;
 }
-.tag-foot {
+/* The line at the foot of a sheet that opens: its keys, or its own small actions. */
+.tag-foot,
+.palette-foot,
+.ms-foot {
   display: flex;
+  border-top: 1px solid var(--line);
+}
+.tag-foot {
   justify-content: space-between;
   align-items: center;
   padding: 6px 4px 0;
-  border-top: 1px solid var(--line);
 }
 .check {
   display: flex;
@@ -3324,10 +3325,17 @@ textarea {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.check-n {
+/* A number beside a name: how many of something it holds. Quiet, and its digits do not shift as it changes. */
+.check-n,
+.context-pop-count,
+.chron-year-count,
+.hl-doc-count {
   color: var(--muted);
-  font-size: 12px;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.check-n {
+  font-size: 12px;
 }
 .segmented.full {
   display: flex;
@@ -4571,10 +4579,6 @@ button.sheet-ref:focus-visible {
   margin: 0;
   padding: 5px;
   list-style: none;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-pop);
   max-height: 260px;
   overflow-y: auto;
 }
@@ -4739,10 +4743,9 @@ button.swatch:hover:not(:disabled) {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
-/* The chosen color keeps its color: a pressed button's own tint would hide which one it is. */
-button.swatch.on[aria-pressed='true'] {
-  background: var(--hl);
-  border-color: rgba(0, 0, 0, 0.25);
+/* The swatches of one choice lay out as if the group around them were not there. */
+.swatches {
+  display: contents;
 }
 .hl-note {
   display: flex;
@@ -5261,17 +5264,24 @@ kbd {
 .user-chevron.open {
   transform: rotate(-90deg);
 }
+/* Everything that opens over the page from a control is the same sheet: a menu, a list to choose from, a small form. */
+.menu,
+.tag-pop,
+.picker-pop,
+.context-pop,
+.mention-list {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-pop);
+}
 .menu {
   position: absolute;
   left: 0;
   right: 0;
   bottom: calc(100% + 6px);
   min-width: 232px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
   padding: 6px;
-  box-shadow: var(--shadow-pop);
   z-index: 9;
   display: flex;
   flex-direction: column;
@@ -5426,10 +5436,8 @@ kbd {
   text-align: center;
 }
 .palette-foot {
-  display: flex;
   gap: 16px;
   padding: 8px 14px;
-  border-top: 1px solid var(--line);
   font-size: 12px;
   color: var(--muted);
 }
@@ -5468,11 +5476,6 @@ kbd {
 .filter-bar .grow {
   flex: 1;
 }
-.chron-actions {
-  display: flex;
-  gap: 8px;
-  margin-left: auto;
-}
 .chron-span {
   margin: 0;
   color: var(--muted);
@@ -5501,7 +5504,6 @@ kbd {
   font-family: inherit;
   font-size: 13px;
   font-weight: 400;
-  color: var(--muted);
 }
 .chron-section + .chron-section .chron-year {
   padding-top: 24px;
@@ -7976,11 +7978,6 @@ input.cell::-webkit-calendar-picker-indicator {
   flex: 1 1 260px;
   min-width: 0;
 }
-.member-actions {
-  gap: 6px;
-  justify-content: flex-end;
-  margin-left: auto;
-}
 
 /* Tags on a file: chips, then a field shaped like one more, a little apart so it reads as the next one to add. */
 .tag-cell {
@@ -8493,10 +8490,6 @@ mark.hl-ink {
   flex-shrink: 0;
 }
 .chat-actions {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  margin-left: auto;
   flex-shrink: 0;
 }
 /* A button that says what its menu holds, with a mark that it opens. */
@@ -8950,9 +8943,8 @@ details[open] > :not(summary) {
   min-width: 0;
   font-size: 12px;
 }
-.model-row .item-actions {
+.model-row .row-actions {
   flex-wrap: nowrap;
-  align-items: center;
 }
 
 /* Relocating a folder: the fingerprint check read as a custody ledger. A document found intact is sealed, in turn;
@@ -9060,10 +9052,6 @@ details[open] > :not(summary) {
   font-family: var(--display);
   font-size: 18px;
   font-weight: 600;
-}
-.rt .chron-actions {
-  flex-wrap: wrap;
-  justify-content: flex-end;
 }
 .rt-open-only {
   white-space: nowrap;
@@ -10019,7 +10007,6 @@ details[open] > :not(summary) {
 }
 .hl-doc-count {
   flex: none;
-  white-space: nowrap;
 }
 .hl-doc-move {
   margin-left: auto;
@@ -10447,10 +10434,6 @@ details[open] > :not(summary) {
   display: flex;
   flex-direction: column;
   max-width: calc(100vw - 32px);
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-pop);
   font-size: 13px;
   padding-top: 4px;
   transform-origin: top center;
@@ -10548,11 +10531,9 @@ details[open] > :not(summary) {
   text-underline-offset: 3px;
 }
 .ms-foot {
-  display: flex;
   justify-content: space-between;
   gap: 8px;
   padding: 6px 12px;
-  border-top: 1px solid var(--line);
   font-size: 11px;
   color: var(--muted);
 }

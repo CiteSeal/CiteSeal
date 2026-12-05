@@ -76,7 +76,7 @@ export function ReadLabelsDialog({
             <div className="progress-line">
               <span>{progress.step}…</span>
               <span className="muted">
-                {progress.done} of {progress.total}
+                {progress.done} of {count(progress.total, 'picture', 'pictures')}
               </span>
             </div>
             <progress max={progress.total || 1} value={progress.total ? progress.done : undefined} />
