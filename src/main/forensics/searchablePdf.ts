@@ -1,8 +1,8 @@
 /**
  * A copy of a scanned PDF with the words the recognizer read laid over its pages as a hidden text layer, so any
  * PDF reader can search, select and copy the text while the page still shows the scan. This is the way a
- * "searchable PDF" is made: the text is drawn in rendering mode 3 (invisible), one word to its box, sized to fit
- * it, so what a reader selects lies where the picture shows the word.
+ * "searchable PDF" is made: the text is drawn in rendering mode 3 (invisible), one word to its box, as tall and
+ * as wide as it, so what a reader selects lies where the picture shows the word.
  *
  * The copy is made from the words kept beside the original's reading, never by reading again, and nothing about
  * when or where it was made reaches the file: the dates and the producer are fixed values, so the same original
@@ -26,7 +26,8 @@ export interface PageWords {
  * the document does not have is skipped, not an error. Throws `EncryptedPdf` for an encrypted one.
  */
 export async function addSearchableLayer(original: Buffer, pages: PageWords[]): Promise<Buffer> {
-  const { PDFDocument, StandardFonts, setTextRenderingMode, TextRenderingMode, degrees } = await import('pdf-lib');
+  const { PDFDocument, StandardFonts, setCharacterSqueeze, setTextRenderingMode, TextRenderingMode, degrees } =
+    await import('pdf-lib');
   // Encryption is told from the document itself, not the class of the error loading it throws: the library's
   // compiled error is not always an instance of its own exported class.
   const doc = await PDFDocument.load(original, { ignoreEncryption: true, updateMetadata: false });
@@ -38,8 +39,8 @@ export async function addSearchableLayer(original: Buffer, pages: PageWords[]): 
     const page = list[n - 1];
     if (!page || words.length === 0) continue;
     const g = pageGeometry(page);
-    // Invisible text: not painted, but searched, selected and copied like any text. The mode holds across the
-    // text objects drawn below, and is put back to filling afterwards so nothing else on the page is affected.
+    // Invisible text: not painted, but searched, selected and copied like any text. The mode, and each word's
+    // width, hold across the text objects drawn below, and are put back afterwards so nothing else is affected.
     page.pushOperators(setTextRenderingMode(TextRenderingMode.Invisible));
     for (const w of words) {
       // The standard font holds English and Western European text; a character it cannot hold is left out, so the
@@ -53,13 +54,18 @@ export async function addSearchableLayer(original: Buffer, pages: PageWords[]): 
       if (!(width > 0) || !(height > 0)) continue;
       const perPt = font.widthOfTextAtSize(text, 1);
       if (!(perPt > 0)) continue;
-      // As large as the box takes: no taller than it, and no wider. The baseline sits a little above the box's
-      // bottom, where a word's letters stand, and the text turns with the page.
-      const size = Math.min(height, width / perPt);
+      // As tall as the box, and stretched or squeezed along the line to be exactly as wide: a word's box is tight to
+      // its letters, so text sized to the box's height alone is narrower than the word, and what a reader selects
+      // or finds would stop part way through it. The baseline sits a little above the box's bottom, where a word's
+      // letters stand, and the text turns with the page.
+      const size = height;
+      const squeeze = (width / (perPt * size)) * 100;
+      if (!Number.isFinite(squeeze) || !(squeeze > 0)) continue;
+      page.pushOperators(setCharacterSqueeze(squeeze));
       const at = g.toPdf(w.x0, w.y1 - (0.2 * size) / g.shownHeight);
       page.drawText(text, { x: at.x, y: at.y, size, font, rotate: degrees(g.turn) });
     }
-    page.pushOperators(setTextRenderingMode(TextRenderingMode.Fill));
+    page.pushOperators(setCharacterSqueeze(100), setTextRenderingMode(TextRenderingMode.Fill));
   }
   const fixed = new Date(0);
   doc.setCreator(SEARCHABLE_ENGINE);
