@@ -9,7 +9,7 @@ The **Files** tab has four views, chosen with the icon buttons at the top right:
 example: "Give every file a title, a category, its language and the date it was written, and link the files that
 belong together." It fills in the labels and links the views show.
 
-![The timeline: the filter by file name and "100 dated documents · 8 without a date" on the bar beside the view buttons, and under it one line of time with 2003 and 2004 as headings, each document at its date with its title and where the date came from](../screens/timeline.png)
+![The timeline: the filter by file name and "110 dated documents · 10 without a date" on the bar beside the view buttons, and under it one line of time with 2003 and 2004 as headings, each document at its date with its title and where the date came from](../screens/timeline.png)
 
 - **List:** every file in the project's folders, labeled files first, with title, category, tags and date where it
   has them, and its size (in KB, MB or GB, rolling to the next unit before it reaches 1000; point at it for the exact number of
@@ -52,7 +52,7 @@ belong together." It fills in the labels and links the views show.
   year a heading with how many documents it has, kept at the top while its documents scroll under it, and a day said
   once for the documents that share it. **Filter by file name**, on the bar beside the view buttons, keeps only the documents whose file name has every word you type, in any order and without regard to capitals; beside it is how many of the dated documents are shown, and how many labeled files have no date yet. The events the documents describe go in the [chronology](06-chronology.md).
 
-![The graph: an amicus brief linked to the trial transcript it cites and the applicant file attached to it, and two exhibits joined by "replies to", with the grounds for each link below](../screens/graph.png)
+![The graph: each linked file a point and each link an arrow, here search warrants joined to their supporting affidavits among other linked files, with the grounds for each link in the table below](../screens/graph.png)
 
 A **title** says what a document is when its file name does not: "Reading Procedures, Class of 2018" for
 `P001.pdf`. It appears beside the file name, which is never changed. The assistant can label a file from its name

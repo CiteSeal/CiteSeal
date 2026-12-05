@@ -376,13 +376,11 @@ shot('audit-end', async () => {
   await w.locator('.audit-end').scrollIntoViewIfNeeded();
 });
 shot('providers', async () => {
+  // Settings opens on Your profile; the models are a section of their own.
   await w.keyboard.press('Meta+,');
   await w.waitForTimeout(800);
-  await w
-    .getByRole('button', { name: /Add|Connect/ })
-    .first()
-    .click()
-    .catch(() => {});
+  await w.getByRole('dialog').getByRole('tab', { name: 'AI models' }).click();
+  await w.waitForTimeout(600);
 });
 
 // The pictures of a document broken into parts and read by text recognition. Each needs a document of a kind a
