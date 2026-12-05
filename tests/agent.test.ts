@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { inProcessRunner, runAgentTurn } from '../src/main/agent/loop';
+import { inProcessRunner, MAX_MODEL_CALLS, runAgentTurn } from '../src/main/agent/loop';
 import { type AgentHost, localHost } from '../src/main/agent/host';
 import { createTools } from '../src/main/agent/tools';
 import { DROP_RETRY } from '../src/main/models';
@@ -412,6 +412,40 @@ function scripted(
 }
 
 describe('agent loop', () => {
+  it('pauses after 200 steps on one message, and says so', async () => {
+    const f = setup();
+    let calls = 0;
+    const provider: ModelProvider = {
+      async run() {
+        calls++;
+        return {
+          text: '',
+          toolCalls: [{ id: `s${calls}`, name: 'list_sources', input: {} }],
+          stop: 'tool_use',
+          servedModel: 'test-model',
+        };
+      },
+    };
+    const chat = f.store.loadChat('chat_1');
+    await runAgentTurn({
+      chat,
+      project: f.project,
+      profile,
+      provider,
+      tools: f.tools,
+      userText: 'Read everything',
+      memberId: 'mem_1',
+      store: f.store,
+      audit: f.audit,
+      signal: new AbortController().signal,
+      emit: () => {},
+    });
+    expect(calls).toBe(MAX_MODEL_CALLS);
+    expect(MAX_MODEL_CALLS).toBe(200);
+    const last = f.store.loadChat('chat_1').turns.at(-1)!;
+    expect(last).toMatchObject({ role: 'assistant', limitReached: true, note: 'Paused after 200 steps.' });
+  }, 60_000);
+
   it('runs tools, feeds results back, saves the transcript and audits every step', async () => {
     const f = setup();
     let evidenceId = '';

@@ -191,7 +191,7 @@ model, what the assistant reads from them is sent to that model, as with any doc
 Each step the assistant takes is a line you can expand: the folder it listed, the document it opened, the picture it
 looked at, the finding it recorded. Its answer follows. You can ask follow-up questions in the same session; it keeps
 what it has read until the session grows too long for the model (see [Long sessions](#long-sessions)). It takes at
-most 60 steps for one message; then it shows **The assistant has paused**, with **Keep going** and **Stop here**
+most 200 steps for one message; then it shows **The assistant has paused**, with **Keep going** and **Stop here**
 ([chapter 15](15-limits-and-troubleshooting.md#what-the-app-does-not-do)).
 
 The assistant is told to answer briefly and plainly and to stop once the question is answered; ask if you want more

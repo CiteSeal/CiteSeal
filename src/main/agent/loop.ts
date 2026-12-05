@@ -44,7 +44,8 @@ import {
 } from './delegate';
 import { backupBrief, callFor, takeBackupReading, withholdOneResult } from './withhold';
 
-export const MAX_MODEL_CALLS = 60;
+/** The assistant's steps (model calls) for one message before it pauses and asks to keep going; as a helper's. */
+export const MAX_MODEL_CALLS = 200;
 
 // Kept free of anything that changes between requests so the prompt prefix stays cacheable.
 /**

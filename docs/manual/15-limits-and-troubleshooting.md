@@ -62,7 +62,7 @@
 - **Reproduce a document's layout in a
   [frozen copy](03-files.md#frozen-copies-of-text-documents).** It carries the text only. For a scan, a
   [formatted transcript](14-file-types.md#formatted-transcripts) keeps headings, lists and tables.
-- **Take unlimited steps on one message.** The assistant takes at most 60 steps (each a call to the AI model) per
+- **Take unlimited steps on one message.** The assistant takes at most 200 steps (each a call to the AI model) per
   message. At that point it pauses and shows **The assistant has paused** with **Keep going** and **Stop here**.
   **Keep going** sends a message asking it to carry on where it left off.
 - **Keep every page in the model's view for a whole long session.** When a session grows too long for the model, the
