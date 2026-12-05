@@ -130,6 +130,32 @@ describe('text copies in a project', () => {
       });
       await fx.evidence.text(rec);
     }
+    // A stand-in search: no word matches, and the copy and its original near in meaning.
+    const recordAt = (ref: string) => fx.store.db.evidence.find((e) => e.fileRef === ref && !e.derivedFrom)!;
+    const nearPage = (ref: string, score: number) => {
+      const rec = recordAt(ref);
+      return {
+        evidenceId: rec.id,
+        name: rec.name,
+        path: rec.path,
+        unit: 'page' as const,
+        page: 1,
+        snippet: 'The complaint.',
+        score,
+      };
+    };
+    const search = {
+      search: async () => ({
+        terms: ['what', 'was', 'claimed'],
+        searched: { documents: 4, pages: 4 },
+        totalPages: 0,
+        documents: [],
+        hits: [],
+        providers: [],
+        meaning: [nearPage('/Case/text/court/Complaint.txt', 0.81), nearPage('/Case/court/Complaint.md', 0.8)],
+        meaningCoverage: { documents: 4, total: 4, working: false },
+      }),
+    };
     const tools = createTools({
       project: fx.project,
       chatId: 'chat_1',
@@ -139,6 +165,7 @@ describe('text copies in a project', () => {
       evidence: fx.evidence,
       audit: fx.audit,
       connectorFor: () => fx.drive,
+      search: search as never,
     });
     const run = async (name: string, input: unknown) =>
       JSON.parse(await tools.find((t) => t.spec.name === name)!.execute(input)) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -174,6 +201,22 @@ describe('text copies in a project', () => {
     ]);
     // Nothing is stored: the pair is worked out from the texts.
     expect(fx.store.db.fileLinks).toEqual([]);
+  });
+
+  it('marks the copy and its original among the pages near in meaning', async () => {
+    const fx = await setup();
+    const found = await fx.run('search_project', { query: 'what was claimed' });
+    const [copy, original] = found.near_in_meaning as Record<string, unknown>[];
+    expect(copy).toMatchObject({
+      path: '/Case/text/court/Complaint.txt',
+      text_copy_of: { path: '/Case/court/Complaint.md' },
+    });
+    expect(original).toMatchObject({
+      path: '/Case/court/Complaint.md',
+      has_text_copy: '/Case/text/court/Complaint.txt',
+    });
+    expect(found.text_copy_note).toMatch(/Quote and cite the original/);
+    expect(found.near_in_meaning_covers).toMatch(/^All 4 documents/);
   });
 });
 

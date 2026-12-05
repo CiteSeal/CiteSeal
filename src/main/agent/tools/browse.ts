@@ -172,6 +172,18 @@ export function browseTools(kit: ToolKit): AgentTool[] {
           })),
           (h) => recordKey(h.evidence_id),
         );
+        // Pages near in meaning, marked as the word matches are where a file is a text copy or has one.
+        const near = withCopies(
+          marks,
+          (r.meaning ?? []).map((h) => ({
+            evidence_id: h.evidenceId,
+            path: h.path,
+            [h.unit]: h.page,
+            nearness: h.score,
+            passage: h.snippet,
+          })),
+          (h) => recordKey(h.evidence_id),
+        );
         return {
           looked_for: r.terms,
           ...(local
@@ -194,15 +206,10 @@ export function browseTools(kit: ToolKit): AgentTool[] {
               }
             : {}),
           // Search by meaning, where it is on: pages that may say this in other words, and how much it covers yet.
-          ...(r.meaning?.length
+          ...(near.marked.length
             ? {
-                near_in_meaning: r.meaning.map((h) => ({
-                  evidence_id: h.evidenceId,
-                  path: h.path,
-                  [h.unit]: h.page,
-                  nearness: h.score,
-                  passage: h.snippet,
-                })),
+                near_in_meaning: near.marked,
+                ...(near.text_copy_note ? { text_copy_note: near.text_copy_note } : {}),
                 near_in_meaning_note:
                   'Found by meaning, not by the words: these pages may say what was asked in other words, or only be about something close to it. ' +
                   'Read the page with read_pages before saying what it says or quoting it.',
