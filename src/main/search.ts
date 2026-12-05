@@ -19,9 +19,10 @@ import type { AccessInfo, EvidenceStore } from './evidence';
 import { now } from './util';
 import { fileKey } from './fileindex';
 import { SHEET_EXT } from './spreadsheet';
+import { isArchiveEntry } from '../shared/parts';
 
 /** Kinds of file earlier versions of the app passed over as unreadable, which it reads now. */
-const READ_SINCE = new Set([...SHEET_EXT, '.doc', '.msg', '.mbox']);
+const READ_SINCE = new Set([...SHEET_EXT, '.doc', '.msg', '.mbox', '.zip']);
 /**
  * Kinds of file the app reads more of than it did, with when: one indexed before then is read again once. A .docx
  * has been read with its tracked changes, hidden text, notes, headers and comments since this date.
@@ -179,6 +180,11 @@ export function createSearch(deps: {
       ) {
         reading.unchanged += 1;
         onProgress?.(i + 1, todo.length, entry.name, isCloudSource(source));
+        // An archive read before, by a person or the assistant, may have files whose text is not kept yet.
+        const archive = known.evidenceId
+          ? deps.evidence.recordsOf(project.id).find((e) => e.id === known.evidenceId)
+          : undefined;
+        if (archive && deps.evidence.isArchive(archive)) await readArchive(project, archive, access);
         continue;
       }
       onProgress?.(i, todo.length, entry.name, isCloudSource(source));
@@ -211,6 +217,8 @@ export function createSearch(deps: {
         const text = await deps.evidence.text(rec);
         fullText.putDocument(rec, k, text, now());
         reading.read += 1;
+        // An archive was unpacked as it was read: each file in it is read in turn, as a file of its own.
+        if (deps.evidence.isArchive(rec)) await readArchive(project, rec, access);
       } catch (err) {
         const reason = errorText(err).slice(0, 160);
         fullText.putSkipped(base, reason, now());
@@ -226,6 +234,70 @@ export function createSearch(deps: {
       fullText.keepOnly(project.id, reached, walked, now());
     }
     return reading;
+  }
+
+  /**
+   * Read the files unpacked from an archive into the index, each under its own key, as files of their own: opened (and
+   * so logged) and read as any file is. A file whose text is kept already is not read again. An archive among them is
+   * read in turn, which unpacks it, as deep as archives are unpacked. The files of earlier versions of the same archive
+   * are taken out of the index, so a search finds only what the archive holds now.
+   */
+  async function readArchive(project: Project, archive: EvidenceRecord, access: AccessInfo): Promise<void> {
+    const key = fileKey(archive.sourceId, archive.fileRef);
+    if (!archive.derivedFrom)
+      for (const earlier of deps.evidence.recordsOf(project.id))
+        if (earlier.id !== archive.id && !earlier.derivedFrom && fileKey(earlier.sourceId, earlier.fileRef) === key)
+          for (const gone of entriesUnder(earlier)) fullText.forgetDocument(project.id, gone.id);
+    for (const file of deps.evidence.entriesOf(archive)) {
+      const k = fileKey(file.sourceId, file.fileRef);
+      try {
+        if (!fullText.hasDocument(project.id, file.id)) {
+          deps.evidence.open(file.id, project.id, access);
+          fullText.putDocument(file, k, await deps.evidence.text(file), now());
+        }
+      } catch (err) {
+        fullText.putSkipped(
+          {
+            projectId: project.id,
+            fileKey: k,
+            sourceId: file.sourceId,
+            name: file.name,
+            path: file.path,
+            version: file.version,
+          },
+          errorText(err).slice(0, 160),
+          now(),
+        );
+      } finally {
+        deps.releaseWhenIdle?.();
+      }
+      if (deps.evidence.isArchive(file)) await readArchive(project, file, access);
+    }
+  }
+
+  /** Every file unpacked from an archive, and from the archives in it. */
+  function entriesUnder(archive: EvidenceRecord, seen = new Set<string>()): EvidenceRecord[] {
+    if (seen.has(archive.id)) return [];
+    seen.add(archive.id);
+    return deps.evidence.entriesOf(archive).flatMap((e) => [e, ...entriesUnder(e, seen)]);
+  }
+
+  /**
+   * Whether a file from an archive is one of what its archive holds now: the archive it was unpacked from, followed up to
+   * the file in the folder, is the newest version of that file on record. True for anything not from an archive.
+   */
+  function current(rec: EvidenceRecord): boolean {
+    let top = rec;
+    for (let i = 0; i < 20 && isArchiveEntry(top); i++) {
+      const parent = deps.evidence.parentOf(top);
+      if (!parent) return false;
+      top = parent;
+    }
+    if (top === rec) return true;
+    const key = fileKey(top.sourceId, top.fileRef);
+    return !deps.evidence
+      .recordsOf(rec.projectId)
+      .some((e) => !e.derivedFrom && fileKey(e.sourceId, e.fileRef) === key && e.acquiredAt > top.acquiredAt);
   }
 
   /** The tables dismissed on each file the index was last made with, by the file's evidence id; a file's pages are kept again when this changes. */
@@ -269,8 +341,9 @@ export function createSearch(deps: {
     refreshDismissed(project);
     const latest = new Map<string, EvidenceRecord>();
     for (const e of deps.evidence.recordsOf(project.id)) {
-      // A part cut from a file is a document of its own, searched under its own name; its pages are the file's.
-      if (e.derivedFrom && e.derivedFrom.method !== 'split-pdf') continue;
+      // A part cut from a file is a document of its own, searched under its own name; its pages are the file's. So is
+      // a file unpacked from an archive, while the archive is the version of its file on record now.
+      if (e.derivedFrom && e.derivedFrom.method !== 'split-pdf' && !(isArchiveEntry(e) && current(e))) continue;
       const k = fileKey(e.sourceId, e.fileRef);
       const had = latest.get(k);
       if (!had || had.acquiredAt < e.acquiredAt) latest.set(k, e);

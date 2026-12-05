@@ -96,6 +96,15 @@ export interface ExtractOptions {
    * one that opens it, nothing in such a document is read.
    */
   passwords?: readonly string[];
+  /**
+   * For a ZIP archive: how deep it is (1 for one in a folder, 2 for one inside another archive), and where each file in
+   * it is handed as it is unpacked, one at a time, for the store to keep as a document of its own. Without it, an
+   * archive is read as one in a folder and its files are unpacked only to be checked.
+   */
+  archive?: {
+    depth: number;
+    onFile?(entry: import('./forensics/zip').ListedEntry, data: Buffer): Promise<void> | void;
+  };
 }
 
 export const IMAGE_EXT = new Set(['.png', '.jpg', '.jpeg', '.webp', '.bmp', '.gif']);
@@ -531,6 +540,22 @@ export async function extractPages(bytes: Buffer, fileName: string, options: Ext
     }
   }
 
+  // A ZIP archive reads as the list of the files in it; each file is unpacked as a document of its own as it is read.
+  // Only ".zip" is an archive: Word documents and workbooks are ZIP containers too, and are read above and below.
+  if (ext === '.zip') {
+    const { archiveListing, NotAnArchive, unpackArchive } = await import('./forensics/zip');
+    try {
+      const entries = await unpackArchive(bytes, options.archive?.depth ?? 1, options.archive?.onFile);
+      return { unit: 'section', pages: archiveListing(path.basename(fileName), entries) };
+    } catch (err) {
+      // A file that fails to unpack is listed, not thrown: what is thrown is about the archive's own list of files.
+      throw new UnsupportedDocument(
+        err instanceof NotAnArchive ? err.message : `The archive is damaged: its list of files cannot be read.`,
+        { cause: err },
+      );
+    }
+  }
+
   // A Word 97–2003 document; a ".doc" that is really text (HTML or RTF saved under that name) is read as text below.
   if (ext === '.doc' && isCompoundFile(bytes)) {
     const { readDoc } = await import('./doc');
@@ -563,7 +588,7 @@ export async function extractPages(bytes: Buffer, fileName: string, options: Ext
 
   throw new UnsupportedDocument(
     `Text extraction is not supported for "${ext || 'files without an extension'}". ` +
-      'Supported: PDF (including scans), Word (DOCX, DOC), Excel and OpenDocument workbooks (XLSX, XLS, ODS), images, videos, and any plain-text file such as source code, scripts and logs. The file was still acquired and hashed; inspect_metadata still works on it.',
+      'Supported: PDF (including scans), Word (DOCX, DOC), Excel and OpenDocument workbooks (XLSX, XLS, ODS), email (EML, MSG, MBOX), ZIP archives, images, videos, and any plain-text file such as source code, scripts and logs. The file was still acquired and hashed; inspect_metadata still works on it.',
   );
 }
 

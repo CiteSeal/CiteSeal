@@ -331,6 +331,8 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
     case 'evidence.derive': {
       if (d.method === 'email-attachment')
         return `${who} unpacked the attachment ${q(str(d.attachment) ?? str(d.name) ?? 'a file')} from ${doc(d.parentEvidenceId)}, recorded as ${q(str(d.name) ?? 'a new file')} (SHA-256 ${hash(d.sha256)}).`;
+      if (d.method === 'archive-entry')
+        return `${who} unpacked ${q(str(d.entry) ?? str(d.name) ?? 'a file')} from the archive ${doc(d.parentEvidenceId)}, recorded as ${q(str(d.name) ?? 'a new file')} (SHA-256 ${hash(d.sha256)}).`;
       if (d.method === 'split-pdf') {
         const [from, to] = list(d.pages).map(Number);
         const by =
@@ -556,6 +558,7 @@ const PROVIDER: Record<string, string> = { dropbox: 'Dropbox', onedrive: 'OneDri
 const VIA: Record<string, string> = {
   open_document: 'to read it',
   read_pages: 'to read more pages',
+  open_archive_entry: 'to read a file from an archive',
   search_document: 'to search in it',
   view_image: 'to look at a picture',
   video_overview: 'to look at the video',
@@ -607,6 +610,8 @@ function describeTool(who: string, d: D, doc: (id: unknown, fallback?: unknown) 
       return end(`opened ${q(str(i.file_id) ?? 'a file')}`);
     case 'read_pages':
       return end(`read ${doc(i.evidence_id)} from page ${num(i.start_page) ?? 1}`);
+    case 'open_archive_entry':
+      return end(`opened ${q(str(i.entry) ?? 'a file')} from the archive ${doc(i.evidence_id)}`);
     case 'search_document':
       return end(`searched ${doc(i.evidence_id)} for ${q(String(i.query ?? ''))}`);
     case 'search_project':

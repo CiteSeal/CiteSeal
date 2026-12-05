@@ -2,6 +2,7 @@ import { errorText } from '../../shared/text';
 import path from 'node:path';
 import type { CloudEntry, CloudProvider, Connection, EvidenceRecord } from '../../shared/types';
 import { CLOUD_LABEL } from '../../shared/types';
+import { isArchiveEntry } from '../../shared/parts';
 import type { AuditLog } from '../audit';
 import { createDerivedStore, DERIVED_FOLDER, derivedName, type DerivedStore } from '../connectors/derived';
 import { saveLocalNew } from '../connectors/localDerived';
@@ -104,7 +105,9 @@ export function createDerivedCopies({
   const saveDerived = (): Promise<void> => (saving = saving.then(saveDerivedOnce, saveDerivedOnce));
   function queueDerived(evidenceId: string): void {
     const rec = db.evidence.find((e) => e.id === evidenceId);
-    if (!rec?.derivedFrom || db.dirtyDerived.includes(rec.id)) return;
+    // A file unpacked from an archive is in the archive, which is beside the originals already: it is taken from there
+    // again, never saved a second time.
+    if (!rec?.derivedFrom || isArchiveEntry(rec) || db.dirtyDerived.includes(rec.id)) return;
     db.dirtyDerived.push(rec.id);
     store.save();
     void saveDerived();

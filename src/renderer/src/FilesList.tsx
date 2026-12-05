@@ -317,7 +317,9 @@ export function FileList({
           ? 'Written by the assistant and saved by the app.'
           : d.record.derivedFrom?.method === 'split-pdf'
             ? 'A document of its own, split from the file. It has its own labels and links.'
-            : 'Made by the app. Labels belong to the file it was made from.'}
+            : d.record.derivedFrom?.method === 'archive-entry'
+              ? 'A document of its own, unpacked from the archive. It has its own labels and links.'
+              : 'Made by the app. Labels belong to the file it was made from.'}
         <div className="row derived-actions">
           {d.record.savedTo && (
             <button

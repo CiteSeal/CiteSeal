@@ -623,14 +623,18 @@ documents. See [chapter 15](15-limits-and-troubleshooting.md) for the limits.
 ## Copies the app makes
 
 The app makes copies of documents: frozen copies, OCR text versions, formatted
-transcripts, speech transcripts, captured video frames, attachments unpacked from an email, and the documents split
-from a PDF (see [Files that hold several documents](#files-that-hold-several-documents)). Each copy is recorded as
-evidence with its own fingerprint and listed under the original with a "↳".
+transcripts, speech transcripts, captured video frames, attachments unpacked from an email, the documents split
+from a PDF (see [Files that hold several documents](#files-that-hold-several-documents)), and the files unpacked from a
+ZIP archive (see [chapter 14](14-file-types.md#zip-archives)). Each copy is recorded as evidence with its own
+fingerprint and listed under the original with a "↳".
 
 Most copies cannot be made again exactly, so each is kept on the computer that made it, whatever the sealed-copy
 setting says. For a document in Dropbox or OneDrive, the copy is also saved in the app's `_CiteSeal` folder beside the
 original, where teammates' apps open the same copy. For a document in a folder on one computer, a teammate who needs a
-copy makes their own.
+copy makes their own. A file unpacked from a ZIP archive is the exception: it is not saved in `_CiteSeal`, because the
+archive is already beside the originals, and each computer unpacks it from there, checked against its fingerprint.
+Like a document split from a PDF, it is a document of its own, with its own labels and links, and it can be a row of a
+review table.
 
 ### Text copies in your folders
 

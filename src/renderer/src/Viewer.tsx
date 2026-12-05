@@ -26,7 +26,7 @@ import type { Mark } from './ViewerPages';
 import { Thread } from './Thread';
 import type { Ctx } from './App';
 import { clock } from '../../shared/time';
-import { partsOfFile } from '../../shared/parts';
+import { partsOfFile, standsAlone } from '../../shared/parts';
 import { pageSpans } from '../../shared/text';
 import { recall, remember, REVIEW_PANEL_KEY, typingIn } from './remembered';
 import { SpeechDialog, SPOKEN } from './Speech';
@@ -917,11 +917,11 @@ function DocumentPane(
   const canSplit = !readOnly && original;
   /** A PDF the recognizer read, an original or a part of one: it can be saved as a searchable PDF, by anyone who can open it. */
   const canSearchable =
-    doc.kind === 'pdf' && Boolean(doc.ocrRead) && (!record.derivedFrom || record.derivedFrom.method === 'split-pdf');
+    doc.kind === 'pdf' && Boolean(doc.ocrRead) && (standsAlone(record) || record.derivedFrom?.method === 'split-pdf');
   /** The part's pages in the file it was split from, for the lines that say where it sits. */
   const partOf = doc.partOf;
   const partPages = partOf ? pagesText(partOf.from, partOf.to).toLowerCase() : '';
-  const canReadAgain = !readOnly && !record.derivedFrom && READABLE_AGAIN.test(record.name);
+  const canReadAgain = !readOnly && standsAlone(record) && READABLE_AGAIN.test(record.name);
   /** A transcript the app made, which can be deleted when it is wrong and nothing cites it. */
   const canDelete = !readOnly && canDeleteCopy(record);
   /** Confirms or rejects a proposed finding from its card here; every card of that finding then shows the decision. */

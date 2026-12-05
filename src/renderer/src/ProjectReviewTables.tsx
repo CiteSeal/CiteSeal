@@ -30,6 +30,7 @@ import { CitationQuote } from './ProjectFindings';
 import { ExportChoices } from './ProjectMenu';
 import { useDrawMore, useLoader } from './useLoader';
 import { memberName } from './derived';
+import { standsAlone } from '../../shared/parts';
 import {
   ConfirmDialog,
   Busy,
@@ -169,7 +170,8 @@ export function ReviewTablesTab({
   const opened = useMemo(() => {
     const out = new Map<string, EvidenceRecord>();
     for (const e of evidence ?? []) {
-      if (e.derivedFrom) continue;
+      // A file from an archive is a row of its own; the app's other copies are read through their file.
+      if (!standsAlone(e)) continue;
       const key = `${e.sourceId}:${e.fileRef}`;
       const had = out.get(key);
       if (!had || had.acquiredAt < e.acquiredAt) out.set(key, e);
@@ -1214,6 +1216,13 @@ function TableForm({
       // The app's own copies (OCR text, transcripts) are read through the file they were made from.
       if (/(^|\/)_CiteSeal\//.test(f.path)) continue;
       out.set(f.key, { key: f.key, sourceId: f.sourceId, fileRef: f.fileRef, name: f.name, path: f.path });
+    }
+    // The files unpacked from the archives read so far, each a row of its own, listed under its archive as a folder.
+    for (const d of index?.derived ?? []) {
+      const r = d.record;
+      if (r.derivedFrom?.method !== 'archive-entry') continue;
+      const key = `${r.sourceId}:${r.fileRef}`;
+      out.set(key, { key, sourceId: r.sourceId, fileRef: r.fileRef, name: r.name, path: r.path });
     }
     if (index) for (const r of table?.rows ?? []) if (!out.has(r.key)) out.set(r.key, { ...r, gone: true });
     // In the order the list shows them, which is the order the table's rows take: the files at the top of the

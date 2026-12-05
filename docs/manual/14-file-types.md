@@ -8,13 +8,14 @@ the assistant can read.
 |---|---|---|
 | PDF with text, Word (.docx and .doc, see below), and any plain-text file: text, CSV, HTML, source code, scripts, logs | The text is taken from the file. A page that is a scan, or whose text is a poor reading, is read by OCR instead (see [below](#text-read-by-ocr)). | Yes |
 | Email: a message (.eml, Outlook .msg) or a mailbox (.mbox) | Each message's headers and body; its attachments open as documents of their own (see below). | Yes |
+| ZIP archive (.zip) | The list of the files in it; each file is unpacked as a document of its own and read as what it is (see [below](#zip-archives)). | The list, yes; each file, as a document of its own |
 | Spreadsheet: Excel (.xlsx, .xlsm, .xls) or OpenDocument (.ods) | Each sheet's cells, row by row, with its formulas, comments and what it keeps hidden (see below). | Yes, with the sheet and cells |
 | Scanned PDF, photograph or screenshot of a document (PNG, JPEG, WebP, BMP, GIF, HEIC) | Read by text recognition (OCR) on this computer: the app reads the printed text in the picture or scan. | Yes, labeled "read by OCR" |
 | Photograph of something else | The details stored inside the file (such as its author, dates and the software that made it), and the model can look at it. | No (see below) |
 | Video (MP4, MOV, WebM) | Up to 40 frames spread across the video, no closer than a second apart, with on-screen writing read by OCR; the model can look at frames. What is said is read once you make a speech transcript. | On-screen writing, labeled with frame and time; speech, from its transcript |
 | Sound recording (MP3, WAV, M4A, AAC, OGG, Opus, FLAC) | Not read until you make a speech transcript: the app writes out what is said, on this computer. You can play it in the app. | Yes, from the speech transcript, with the time |
 | Handwriting | OCR is unreliable, and so is a handwritten number on a sticker; the model looks at the picture and reads it itself. | Only from a formatted transcript (see below) |
-| Anything else (archives, older PowerPoint files) | Acquired and fingerprinted; the stored details where available. | No |
+| Anything else (older PowerPoint files, other kinds of archive such as .rar and .7z) | Acquired and fingerprinted; the stored details where available. | No |
 
 ## Word documents
 
@@ -114,6 +115,51 @@ against that text like any other.
 ### Email threads printed to PDF
 
 A thread printed to PDF is a PDF like any other: it opens as its pages. The message view is only for email files.
+
+## ZIP archives
+
+A `.zip` file reads as the list of the files in it: for each one, its path inside the archive, its size, and when it
+was last changed as the archive records it (in the time of the computer that made the archive). The assistant, search
+and the document screen all see this list as the archive's text.
+
+When the archive is read, each file in it is unpacked, byte for byte, as a document of its own: fingerprinted, listed on
+the Files tab under the archive, described as "A file from the archive", and read like any other document (a PDF, a
+Word document, an email, a spreadsheet). Its name is its path inside the archive, such as `Contracts/lease.pdf`. It is
+found by search, can be labeled and linked, can be a row of a review table, and its quotations are checked against its
+own text. The audit log records which archive each file came from. If its copy is ever missing, the app takes it from
+the archive again and checks it against the fingerprint it recorded; it is not saved a second time beside the
+originals, since the archive is already there.
+
+The archive is read, and so unpacked, the first time anyone opens it, the assistant reads it, or the automated checks
+read the project's folders (which then read each file from it in turn). Reading it again unpacks nothing twice.
+
+The assistant reads the list, then opens a file from it by its path, or by its name when only one file has that name.
+
+Only files named `.zip` are read as archives. Word documents, workbooks and other Office files are ZIP files inside,
+and are still read as what they are.
+
+### What is not unpacked
+
+Some files in an archive are listed but not unpacked. The list says why beside each:
+
+- **Protected by a password.** The app does not open password-protected archives.
+- **Larger than 200 MB**, the most the app reads of any one file.
+- **Past the first 5,000 files**, or past **2 GB** unpacked from one archive in all. An archive can be built to unpack
+  into far more than it seems to hold; these limits stop it filling this computer. The sizes are checked before
+  anything is unpacked.
+- **Clutter a Mac adds** to an archive it makes: the `__MACOSX` folder and `.DS_Store` files.
+- **Damaged**: a file whose contents do not match the checksum the archive records, or that unpacks to a different
+  size than the archive says.
+- **Compressed in a way the app cannot unpack.** Most archives use the usual compression, which it can.
+
+Folders are not listed as files; the path of each file says where it was. A path inside an archive is only ever a
+name: nothing is written anywhere by it.
+
+### Archives inside archives
+
+A ZIP inside a ZIP is a file like any other: unpacked as a document of its own, whose text is the list of the files in
+it. Those files are unpacked when it is read in turn. Archives are unpacked three deep at most: the files of an archive
+inside three others are listed but not unpacked.
 
 ## Spreadsheets
 

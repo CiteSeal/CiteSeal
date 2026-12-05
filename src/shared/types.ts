@@ -1015,6 +1015,10 @@ export interface EvidenceRecord {
      * "ocr-pdf": a copy of a scanned PDF with the words OCR read laid over its pages as a hidden text layer, so any
      * PDF reader can search and copy its text; `engine` names the recognizer whose reading it carries. Made from
      * the words kept beside the original, and made again exactly from them when its copy is not at hand.
+     * "archive-entry": a file inside a ZIP archive, unpacked byte for byte when the archive was read; `part` is the
+     * entry's path inside the archive as the archive gives it, `engine` the reader that unpacked it. It is a document of
+     * its own (searched, listed, labeled and a review table's row apart from its archive), its name is that path made
+     * safe, and it is taken from the archive again when its copy is not at hand, never saved beside the originals.
      */
     method:
       | 'ocr-text'
@@ -1026,7 +1030,8 @@ export interface EvidenceRecord {
       | 'assistant-document'
       | 'picture-copy'
       | 'email-attachment'
-      | 'split-pdf';
+      | 'split-pdf'
+      | 'archive-entry';
     engine: string;
     part?: string;
     /** "split-pdf": the first and last page of the original it holds, from 1, inclusive. */

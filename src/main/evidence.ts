@@ -44,7 +44,8 @@ import { addSearchableLayer, type PageWords } from './forensics/searchablePdf';
 import { ASIDE_LABEL, parseTextVersion } from './forensics/textversion';
 import type { VideoOpener } from './forensics/video';
 import type { Store } from './store';
-import { partsOfFile } from '../shared/parts';
+import { ARCHIVE_EXT, entryName, type ListedEntry, unpackByPath, ZIP_ENGINE } from './forensics/zip';
+import { isArchiveEntry, partsOfFile, standsAlone } from '../shared/parts';
 import { pageRange } from '../shared/text';
 import { clock } from '../shared/time';
 import { atomicWrite, newId, now, readJson, sha256Hex } from './util';
@@ -520,7 +521,8 @@ export class EvidenceStore {
   async ensure(rec: EvidenceRecord): Promise<void> {
     if (this.hasCopy(rec)) return;
     const parent = this.parentOf(rec);
-    if (rec.derivedFrom && this.fetchShared) {
+    // A file unpacked from an archive is never saved beside the originals (it is in the archive), so none is looked for.
+    if (rec.derivedFrom && this.fetchShared && !isArchiveEntry(rec)) {
       // Made on a teammate's computer (or lost from this one): take the saved copy, but only if it is exactly what the record says it is.
       const shared = await this.adoptShared(rec);
       if (shared === 'mismatch')
@@ -540,6 +542,23 @@ export class EvidenceStore {
         throw new IntegrityError(
           `The attachment "${rec.name}" could not be taken from "${parent.name}" again exactly.`,
         );
+      this.putBytes(rec.sha256, again, true);
+      return;
+    }
+    if (parent && isArchiveEntry(rec)) {
+      // Unpacking is exact, so the file is taken from the archive again, under the same limits, and must come out byte
+      // for byte the same.
+      await this.ensure(parent);
+      let again: Buffer;
+      try {
+        again = unpackByPath(this.readVerified(parent), rec.derivedFrom!.part ?? '', this.archiveDepth(parent));
+      } catch (err) {
+        throw new IntegrityError(`"${rec.name}" could not be taken from the archive "${parent.name}" again.`, {
+          cause: err,
+        });
+      }
+      if (sha256Hex(again) !== rec.sha256)
+        throw new IntegrityError(`"${rec.name}" could not be taken from the archive "${parent.name}" again exactly.`);
       this.putBytes(rec.sha256, again, true);
       return;
     }
@@ -718,6 +737,8 @@ export class EvidenceStore {
       ending: string;
       /** The record's name, when it is not the original's name with `ending` added: a part is named by its title. */
       name?: string;
+      /** The record's path, when it is not the original's path with `ending` added: a file from an archive is under it. */
+      path?: string;
       /** Who the audit log says did it. */
       actor: string;
       /** Who the record says acquired it, when that is not the same. */
@@ -737,7 +758,7 @@ export class EvidenceStore {
       provider: parent.provider,
       fileRef: d.fileRef,
       name: d.name ?? `${parent.name}.${d.ending}`,
-      path: `${parent.path}.${d.ending}`,
+      path: d.path ?? `${parent.path}.${d.ending}`,
       version: parent.version,
       size: bytes.length,
       sha256,
@@ -935,7 +956,7 @@ export class EvidenceStore {
    */
   async makeSearchablePdf(rec: EvidenceRecord, actor: string): Promise<EvidenceRecord> {
     const ext = path.extname(rec.name).toLowerCase();
-    if (ext !== '.pdf' || (rec.derivedFrom && rec.derivedFrom.method !== 'split-pdf'))
+    if (ext !== '.pdf' || (!standsAlone(rec) && rec.derivedFrom?.method !== 'split-pdf'))
       throw new Error(`A searchable PDF can be made of a PDF read by text recognition, not of "${rec.name}".`);
     const text = await this.text(rec);
     if (!text.ocr || Object.keys(text.ocr).length === 0)
@@ -971,7 +992,7 @@ export class EvidenceStore {
    */
   async searchableCopy(rec: EvidenceRecord): Promise<{ bytes: Buffer; sha256: string; engine: string } | null> {
     const ext = path.extname(rec.name).toLowerCase();
-    if (ext !== '.pdf' || (rec.derivedFrom && rec.derivedFrom.method !== 'split-pdf')) return null;
+    if (ext !== '.pdf' || (!standsAlone(rec) && rec.derivedFrom?.method !== 'split-pdf')) return null;
     const text = await this.text(rec);
     if (!text.ocr || Object.keys(text.ocr).length === 0) return null;
     const bytes = await this.searchableBytes(rec, text);
@@ -1032,7 +1053,7 @@ export class EvidenceStore {
    * the header is read, and every read of the picture itself is verified.
    */
   isHeicPhoto(rec: EvidenceRecord): boolean {
-    if (rec.derivedFrom) return false;
+    if (!standsAlone(rec)) return false;
     if (HEIF_EXT.has(path.extname(rec.name).toLowerCase())) return true;
     if (!this.hasCopy(rec)) return false;
     const head = Buffer.alloc(12);
@@ -1074,6 +1095,69 @@ export class EvidenceStore {
       fileRef: `derived:${email.id}:email-attachment:${part}`,
       from: { part },
       logged: { engine: EMAIL_ENGINE, attachment: found.name, part, contentType: found.contentType },
+    });
+  }
+
+  /** Whether a document is read as a ZIP archive: by its name, as every reader is chosen. */
+  isArchive(rec: Pick<EvidenceRecord, 'name'>): boolean {
+    return ARCHIVE_EXT.has(path.extname(rec.name).toLowerCase());
+  }
+
+  /** How deep an archive is: 1 for one in a folder, one more for each archive it was unpacked from. */
+  archiveDepth(rec: EvidenceRecord): number {
+    let depth = 1;
+    const seen = new Set<string>();
+    for (let at = rec; isArchiveEntry(at) && !seen.has(at.id); depth++) {
+      seen.add(at.id);
+      const parent = this.parentOf(at);
+      if (!parent) break;
+      at = parent;
+    }
+    return depth;
+  }
+
+  /** The file of an archive already unpacked, by its path inside the archive as the archive gives it. */
+  archiveEntryOf(archive: Pick<EvidenceRecord, 'id'>, entryPath: string): EvidenceRecord | undefined {
+    return this.store.db.evidence.find(
+      (e) => e.derivedFrom?.evidenceId === archive.id && isArchiveEntry(e) && e.derivedFrom.part === entryPath,
+    );
+  }
+
+  /** Every file unpacked from an archive, in the archive's order. */
+  entriesOf(archive: Pick<EvidenceRecord, 'id'>): EvidenceRecord[] {
+    return this.store.db.evidence.filter((e) => e.derivedFrom?.evidenceId === archive.id && isArchiveEntry(e));
+  }
+
+  /**
+   * A file of an archive, as it is unpacked while the archive is read, kept as a document of its own linked to the
+   * archive: named by its path inside the archive (made safe; the path is never used to write anything), filed under
+   * the archive's path, with its own fingerprint and an audit entry. A file unpacked before is found by the archive and
+   * its path and given back, its copy put back if it was gone, so reading an archive again makes no second record.
+   */
+  private keepArchiveEntry(archive: EvidenceRecord, entry: ListedEntry, data: Buffer): EvidenceRecord {
+    const existing = this.archiveEntryOf(archive, entry.path);
+    if (existing) {
+      if (!this.hasCopy(existing) && sha256Hex(data) === existing.sha256) this.putBytes(existing.sha256, data, true);
+      return existing;
+    }
+    const name = entryName(entry.path);
+    return this.derive(archive, data, {
+      method: 'archive-entry',
+      engine: ZIP_ENGINE,
+      // The app unpacks it as it reads the archive; the record names whoever acquired the archive.
+      actor: 'system',
+      acquiredBy: archive.acquiredBy,
+      name,
+      path: `${archive.path}/${name}`,
+      ending: '',
+      fileRef: `derived:${archive.id}:archive-entry:${entry.path}`,
+      from: { part: entry.path },
+      logged: {
+        engine: ZIP_ENGINE,
+        entry: entry.path,
+        ...(entry.modified ? { modified: entry.modified } : {}),
+        crc32: entry.crc.toString(16).padStart(8, '0'),
+      },
     });
   }
 
@@ -1297,7 +1381,7 @@ export class EvidenceStore {
     text: ExtractedText,
     found?: { words?: Record<number, ScanWord[][]>; grids?: Record<number, PageTable[]> },
   ): void {
-    if (rec.derivedFrom || !text.ocr || Object.keys(text.ocr).length === 0) return;
+    if (!standsAlone(rec) || !text.ocr || Object.keys(text.ocr).length === 0) return;
     const bytes = this.textVersionBytes(rec, text);
     const sha256 = sha256Hex(bytes);
     const positionsFor = (versionSha: string) => this.keepPositions(versionSha, text, found);
@@ -1899,12 +1983,13 @@ export class EvidenceStore {
   private readonly readingAgain = new Map<string, Promise<ExtractedText>>();
 
   /**
-   * Whether a person can ask for a document to be read again by text recognition: an original that is a PDF, a picture
-   * or a HEIC photograph. A copy the app made (a text version, a frozen PDF) is not read; its original is.
+   * Whether a person can ask for a document to be read again by text recognition: an original, or a file from an
+   * archive, that is a PDF, a picture or a HEIC photograph. A copy the app made (a text version, a frozen PDF) is not
+   * read; its original is.
    */
   canReadAgain(rec: EvidenceRecord): boolean {
     const ext = path.extname(rec.name).toLowerCase();
-    return !rec.derivedFrom && (ext === '.pdf' || IMAGE_EXT.has(ext) || HEIF_EXT.has(ext));
+    return standsAlone(rec) && (ext === '.pdf' || IMAGE_EXT.has(ext) || HEIF_EXT.has(ext));
   }
 
   /**
@@ -2011,6 +2096,17 @@ export class EvidenceStore {
             kept,
             video: this.video,
             passwords,
+            // An archive's files are unpacked as it is read, each kept as a document of its own as it comes out.
+            ...(this.isArchive(rec)
+              ? {
+                  archive: {
+                    depth: this.archiveDepth(rec),
+                    onFile: (entry: ListedEntry, data: Buffer) => {
+                      this.keepArchiveEntry(rec, entry, data);
+                    },
+                  },
+                }
+              : {}),
           }).catch((err: unknown) => {
             if (err instanceof UnsupportedDocument && err.password && passwords.length > 0)
               this.refused.set(rec.sha256, new Set([...(refused ?? []), ...passwords]));
@@ -2056,7 +2152,7 @@ export class EvidenceStore {
 
   /** Records on the document which reading is its latest, by the fingerprint its text version would have. */
   private noteReading(rec: EvidenceRecord, text: ExtractedText): void {
-    if (rec.derivedFrom || !text.ocr || Object.keys(text.ocr).length === 0) return;
+    if (!standsAlone(rec) || !text.ocr || Object.keys(text.ocr).length === 0) return;
     const sha256 = sha256Hex(this.textVersionBytes(rec, text));
     const held = this.store.db.evidence.find((e) => e.id === rec.id);
     if (!held || held.readingSha256 === sha256) return;

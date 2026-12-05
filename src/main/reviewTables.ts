@@ -9,6 +9,7 @@ import type {
   ReviewTableInput,
 } from '../shared/types';
 import { fileKey } from './fileindex';
+import { isArchiveEntry, standsAlone } from '../shared/parts';
 import type { Store } from './store';
 import { newId } from './util';
 
@@ -17,10 +18,13 @@ import { newId } from './util';
 const KINDS = new Set(['text', 'yes-no', 'date', 'number']);
 const tidy = (text: string | undefined) => (text ?? '').replace(/\s+/g, ' ').trim();
 
-/** The file a document is, or was made from: the original at the end of its chain of derived copies. */
+/**
+ * The file a document is, or was made from: the original at the end of its chain of derived copies. A file unpacked
+ * from an archive is a file of its own, so the chain stops there: its text version belongs to it, not to the archive.
+ */
 export function originalOf(store: Store, rec: EvidenceRecord): EvidenceRecord {
   let r = rec;
-  for (let i = 0; i < 20 && r.derivedFrom?.evidenceId; i++) {
+  for (let i = 0; i < 20 && r.derivedFrom?.evidenceId && !isArchiveEntry(r); i++) {
     const parent = store.db.evidence.find((e) => e.id === r.derivedFrom!.evidenceId);
     if (!parent) break;
     r = parent;
@@ -28,10 +32,13 @@ export function originalOf(store: Store, rec: EvidenceRecord): EvidenceRecord {
   return r;
 }
 
-/** A document's row: the file in the project's folders it is, or was made from. Null for one the assistant wrote. */
+/**
+ * A document's row: the file in the project's folders it is, or was made from, or the file from an archive it is or
+ * was made from. Null for one the assistant wrote.
+ */
 export function rowOfDocument(store: Store, rec: EvidenceRecord): ReviewRow | null {
   const original = originalOf(store, rec);
-  if (original.derivedFrom) return null;
+  if (!standsAlone(original)) return null;
   return {
     key: fileKey(original.sourceId, original.fileRef),
     sourceId: original.sourceId,
@@ -41,11 +48,14 @@ export function rowOfDocument(store: Store, rec: EvidenceRecord): ReviewRow | nu
   };
 }
 
-/** Every file a project's tables may ask about that is known without walking its folders: the files opened so far. */
+/**
+ * Every file a project's tables may ask about that is known without walking its folders: the files opened so far, and
+ * the files unpacked from the archives among them.
+ */
 export function filesOnRecord(store: Store, projectId: string): Map<string, ReviewRow> {
   const out = new Map<string, ReviewRow>();
   for (const rec of store.db.evidence)
-    if (rec.projectId === projectId && !rec.derivedFrom) {
+    if (rec.projectId === projectId && standsAlone(rec)) {
       const row = rowOfDocument(store, rec);
       if (row) out.set(row.key, row);
     }
@@ -58,7 +68,7 @@ export function filesOnRecord(store: Store, projectId: string): Map<string, Revi
  */
 export function documentsOfRow(store: Store, projectId: string, rowKey: string): EvidenceRecord[] {
   const originals = store.db.evidence
-    .filter((e) => e.projectId === projectId && !e.derivedFrom && fileKey(e.sourceId, e.fileRef) === rowKey)
+    .filter((e) => e.projectId === projectId && standsAlone(e) && fileKey(e.sourceId, e.fileRef) === rowKey)
     .sort((a, b) => b.acquiredAt.localeCompare(a.acquiredAt));
   const ids = new Set(originals.map((e) => e.id));
   const made = store.db.evidence.filter(

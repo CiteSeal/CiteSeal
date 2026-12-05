@@ -34,6 +34,7 @@ export function derivedKind(r: EvidenceRecord): string {
   if (d.method === 'ocr-pdf') return 'Searchable PDF copy, with the OCR text laid over its pages';
   if (d.method === 'picture-copy') return 'PNG copy of the HEIC photograph, for viewing';
   if (d.method === 'email-attachment') return 'Attachment, unpacked from the email';
+  if (d.method === 'archive-entry') return 'A file from the archive';
   if (d.method === 'split-pdf')
     return d.pages
       ? d.pages[0] === d.pages[1]

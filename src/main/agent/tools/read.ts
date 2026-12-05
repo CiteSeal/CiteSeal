@@ -58,6 +58,10 @@ export function readTools(kit: ToolKit): AgentTool[] {
         email = [];
       }
     }
+    // A ZIP archive reads as the list of its files; each one unpacked is a document of its own, which
+    // open_archive_entry opens.
+    const archive = evidence.isArchive(rec) ? evidence.entriesOf(rec).length : null;
+    const fromArchive = rec.derivedFrom?.method === 'archive-entry' ? evidence.parentOf(rec) : undefined;
     const empty = pages.every((p) => p.trim() === '');
     const shaky = lowConfidencePages(ocr);
     // The pages shown here that text recognition read with tables in them.
@@ -85,7 +89,10 @@ export function readTools(kit: ToolKit): AgentTool[] {
             derived_note: partOf
               ? `This is a document of its own cut from pages ${partOf.from} to ${partOf.to} of "${partOf.parent.name}": its page 1 is page ${partOf.from} there. ` +
                 'Its text is the text read from those pages of the file, not read a second time. Opening it is recorded against the file as well.'
-              : 'This is the plain-text version of another document, made by OCR. Opening it is recorded against the original as well.',
+              : fromArchive
+                ? `This is a file unpacked byte for byte from the ZIP archive "${fromArchive.name}", where its path is "${rec.derivedFrom.part}". ` +
+                  'It is a document of its own: cite it by this evidence_id. Opening it is recorded against the archive as well.'
+                : 'This is the plain-text version of another document, made by OCR. Opening it is recorded against the original as well.',
           }
         : {}),
       ...(evidence.textVersionOf(rec) ? { text_version: evidence.textVersionOf(rec)!.id } : {}),
@@ -114,6 +121,15 @@ export function readTools(kit: ToolKit): AgentTool[] {
               size: a.size,
               ...(a.inline ? { inline: true } : {}),
             })),
+          }
+        : {}),
+      ...(archive !== null
+        ? {
+            archive_note:
+              'A ZIP archive: its text is the list of the files in it, each with its path inside the archive, its size and ' +
+              'when it was last changed as the archive records it, and for a file not unpacked, why. Every other file was ' +
+              'unpacked byte for byte as a document of its own: read one with open_archive_entry, giving its path as listed.',
+            files_unpacked: archive,
           }
         : {}),
       ...(unit === 'sheet'
@@ -181,7 +197,8 @@ export function readTools(kit: ToolKit): AgentTool[] {
         "the provider's hash and recorded in the chain-of-custody log. Returns an evidence_id plus the text of the first " +
         'pages. Use read_pages with next_start_page to continue. If the question is what documents a long PDF holds or where each ' +
         'begins (a volume of exhibits), call find_document_parts on it instead of reading it page by page. Text is read from PDF, Word (DOCX and DOC, with notes, headers, comments, tracked changes and hidden text), spreadsheets (XLSX, XLS, ' +
-        'ODS; one sheet per unit) and plain-text files; ' +
+        'ODS; one sheet per unit) and plain-text files; a ZIP archive reads as the list of the files in it, each unpacked ' +
+        'as a document of its own that open_archive_entry opens; ' +
         'photographs and scans of documents are read by OCR on this computer, and so is the writing visible in a video ' +
         '(a screen recording, a filmed document), sampled frame by frame. A table on a page read by OCR is written as a Markdown table, found from where its words sit. What is said in a sound recording or a video is ' +
         'read only after transcribe_speech has written it out. A file whose text cannot be read (an unknown ' +
@@ -251,6 +268,50 @@ export function readTools(kit: ToolKit): AgentTool[] {
             sha256: unpacked.sha256,
             size: unpacked.size,
             attached_to: email.name,
+            text_unavailable: errorText(err),
+          };
+        }
+      },
+    ),
+
+    defineTool(
+      'open_archive_entry',
+      'Read a file inside a ZIP archive. The archive is opened with open_document (or read_pages) like any file, and its ' +
+        'text lists the files in it; each one that could be was unpacked byte for byte as a document of its own, linked to ' +
+        "the archive, with its own evidence_id and SHA-256. entry is the file's path inside the archive as the listing " +
+        'gives it ("Contracts/lease.pdf"), or its file name when only one file has that name. The file is read like any ' +
+        'document (a PDF, a spreadsheet, an email, another archive). A file the listing says was not unpacked cannot be opened.',
+      z.object({ evidence_id: z.string(), entry: z.string().min(1) }),
+      async ({ evidence_id, entry }) => {
+        const archive = await open(evidence_id, 'open_archive_entry');
+        if (!evidence.isArchive(archive)) throw new Error(`"${archive.name}" is not a ZIP archive.`);
+        // Reading the archive is what unpacks its files; one read before is not read again.
+        await evidence.text(archive);
+        const wanted = entry.trim().replace(/\\/g, '/');
+        const files = evidence.entriesOf(archive);
+        let found = files.find((e) => e.derivedFrom!.part === wanted) ?? files.find((e) => e.name === wanted);
+        if (!found) {
+          const named = files.filter((e) => path.posix.basename(e.name).toLowerCase() === wanted.toLowerCase());
+          if (named.length > 1)
+            throw new Error(
+              `Several files in "${archive.name}" are named "${wanted}"; give the path of one: ${named.map((e) => e.derivedFrom!.part).join('; ')}.`,
+            );
+          found = named[0];
+        }
+        if (!found)
+          throw new Error(
+            `"${archive.name}" has no unpacked file "${wanted}". Read the archive's listing with read_pages: it gives each ` +
+              "file's path, and says why a file was not unpacked.",
+          );
+        try {
+          return await renderPages(found.id, 1, 'open_archive_entry');
+        } catch (err) {
+          return {
+            evidence_id: found.id,
+            name: found.name,
+            sha256: found.sha256,
+            size: found.size,
+            in_archive: archive.name,
             text_unavailable: errorText(err),
           };
         }

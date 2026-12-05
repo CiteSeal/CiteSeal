@@ -225,6 +225,9 @@ export function reviewTableMethods(
       if (docs.length === 0 && (input.citations.length > 0 || !notStated)) {
         const source = project.sources.find((s) => s.id === row.sourceId);
         if (!source) throw new Error("This file's folder is no longer part of the project, so it cannot be opened.");
+        // A file from an archive has no place in a folder: it is on record from the moment its archive was read.
+        if (row.fileRef.startsWith('derived:'))
+          throw new Error('This file was unpacked from an archive that is not on record here. Open the archive first.');
         await evidence.acquire({
           projectId: project.id,
           source,

@@ -27,8 +27,8 @@ On December 3, 2026 the three items under **Now**, and cite-checking, the second
 wrote to whom, findings as Excel, and the gaps left in review tables and the chronology were built. Everything else
 below is tabled until it is taken up again:
 
-- reading Outlook data files (PST), ZIP archives, older PowerPoint files (.ppt) and chat exports (Slack, Teams,
-  WhatsApp);
+- reading Outlook data files (PST), older PowerPoint files (.ppt) and chat exports (Slack, Teams, WhatsApp) (ZIP
+  archives were built on December 5, 2026);
 - languages other than English; first-pass coding with measured accuracy; reusable instructions;
 - the assistant saving a document as Word, and captured frames in the exports;
 - a quality-check step and batches in review (rows can be given to teammates);
@@ -96,7 +96,7 @@ Read the file types that are acquired but not read today
 - email containers: PST, MBOX and MSG (MBOX and MSG read since December 3, 2026);
 - spreadsheets: XLSX (forensic accountants cannot work without them);
 - older Office formats: .doc, .xls, .ppt (.doc and .xls read since December 3, 2026);
-- ZIP archives;
+- ZIP archives (read since December 5, 2026);
 - chat exports (Slack, Teams, WhatsApp).
 
 With email come threading, attachment families (an email and its attachments as one unit) and de-duplication.
@@ -108,6 +108,15 @@ rebuilt from the text and labeled so, each quotation still checked against the t
 to PDF from Outlook or Gmail found in its text (counted in who wrote to whom; the PDF opens as its pages). **Who wrote to whom built the same day** (manual,
 [chapter 8](manual/08-people.md#who-wrote-to-whom)): every message counted once with each place it was found, by people
 (matched to the who's who) and by conversation, with dates read in the main European languages. Still open: PST.
+
+**ZIP archives built on December 5, 2026** (manual, [chapter 14](manual/14-file-types.md#zip-archives)): a .zip reads
+as the list of its files (path, size, date, and why any file is not unpacked); each file is unpacked byte for byte when
+the archive is read, as a document of its own linked to the archive (`derivedFrom.method = 'archive-entry'`), with its
+own fingerprint and audit entry, searched, listed under the archive on the Files tab, labeled, a row of a review table,
+and opened by the assistant (`open_archive_entry`); taken from the archive again when its copy is missing, never saved a
+second time beside the originals. Limits: 200 MB a file, 5,000 files and 2 GB an archive, three archives deep; files
+protected by a password, the clutter a Mac adds and damaged files listed with the reason. Still open: other archive
+kinds (.rar, .7z, .tar), password-protected ZIPs, PST, .ppt and chat exports.
 
 - **Who has it:** every eDiscovery platform (Relativity, Everlaw, DISCO, Reveal, Logikcull), Nuix, Intella.
 - **Notes:** each item unpacked from a container needs its own evidence record pointing at the container, the way OCR

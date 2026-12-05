@@ -107,6 +107,10 @@ export function createMeaningIndex(deps: {
         out.set(rec.id, { version: `sha ${rec.sha256}`, pages: () => textOf(rec, true) });
       else if (method === 'email-attachment')
         out.set(rec.id, { version: `sha ${rec.sha256}`, pages: () => textOf(rec, false) });
+      // A file from an archive is in the search index as a file of its own once read; one read only by being opened
+      // is covered by the text kept beside it.
+      else if (method === 'archive-entry' && !out.has(rec.id))
+        out.set(rec.id, { version: `sha ${rec.sha256}`, pages: () => textOf(rec, false) });
     }
     return out;
   };

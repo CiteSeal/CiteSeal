@@ -23,6 +23,7 @@ import {
   tableFields,
 } from '../../reviewTables';
 import { fileKey } from '../../fileindex';
+import { isArchiveEntry, standsAlone } from '../../../shared/parts';
 import { DERIVED_FOLDER } from '../../connectors/derived';
 import { OutOfScopeError } from '../../evidence';
 import { now, newId } from '../../util';
@@ -53,6 +54,16 @@ const folderList = z
   .optional()
   .describe('Folders whose every file, in every folder inside them too, becomes a row.');
 
+/** Files unpacked from ZIP archives, which no folder lists: by the evidence_id each was given. */
+const archiveFileList = z
+  .array(z.string())
+  .max(1000)
+  .optional()
+  .describe(
+    'Files unpacked from ZIP archives, by the evidence_id open_archive_entry gave each. Each is a row of its own; ' +
+      'the archive itself, given in files, is a row whose document is its list of files.',
+  );
+
 /** The most files a folder given to a table may hold; more is a sign the wrong folder was named. */
 const MAX_FOLDER_FILES = 5000;
 
@@ -67,12 +78,22 @@ export function reviewTableTools(kit: ToolKit): AgentTool[] {
   const rowsFrom = async (
     files: { source_id: string; file_id: string }[] = [],
     folders: { source_id: string; folder_id?: string }[] = [],
+    archived: string[] = [],
   ): Promise<Map<string, ReviewRow>> => {
     const out = new Map<string, ReviewRow>();
     const add = (sourceId: string, e: { ref: string; name: string; path: string }) => {
       const key = fileKey(sourceId, e.ref);
       out.set(key, { key, sourceId, fileRef: e.ref, name: e.name, path: e.path });
     };
+    for (const id of archived) {
+      const rec = store.db.evidence.find((e) => e.id === id && e.projectId === project.id);
+      if (!rec || !isArchiveEntry(rec))
+        throw new Error(
+          `${id} is not a file unpacked from an archive. Give files in folders by source_id and file_id in files.`,
+        );
+      const row = rowOfDocument(store, rec);
+      if (row) out.set(row.key, row);
+    }
     for (const f of files) {
       const { sourceId, entry } = await kit.fileIn(f.source_id, f.file_id);
       add(sourceId, entry);
@@ -158,7 +179,8 @@ export function reviewTableTools(kit: ToolKit): AgentTool[] {
         // Each file's newest version on record, found in one pass over the documents, not one for every row.
         const newest = new Map<string, (typeof store.db.evidence)[number]>();
         for (const e of store.db.evidence) {
-          if (e.projectId !== project.id || e.derivedFrom) continue;
+          // A file from an archive is a row of its own, on record from when its archive was read.
+          if (e.projectId !== project.id || !standsAlone(e)) continue;
           const key = fileKey(e.sourceId, e.fileRef);
           const held = newest.get(key);
           if (!held || e.acquiredAt.localeCompare(held.acquiredAt) > 0) newest.set(key, e);
@@ -347,7 +369,7 @@ export function reviewTableTools(kit: ToolKit): AgentTool[] {
       'Set up a new review table, when the reviewer asks for one or agrees to your suggestion of one: the same questions ' +
         'asked of many files, one row per file and one column per question. Give each question a short heading, the ' +
         'question as a reviewer would ask it of one document, and the form of its answer. Give the files by source_id ' +
-        'and file_id, or whole folders; nothing need be opened. The table is made empty: fill it afterwards with ' +
+        'and file_id, or whole folders; nothing need be opened. Files unpacked from ZIP archives go in archive_files. The table is made empty: fill it afterwards with ' +
         'answer_review_cell, or hand rows to helpers. Read the existing tables with read_review_table first, and do not ' +
         'make a second table for the same questions. A reviewer can change the table on the Review tab.',
       z.object({
@@ -373,8 +395,9 @@ export function reviewTableTools(kit: ToolKit): AgentTool[] {
           .max(40),
         files: fileList,
         folders: folderList,
+        archive_files: archiveFileList,
       }),
-      async ({ name, questions, files, folders }) => {
+      async ({ name, questions, files, folders, archive_files }) => {
         const same = store.db.reviewTables.find(
           (t) => t.projectId === project.id && t.name.trim().toLowerCase() === name.trim().toLowerCase(),
         );
@@ -382,7 +405,7 @@ export function reviewTableTools(kit: ToolKit): AgentTool[] {
           throw new Error(
             `This project already has a table named "${same.name}" (${same.id}). Use it, or give the new one another name.`,
           );
-        const listed = await rowsFrom(files, folders);
+        const listed = await rowsFrom(files, folders, archive_files);
         const at = now();
         const table: ReviewTable = {
           id: newId('tbl'),
@@ -428,12 +451,14 @@ export function reviewTableTools(kit: ToolKit): AgentTool[] {
       'add_review_rows',
       'Add files to a review table as new rows, when the reviewer asks for files to be added (for example ' +
         '"every contract in the Leases folder"). Give files by source_id and file_id, or whole folders; nothing ' +
-        'need be opened. Rows already in the table are left as they are.',
-      z.object({ table_id: z.string(), files: fileList, folders: folderList }),
-      async ({ table_id, files, folders }) => {
+        'need be opened. A file unpacked from a ZIP archive is added by its evidence_id in archive_files. Rows already ' +
+        'in the table are left as they are.',
+      z.object({ table_id: z.string(), files: fileList, folders: folderList, archive_files: archiveFileList }),
+      async ({ table_id, files, folders, archive_files }) => {
         const table = tableById(store, table_id, project.id);
-        if (!files?.length && !folders?.length) throw new Error('Name the files or the folders to add.');
-        const listed = await rowsFrom(files, folders);
+        if (!files?.length && !folders?.length && !archive_files?.length)
+          throw new Error('Name the files or the folders to add.');
+        const listed = await rowsFrom(files, folders, archive_files);
         const fresh = [...listed.keys()].filter((k) => !table.rows.some((r) => r.key === k));
         if (fresh.length === 0) return { added: 0, note: 'Every one of these files is already a row.' };
         const next = tableFields(

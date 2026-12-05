@@ -68,6 +68,7 @@ const ORDER = [
   'amend_chronology_event',
   'amend_person',
   'withdraw_entry',
+  'open_archive_entry',
 ];
 
 /** Everything the assistant can do in one session of one project. The tools themselves are in tools/, by what they are for. */

@@ -73,11 +73,16 @@ export function projectMethods(
     uploadsSource,
   } = ctx.storage;
   const { batchFor } = ctx.transcripts;
-  /** A part cut from a file, by the key it is a file by: it can be labeled and linked though no folder lists it. */
+  /**
+   * A part cut from a file, or a file unpacked from an archive, by the key it is a file by: it can be labeled and linked
+   * though no folder lists it.
+   */
   const partByKey = (projectId: string, key: string) =>
     db.evidence.find(
       (e) =>
-        e.projectId === projectId && e.derivedFrom?.method === 'split-pdf' && fileKey(e.sourceId, e.fileRef) === key,
+        e.projectId === projectId &&
+        (e.derivedFrom?.method === 'split-pdf' || e.derivedFrom?.method === 'archive-entry') &&
+        fileKey(e.sourceId, e.fileRef) === key,
     );
   /**
    * A folder was added to the project or taken out: its files are listed again from the folders themselves, not from

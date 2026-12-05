@@ -86,6 +86,9 @@ is drawn as you scroll: the first 100 documents at once, more as you near the en
 
 The **Documents** part of the dialog lists every file in the project's folders, opened or not: the same files the Files
 tab lists. They are grouped by folder, the files at the top of the project's folder first, then each folder inside it.
+The files unpacked from a ZIP archive that has been read are listed too, each a row of its own, grouped under the
+archive's name as if it were a folder (see [chapter 14](14-file-types.md#zip-archives)). An archive not yet read lists
+only itself; its row's document is the list of the files in it.
 
 ![The documents of a review table: every file in the project's folders, grouped by folder, with a checkbox on each folder that chooses all of its files](../screens/review-table-documents.png)
 

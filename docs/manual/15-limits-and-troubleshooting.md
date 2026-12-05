@@ -7,10 +7,14 @@
 - **Tell speakers apart, or hear anything but speech.** A speech transcript (see
   [chapter 14](14-file-types.md#speech-in-recordings-and-video)) writes out what is said and when, not who said it,
   and nothing about tone, music or other sounds. It can mishear, so the recording stays the evidence.
-- **Read Outlook data files (.pst, .ost), chat exports, archives, older PowerPoint files** (.ppt) **or OpenDocument
-  text and presentations.** They
-  are acquired and given a fingerprint, but not read. Spreadsheets, Excel's and OpenDocument's, are read (see
-  [chapter 14](14-file-types.md#spreadsheets)).
+- **Read Outlook data files (.pst, .ost), chat exports, older PowerPoint files** (.ppt), **OpenDocument text and
+  presentations, or archives other than ZIP** (.rar, .7z, .tar). They are acquired and given a fingerprint, but not
+  read. Spreadsheets, Excel's and OpenDocument's, are read (see [chapter 14](14-file-types.md#spreadsheets)), and so
+  are ZIP archives (see [chapter 14](14-file-types.md#zip-archives)).
+- **Unpack everything in a ZIP archive.** A file protected by a password, one over 200 MB, the files after the first
+  5,000 or past 2 GB unpacked from one archive in all, the clutter a Mac adds, and a damaged file are listed but not
+  unpacked, each with the reason. An archive inside three others is listed but not unpacked. An archive split across
+  several files is not read (see [chapter 14](14-file-types.md#what-is-not-unpacked)).
 - **Tell whether a quoted email is what was sent.** The earlier messages of a thread are rebuilt from the text of the
   email that quotes them (see [chapter 14](14-file-types.md#threads)). It counts a message once wherever it is found,
   by its sender, date, subject and opening words; two copies that differ in those are counted apart.
