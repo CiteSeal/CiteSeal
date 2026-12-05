@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { meaningCovers } from '../src/main/agent/tools/browse';
 import { AuditLog } from '../src/main/audit';
 import { EvidenceStore } from '../src/main/evidence';
 import { createFullText } from '../src/main/fullText';
@@ -150,5 +151,18 @@ describe('search by meaning', () => {
     expect(await index.search('p1', 'key')).toBeNull();
     index.clear();
     expect(index.status().passages).toBe(0);
+  });
+});
+
+describe('what the assistant is told search by meaning covers', () => {
+  it('says when every document is covered, and warns while some are not yet', () => {
+    expect(meaningCovers({ documents: 242, total: 242, working: false })).toBe(
+      'All 242 documents with readable text are searchable by meaning.',
+    );
+    const partial = meaningCovers({ documents: 131, total: 242, working: true });
+    expect(partial).toMatch(/^131 of 242 documents/);
+    expect(partial).toContain('may just not have been reached');
+    // A new document being worked through still counts as not covered.
+    expect(meaningCovers({ documents: 242, total: 242, working: true })).toMatch(/still being worked through/);
   });
 });

@@ -7,6 +7,19 @@ import { copyMarks, TEXT_COPY_NOTE } from '../../textCopies';
 import { type AgentTool, defineTool, type ToolKit } from './define';
 
 // Finding files: the project's folders, what is in them, and search within one source or across the project.
+/**
+ * What search by meaning covered, for the assistant: while documents are still being worked through, a page not
+ * found by meaning may simply not have been reached yet.
+ */
+export function meaningCovers(c: { documents: number; total: number; working: boolean }): string {
+  if (c.documents >= c.total && !c.working)
+    return `All ${c.total} documents with readable text are searchable by meaning.`;
+  return (
+    `${c.documents} of ${c.total} documents with readable text are searchable by meaning so far; the rest are still ` +
+    'being worked through, so a page that is not near_in_meaning may just not have been reached. Search again later, or by the words.'
+  );
+}
+
 export function browseTools(kit: ToolKit): AgentTool[] {
   const { ctx, project, agentActor, sourceById } = kit;
   /** Each listed file with what it is a plain-text copy of, or its copy, when the app has found one (see textCopies.ts). */
@@ -180,7 +193,7 @@ export function browseTools(kit: ToolKit): AgentTool[] {
                   : {}),
               }
             : {}),
-          // Search by meaning, where it is on: pages that may say this in other words.
+          // Search by meaning, where it is on: pages that may say this in other words, and how much it covers yet.
           ...(r.meaning?.length
             ? {
                 near_in_meaning: r.meaning.map((h) => ({
@@ -195,6 +208,7 @@ export function browseTools(kit: ToolKit): AgentTool[] {
                   'Read the page with read_pages before saying what it says or quoting it.',
               }
             : {}),
+          ...(r.meaningCoverage ? { near_in_meaning_covers: meaningCovers(r.meaningCoverage) } : {}),
           ...(r.providers.length > 0
             ? {
                 cloud_sources: r.providers.map((p) => ({
