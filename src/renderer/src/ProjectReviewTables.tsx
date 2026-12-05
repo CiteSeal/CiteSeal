@@ -30,7 +30,7 @@ import { CitationQuote } from './ProjectFindings';
 import { ExportChoices } from './ProjectMenu';
 import { useDrawMore, useLoader } from './useLoader';
 import { memberName } from './derived';
-import { ConfirmButton, count, Empty, errorText, Field, fmtDate, Icon, Loading, Modal, SealCheck } from './ui';
+import { Busy, ConfirmButton, count, Empty, errorText, Field, fmtDate, Icon, Loading, Modal, SealCheck } from './ui';
 import { Picker } from './Picker';
 
 // The Review tab (review tables): documents as rows, questions as columns, and in each cell one document's answer with the
@@ -1136,7 +1136,9 @@ function AnswerForm({
           Cancel
         </button>
         <button className="primary" type="submit" disabled={busy}>
-          {busy ? 'Checking…' : 'Save answer'}
+          <Busy on={busy} label="Checking…">
+            Save answer
+          </Busy>
         </button>
       </div>
     </form>
@@ -1480,7 +1482,7 @@ function TableForm({
           {table && (
             <ConfirmButton
               className="danger-text"
-              label="Delete table"
+              label="Delete table…"
               title={`Delete “${table.name}”?`}
               confirm="Delete table"
               onConfirm={async () => {

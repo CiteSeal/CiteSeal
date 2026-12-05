@@ -47,7 +47,7 @@ export function ExportSaved({
       <div className="row end">
         <button onClick={() => void ctx.act(() => api.showExportedFile(saved.file))}>Show in folder</button>
         <button className="primary" autoFocus onClick={onClose}>
-          Done
+          Close
         </button>
       </div>
     </Modal>

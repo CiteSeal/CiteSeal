@@ -93,7 +93,7 @@ under the file.
   rather than reading every document. It holds only the newest version read of each file and drops files gone from
   the folders. It holds the text of every document read, so it is a copy of their content kept even when
   [**Keep a sealed copy of every document opened**](12-audit-evidence-and-export.md#no-copies-are-kept-unless-you-ask)
-  (Settings › Cloud storage) is off. **Delete the search text** under the results removes it; the next search or automated check
+  (Settings › Cloud storage) is off. **Delete the search text…** under the results removes it; the next search or automated check
   rebuilds it.
 - **Folders on this computer are read when added, and on the first search.** A folder on this computer is read when
   you add it, by the automated check that runs then. If that has not happened, the first search reads every file in

@@ -14,7 +14,7 @@ import { CLOUD_LABEL } from '../../shared/types';
 import { termPattern } from '../../shared/searchTerms';
 import { api } from './api';
 import type { Ctx } from './App';
-import { ConfirmButton, count, errorText, fmtDate, Icon, fmtSize, SealTrace, StatusBadge, warnFailed } from './ui';
+import { Busy, ConfirmButton, count, errorText, fmtDate, Icon, fmtSize, StatusBadge, warnFailed } from './ui';
 import { type FilesProps, FileName, Marked } from './filesShared';
 import { pagesText } from './reviewParts';
 
@@ -205,9 +205,10 @@ export function FileSearch({
               aria-label="Search all documents"
               autoFocus
             />
-            <button className="primary" aria-busy={busy} disabled={busy || !query.trim()}>
-              {busy && <SealTrace size={13} />}
-              {busy ? (first ? 'Reading every document…' : 'Searching…') : 'Search'}
+            <button className="primary" disabled={busy || !query.trim()}>
+              <Busy on={busy} label={first ? 'Reading every document…' : 'Searching…'}>
+                Search
+              </Busy>
             </button>
           </form>,
           slot,
@@ -479,7 +480,7 @@ export function FileSearch({
                           · {pagesText(h.partOf.from, h.partOf.to).toLowerCase()} of {h.partOf.name}
                         </span>
                       )}
-                      {h.ocr && <span className="badge status-proposed keep-case">read by OCR</span>}
+                      {h.ocr && <span className="badge warn keep-case">read by OCR</span>}
                     </span>
                     <span className="hit-text">
                       <Marked text={h.snippet} terms={result.terms} />
@@ -510,7 +511,12 @@ export function FileSearch({
                             · {pagesText(h.partOf.from, h.partOf.to).toLowerCase()} of {h.partOf.name}
                           </span>
                         )}
-                        <span className="badge keep-case meaning-score" title="How near in meaning, from 0 to 100">
+                        <span
+                          className="badge keep-case meaning-score"
+                          title="How near in meaning, from 0 to 100"
+                          data-note="How near in meaning, from 0 to 100"
+                          tabIndex={0}
+                        >
                           {Math.round(h.score * 100)}% near
                         </span>
                       </span>
@@ -592,7 +598,7 @@ export function FileSearch({
           {!readOnly && (
             <ConfirmButton
               className="link"
-              label="Delete the search text"
+              label="Delete the search text…"
               title="Delete the search text?"
               confirm="Delete the search text"
               onConfirm={async () => {

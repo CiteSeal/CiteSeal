@@ -3,7 +3,7 @@ import { CLOUD_LABEL, type CloudProvider, type Project, type RelocatePlan, type 
 import { api } from './api';
 import type { Ctx } from './App';
 import { describeChoice, FolderBrowser, type FolderChoice } from './Folders';
-import { count, errorText, Icon, Modal, SealCheck, SealTrace } from './ui';
+import { Busy, count, errorText, Icon, Modal, SealCheck, SealTrace } from './ui';
 
 // A cloud folder whose documents are now somewhere else: moved within the same account, or the account is
 // no longer connected on this computer. The reviewer chooses where the folder is now; each document on
@@ -190,7 +190,11 @@ export function RelocateDialog({
                 )}
               </div>
             )}
-            {error && <div className="error">{error}</div>}
+            {error && (
+              <div className="banner bad" role="alert">
+                {error}
+              </div>
+            )}
             <div className="row end">
               <button onClick={onClose} disabled={busy === 'applying'}>
                 Cancel
@@ -201,7 +205,9 @@ export function RelocateDialog({
                 </button>
               )}
               <button onClick={() => void check()} disabled={busy !== null || !choice}>
-                {busy === 'checking' ? 'Checking fingerprints…' : current ? 'Check again' : 'Check the documents'}
+                <Busy on={busy === 'checking'} label="Checking fingerprints…">
+                  {current ? 'Check again' : 'Check the documents'}
+                </Busy>
               </button>
               <button
                 className="primary"
@@ -210,7 +216,9 @@ export function RelocateDialog({
                 }
                 onClick={() => void apply()}
               >
-                {busy === 'applying' ? 'Re-pointing…' : 'Point the folder here'}
+                <Busy on={busy === 'applying'} label="Re-pointing…">
+                  Point the folder here
+                </Busy>
               </button>
             </div>
           </>

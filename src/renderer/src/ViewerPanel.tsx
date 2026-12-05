@@ -20,7 +20,7 @@ import { Field, fmtDate, Icon, Loading, shortHash } from './ui';
 import { sayDate } from './filesShared';
 import { draftInput, draftReady, EMPTY_DRAFT, type FactDraft, FactFields } from './FactFields';
 import { Picker } from './Picker';
-import { Marked } from './FileFilter';
+import { FileCombo } from './FileFilter';
 
 /** A frame's point is yellow until it is given a color. */
 const colorOf = (n: { color?: HighlightColor }): HighlightColor => n.color ?? 'yellow';
@@ -294,10 +294,7 @@ export function LinkForm(props: {
 }) {
   const [files, setFiles] = useState<FileNote[] | null>(null);
   const [relation, setRelation] = useState('');
-  const [query, setQuery] = useState('');
-  const [picked, setPicked] = useState<FileNote | null>(null);
-  const [open, setOpen] = useState(false);
-  const [at, setAt] = useState(0);
+  const [pickedKey, setPickedKey] = useState('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const load = useRef(props.files);
@@ -310,16 +307,7 @@ export function LinkForm(props: {
       gone = true;
     };
   }, []);
-  const q = query.trim().toLowerCase();
-  const matching =
-    open && !picked && files
-      ? files.filter((f) => `${f.name} ${f.title ?? ''} ${f.path}`.toLowerCase().includes(q))
-      : [];
-  const offered = matching.slice(0, 8);
-  const choose = (f: FileNote) => {
-    setPicked(f);
-    setOpen(false);
-  };
+  const picked = files?.find((f) => f.key === pickedKey) ?? null;
   /** The common wordings that hold what is typed so far, offered while the relation box has the keyboard. */
   const [wording, setWording] = useState(false);
   const [wordAt, setWordAt] = useState(-1);
@@ -406,73 +394,23 @@ export function LinkForm(props: {
         </div>
       </Field>
       <Field label="The other file">
-        <div className="mention-box">
-          <input
-            id="link-file"
-            value={picked ? picked.name : query}
-            placeholder={files === null ? "Listing the project's files…" : 'Name, title or folder'}
-            autoComplete="off"
-            role="combobox"
-            aria-autocomplete="list"
-            aria-expanded={offered.length > 0}
-            aria-controls="link-file-list"
-            aria-activedescendant={offered[at] ? `link-file-list-${at}` : undefined}
-            onChange={(e) => {
-              setPicked(null);
-              setQuery(e.target.value);
-              setOpen(true);
-              setAt(0);
-            }}
-            onFocus={() => setOpen(true)}
-            onBlur={() => setOpen(false)}
-            onKeyDown={(e) => {
-              if (offered.length === 0) return;
-              if (e.key === 'ArrowDown') setAt((i) => (i + 1) % offered.length);
-              else if (e.key === 'ArrowUp') setAt((i) => (i - 1 + offered.length) % offered.length);
-              else if (e.key === 'Enter') choose(offered[at]);
-              else if (e.key === 'Escape') setOpen(false);
-              else return;
-              e.preventDefault();
-              e.stopPropagation();
-            }}
-          />
-          {offered.length > 0 && (
-            <ul className="mention-list" id="link-file-list" role="listbox" aria-label="Files to link to">
-              {offered.map((f, i) => (
-                // Chosen on mouse-down so the box keeps the keyboard and is not treated as left.
-                <li
-                  key={f.key}
-                  id={`link-file-list-${i}`}
-                  role="option"
-                  aria-selected={i === at}
-                  className={i === at ? 'on' : ''}
-                  onMouseDown={(e) => {
-                    e.preventDefault();
-                    choose(f);
-                  }}
-                  onMouseEnter={() => setAt(i)}
-                >
-                  <span>
-                    <Marked text={f.name} query={query.trim()} />
-                  </span>
-                  <span className="muted small">{f.title ? `${f.title} · ${f.path}` : f.path}</span>
-                </li>
-              ))}
-              {matching.length > offered.length && (
-                <li className="muted small list-more" role="presentation">
-                  {matching.length - offered.length} more. Type more of the name to narrow them.
-                </li>
-              )}
-            </ul>
-          )}
-          {open && !picked && files !== null && matching.length === 0 && (
-            <div className="mention-list muted small" role="status">
-              {files.length === 0
-                ? 'The project has no other file to link to.'
-                : 'No file in this project has that in its name, title or folder.'}
-            </div>
-          )}
-        </div>
+        <FileCombo
+          id="link-file"
+          label="The other file"
+          files={(files ?? []).map((f) => ({
+            id: f.key,
+            name: f.name,
+            words: `${f.title ?? ''} ${f.path}`,
+            detail: f.title ? `${f.title} · ${f.path}` : f.path,
+          }))}
+          value={pickedKey}
+          onChange={setPickedKey}
+          placeholder={files === null ? "Listing the project's files…" : 'Name, title or folder'}
+          disabled={files === null}
+          listLabel="Files to link to"
+          noMatch="No file in this project has that in its name, title or folder."
+          none="The project has no other file to link to."
+        />
       </Field>
       <Field label="Grounds (optional)">
         <textarea

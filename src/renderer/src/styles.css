@@ -861,18 +861,22 @@ h2.display {
   color: var(--muted);
   text-transform: lowercase;
 }
+.badge.bad,
 .badge.sev-high,
 .badge.status-rejected {
   color: var(--bad);
   border-color: var(--bad-line);
   background: var(--bad-soft);
 }
+.badge.warn,
 .badge.sev-medium,
 .badge.status-proposed {
   color: var(--warn);
   border-color: var(--warn-line);
   background: var(--warn-soft);
 }
+/* A status says where a finding, fact or person stands; good, warn and bad are the same colors for anything else. */
+.badge.good,
 .badge.status-confirmed {
   color: var(--good);
   border-color: var(--good-line);
@@ -3011,6 +3015,32 @@ input,
 textarea {
   caret-color: var(--accent);
 }
+/* A badge that explains itself when pointed at says the same to the keyboard: Tab reaches it, and the note shows. */
+.badge[data-note] {
+  position: relative;
+}
+.badge[data-note]:focus-visible::after {
+  content: attr(data-note);
+  position: absolute;
+  z-index: 60;
+  top: calc(100% + 6px);
+  left: 0;
+  width: max-content;
+  max-width: 280px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--panel);
+  box-shadow: var(--shadow-pop);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.4;
+  text-transform: none;
+  letter-spacing: 0;
+  white-space: normal;
+  text-align: left;
+}
 .badge.keep-case {
   text-transform: none;
 }
@@ -3303,33 +3333,10 @@ textarea {
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
-.seg {
-  display: inline-flex;
-  padding: 2px;
-  gap: 2px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-md);
-  background: var(--bg);
-}
-.seg button {
-  border: none;
-  background: none;
-  min-height: 26px;
-  padding: 0 10px;
-  border-radius: var(--r-sm);
-  font-size: 13px;
-  color: var(--muted);
-}
-.seg button.on {
-  background: var(--panel);
-  color: var(--text);
-  font-weight: 600;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
-}
-.seg-full {
+.segmented.full {
   display: flex;
 }
-.seg-full button {
+.segmented.full button {
   flex: 1;
 }
 .filter-panel {
@@ -4583,8 +4590,9 @@ button.sheet-ref:focus-visible {
   cursor: pointer;
   overflow-wrap: anywhere;
 }
+/* The row the keyboard or pointer is on, in every list to choose from: the same quiet ground. */
 .mention-list li.on {
-  background: var(--accent-soft);
+  background: var(--hover);
 }
 div.mention-list {
   padding: 9px 11px;
@@ -5395,7 +5403,7 @@ kbd {
   flex: none;
 }
 .palette-row.active {
-  background: var(--accent-soft);
+  background: var(--hover);
 }
 .palette-row.active .icon {
   color: var(--accent);
@@ -6198,13 +6206,15 @@ button.transcribe {
 .audit-file.set > .icon {
   color: var(--accent);
 }
-.audit-file input {
+.file-combo input {
   width: 100%;
-  padding-left: 30px;
   padding-right: 30px;
   text-overflow: ellipsis;
 }
-.audit-file-clear {
+.audit-file input {
+  padding-left: 30px;
+}
+.combo-clear {
   position: absolute;
   right: 4px;
   top: 50%;
@@ -6222,12 +6232,6 @@ button.transcribe {
 .audit-file .mention-list li > .muted {
   flex: none;
   font-variant-numeric: tabular-nums;
-}
-.mention-list mark,
-.palette-title mark {
-  background: none;
-  color: var(--accent);
-  font-weight: 600;
 }
 .mention-list li.list-more {
   cursor: default;
@@ -7736,7 +7740,7 @@ body.resizing-split * {
   min-width: 72px;
   text-align: right;
 }
-.team-row input.switch {
+input.switch {
   appearance: none;
   min-height: auto;
   position: relative;
@@ -7753,7 +7757,7 @@ body.resizing-split * {
   transition: background-color 0.2s ease-out;
   flex: none;
 }
-.team-row input.switch::after {
+input.switch::after {
   content: '';
   position: absolute;
   top: 2px;
@@ -7765,21 +7769,21 @@ body.resizing-split * {
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
   transition: transform 0.2s ease-out;
 }
-.team-row input.switch:checked {
+input.switch:checked {
   background: var(--accent);
 }
-.team-row input.switch:checked::after {
+input.switch:checked::after {
   transform: translateX(14px);
   background: #fff;
 }
-.team-row input.switch:disabled {
+input.switch:disabled {
   opacity: 0.55;
   cursor: default;
 }
-.team-row input.switch:focus {
+input.switch:focus {
   box-shadow: none;
 }
-.team-row input.switch:focus-visible {
+input.switch:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -7795,8 +7799,8 @@ body.resizing-split * {
 }
 @media (prefers-reduced-motion: reduce) {
   .team-avatar,
-  .team-row input.switch,
-  .team-row input.switch::after {
+  input.switch,
+  input.switch::after {
     transition: none;
   }
   .team-row.in .team-avatar {
@@ -7935,18 +7939,18 @@ body.resizing-split * {
   gap: 6px;
 }
 .busy-line .seal-trace path,
-button[aria-busy='true'] .seal-trace path {
+.busy-label .seal-trace path {
   stroke-width: 1.6;
 }
-button[aria-busy='true'] {
+.busy-label {
   display: inline-flex;
   align-items: center;
   gap: 7px;
 }
-button.primary[aria-busy='true'] .seal-trace-base {
+button.primary .busy-label .seal-trace-base {
   stroke: color-mix(in srgb, currentColor 30%, transparent);
 }
-button.primary[aria-busy='true'] .seal-trace-ink {
+button.primary .busy-label .seal-trace-ink {
   stroke: currentColor;
   fill: currentColor;
 }
@@ -8707,18 +8711,21 @@ mark.hl-ink {
 .more > summary,
 .audit-json-toggle > summary,
 .check-shared > summary,
+.xc-unread > summary,
 details.muted > summary {
   list-style: none;
 }
 .more > summary::-webkit-details-marker,
 .audit-json-toggle > summary::-webkit-details-marker,
 .check-shared > summary::-webkit-details-marker,
+.xc-unread > summary::-webkit-details-marker,
 details.muted > summary::-webkit-details-marker {
   display: none;
 }
 .more > summary::before,
 .audit-json-toggle > summary::before,
 .check-shared > summary::before,
+.xc-unread > summary::before,
 details.muted > summary::before {
   content: '';
   display: inline-block;
@@ -8735,6 +8742,7 @@ details.muted > summary::before {
 .more[open] > summary::before,
 .audit-json-toggle[open] > summary::before,
 .check-shared[open] > summary::before,
+.xc-unread[open] > summary::before,
 details.muted[open] > summary::before {
   transform: rotate(45deg);
 }
@@ -10622,7 +10630,9 @@ details[open] > :not(summary) {
   white-space: nowrap;
 }
 /* The letters typed, where the search found them in the name. */
-.ms-option-name mark {
+.ms-option-name mark,
+.mention-list mark,
+.palette-title mark {
   background: none;
   color: inherit;
   font-weight: 700;

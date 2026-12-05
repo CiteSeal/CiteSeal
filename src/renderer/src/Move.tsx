@@ -5,7 +5,7 @@ import { api } from './api';
 import type { Ctx } from './App';
 import { describeChoice, type FolderChoice, FolderPickerModal } from './Folders';
 import { describeSource } from './Setup';
-import { count, errorText, fmtDate, Icon, Modal } from './ui';
+import { Busy, count, errorText, fmtDate, Icon, Modal } from './ui';
 
 const labelOf = (s: Source) =>
   s.uploads ? 'Files added to this project' : `${CLOUD_LABEL.local} › ${s.localPath ?? 'folder'}`;
@@ -229,7 +229,11 @@ function MoveModal({
             )}
           </div>
         )}
-        {error && <div className="error">{error}</div>}
+        {error && (
+          <div className="banner bad" role="alert">
+            {error}
+          </div>
+        )}
 
         <div className="row end">
           <button onClick={onClose} disabled={busy === 'moving'}>
@@ -237,7 +241,9 @@ function MoveModal({
           </button>
           {local.length > 0 && (
             <button onClick={() => void check()} disabled={busy !== null}>
-              {busy === 'checking' ? 'Checking fingerprints…' : plan ? 'Check again' : 'Check the documents'}
+              <Busy on={busy === 'checking'} label="Checking fingerprints…">
+                {plan ? 'Check again' : 'Check the documents'}
+              </Busy>
             </button>
           )}
           <button
@@ -245,7 +251,9 @@ function MoveModal({
             disabled={busy !== null || (local.length > 0 && !ready)}
             onClick={() => void move()}
           >
-            {busy === 'moving' ? 'Sending the project…' : 'Move to the team'}
+            <Busy on={busy === 'moving'} label="Sending the project…">
+              Move to the team
+            </Busy>
           </button>
         </div>
         <p className="muted small">

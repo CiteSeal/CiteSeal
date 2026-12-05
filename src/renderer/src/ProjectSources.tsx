@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { CLOUD_LABEL, type EvidenceRecord, type Project, type Source } from '../../shared/types';
+import { KeepCopies } from './KeepCopies';
 import { api } from './api';
 import { useLoader } from './useLoader';
 import { basedOnText, derivedKind, hasParent, currentMember, isTextVersion } from './derived';
@@ -25,6 +26,9 @@ import {
 } from './ui';
 
 // The Sources tab: the project's folders, and the documents read from them.
+
+/** A badge's explanation, for the pointer and for the keyboard alike. */
+const note = (text: string) => ({ title: text, 'data-note': text });
 
 export function SourcesTab({
   ctx,
@@ -122,7 +126,7 @@ export function SourcesTab({
             )}
             {!readOnly && !s.uploads && (
               <ConfirmButton
-                label="Remove folder"
+                label="Remove folder…"
                 title="Remove this folder from the project?"
                 confirm="Remove folder"
                 onConfirm={() => ctx.act(() => api.removeSource(project.id, s.id))}
@@ -237,17 +241,20 @@ function EvidenceTab({
     const name = ctx.state.workspace.members.find((m) => m.id === actor.replace(/^agent:/, ''))?.name ?? 'unknown';
     return actor.startsWith('agent:') ? `AI assistant for ${name}` : name;
   };
-  const sort = useSort<EvidenceRecord>({
-    name: (r) => r.name,
-    source: (r) => CLOUD_LABEL[r.provider],
-    sha: (r) => r.sha256,
-    provider: (r) => (r.providerHashVerified === true ? 0 : r.providerHashVerified === null ? 1 : 2),
-    version: (r) => r.version,
-    acquired: (r) => r.acquiredAt,
-    opened: (r) => r.opened?.lastAt,
-    sent: (r) => (r.sentTo ?? []).map((d) => d.profile).join(', '),
-    by: (r) => who(r.acquiredBy),
-  });
+  const sort = useSort<EvidenceRecord>(
+    {
+      name: (r) => r.name,
+      source: (r) => CLOUD_LABEL[r.provider],
+      sha: (r) => r.sha256,
+      provider: (r) => (r.providerHashVerified === true ? 0 : r.providerHashVerified === null ? 1 : 2),
+      version: (r) => r.version,
+      acquired: (r) => r.acquiredAt,
+      opened: (r) => r.opened?.lastAt,
+      sent: (r) => (r.sentTo ?? []).map((d) => d.profile).join(', '),
+      by: (r) => who(r.acquiredBy),
+    },
+    `citeseal:columns:evidence:${project.id}`,
+  );
   if (!records) return <Loading label="Loading documents…" />;
   const conflicts = records.filter((r) => r.hashConflict).length;
   // A derived document is listed directly under the one it was made from.
@@ -280,18 +287,7 @@ function EvidenceTab({
           Check every document against its fingerprint
         </button>
       </div>
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={keep}
-          onChange={(e) => void ctx.act(() => api.saveSettings({ keepCopies: e.target.checked }))}
-        />
-        <span>
-          <strong>Keep a sealed copy of every document opened.</strong> When on, documents opened from now on are saved
-          here, so you can still check them if the original is changed or deleted. When off, only what the assistant
-          quoted is kept.
-        </span>
-      </label>
+      <KeepCopies ctx={ctx} />
       {check && (
         <div className={`banner ${check.failed.length ? 'bad' : 'good'}`} role="status">
           {check.failed.length === 0 && <SealCheck size={20} pressed />}
@@ -352,7 +348,7 @@ function EvidenceTab({
             />
           )}
           <div className="table-scroll">
-            <table className="evidence-table">
+            <table className="evidence-table" ref={sort.table}>
               <thead>
                 <tr>
                   {sort.th('name', 'Document')}
@@ -410,21 +406,22 @@ function EvidenceTab({
                       {shortHash(r.sha256)}
                       {r.hashConflict && (
                         <div>
-                          <span className="badge status-rejected">fingerprint conflict</span>
+                          <span className="badge bad">fingerprint conflict</span>
                         </div>
                       )}
                       {r.kept && <div className="muted small">sealed copy kept</div>}
                     </td>
                     <td>
-                      {r.providerHashVerified === true && <span className="badge status-confirmed">matched</span>}
+                      {r.providerHashVerified === true && <span className="badge good">matched</span>}
                       {r.providerHashVerified === null && !r.derivedFrom && (
                         <span
                           className="badge"
-                          title={
+                          tabIndex={0}
+                          {...note(
                             r.providerHash
                               ? `${r.providerHash.algo} is recorded but not recomputed by this app`
-                              : 'The provider reported no fingerprint'
-                          }
+                              : 'The provider reported no fingerprint',
+                          )}
                         >
                           not checked
                         </span>

@@ -7,7 +7,7 @@ import { api } from './api';
 import type { Ctx } from './App';
 import { CloudSetup, ModelSetup } from './Connect';
 import { ReviewerForm } from './Reviewer';
-import { errorText, Field, Icon, Logo } from './ui';
+import { Busy, errorText, Field, Icon, Logo } from './ui';
 
 /**
  * The first thing a new person sees: who they are, what kind of forensic work they do, whether they work alone or with a team, which
@@ -207,7 +207,9 @@ export function Welcome({ ctx }: { ctx: Ctx }) {
                 </Field>
                 <div className="row end">
                   <button className="primary" disabled={busy || !link.trim()} onClick={() => void join('link')}>
-                    {busy ? 'Joining…' : 'Join the workspace'}
+                    <Busy on={busy} label="Joining…">
+                      Join the workspace
+                    </Busy>
                   </button>
                 </div>
                 <details className="more">

@@ -3,7 +3,7 @@ import type { Communications, MailMessage, MailParty, Project } from '../../shar
 import { api } from './api';
 import type { Ctx } from './App';
 import { PeopleTab } from './ProjectPeople';
-import { Empty, Icon, Loading } from './ui';
+import { FoldMark, Empty, Icon, Loading, Segmented } from './ui';
 import { useLoader } from './useLoader';
 import { initials } from './ViewerEmail';
 
@@ -16,22 +16,15 @@ export function PeopleViews(props: ComponentProps<typeof PeopleTab>) {
   return (
     <div className="people-views">
       <div className="people-views-switch">
-        <span className="segmented" role="group" aria-label="Show">
-          <button
-            className={view === 'who' ? 'active' : ''}
-            aria-pressed={view === 'who'}
-            onClick={() => setView('who')}
-          >
-            Who&rsquo;s who
-          </button>
-          <button
-            className={view === 'mail' ? 'active' : ''}
-            aria-pressed={view === 'mail'}
-            onClick={() => setView('mail')}
-          >
-            Who wrote to whom
-          </button>
-        </span>
+        <Segmented
+          label="Show"
+          options={[
+            ['who', 'Who’s who'],
+            ['mail', 'Who wrote to whom'],
+          ]}
+          value={view}
+          onChange={setView}
+        />
       </div>
       {view === 'who' ? (
         <PeopleTab {...props} />
@@ -201,22 +194,15 @@ export function CommunicationsView({
         another is counted as that email gives it.
       </p>
       <div className="filter-bar">
-        <span className="segmented" role="group" aria-label="Group by">
-          <button
-            className={by === 'people' ? 'active' : ''}
-            aria-pressed={by === 'people'}
-            onClick={() => setBy('people')}
-          >
-            By people
-          </button>
-          <button
-            className={by === 'conversations' ? 'active' : ''}
-            aria-pressed={by === 'conversations'}
-            onClick={() => setBy('conversations')}
-          >
-            By conversation
-          </button>
-        </span>
+        <Segmented
+          label="Group by"
+          options={[
+            ['people', 'By people'],
+            ['conversations', 'By conversation'],
+          ]}
+          value={by}
+          onChange={setBy}
+        />
         <div className="filter-search">
           <Icon name="search" />
           <input
@@ -241,6 +227,7 @@ export function CommunicationsView({
                   aria-expanded={expanded}
                   onClick={() => setOpen(expanded ? null : id)}
                 >
+                  <FoldMark open={expanded} />
                   <Party p={index.party(l.from)} />
                   <span className="mail-arrow" aria-label="wrote to">
                     →
@@ -290,6 +277,7 @@ export function CommunicationsView({
                   aria-expanded={expanded}
                   onClick={() => setOpen(expanded ? null : c.id)}
                 >
+                  <FoldMark open={expanded} />
                   <span className="mail-conv-subject">{c.subject}</span>
                   <span className="mail-faces" aria-hidden>
                     {c.parties.slice(0, 6).map((k) => {

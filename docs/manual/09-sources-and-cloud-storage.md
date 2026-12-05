@@ -109,7 +109,7 @@ own copy of each file it made.
 working and keeps its copies on this computer, and **Settings › Cloud storage** says under the account "Reads your
 files. Connect again to let the app save the copies it makes beside them." If the account uses your organization's own
 registration, first add the write permission to it (see
-[Registering your organization's own app](#registering-your-organizations-own-app)). Then press **Disconnect account**
+[Registering your organization's own app](#registering-your-organizations-own-app)). Then press **Disconnect account…**
 and connect the account again; the waiting copies are saved then.
 
 ### Dropbox and OneDrive: just sign in
@@ -155,7 +155,7 @@ The services' settings pages change; if a step in the app does not match what yo
 ### Connecting
 
 Once you have signed in, the account appears in the list under **Settings › Cloud storage**. You can connect more
-than one storage service. **Disconnect account** deletes the stored sign-in from this computer, after you confirm.
+than one storage service. **Disconnect account…** deletes the stored sign-in from this computer, after you confirm.
 Nothing in the account is changed, and files and evidence already acquired are not affected.
 
 ### What the app can see

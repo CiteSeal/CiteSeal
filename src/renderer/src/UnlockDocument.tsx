@@ -2,7 +2,7 @@
 import { useState, type FormEvent } from 'react';
 import type { EvidenceRecord, Project } from '../../shared/types';
 import { api } from './api';
-import { errorText, Field } from './ui';
+import { Busy, errorText, Field } from './ui';
 
 export function UnlockDocument({
   project,
@@ -52,8 +52,10 @@ export function UnlockDocument({
             disabled={busy}
           />
         </Field>
-        <button type="submit" className="primary" disabled={busy || !password} aria-busy={busy}>
-          {busy ? 'Opening…' : 'Open'}
+        <button type="submit" className="primary" disabled={busy || !password}>
+          <Busy on={busy} label="Opening…">
+            Open
+          </Busy>
         </button>
       </form>
       {problem && (

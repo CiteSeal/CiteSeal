@@ -3,7 +3,7 @@ import { type EvidenceRecord, type Project, type TriageReport } from '../../shar
 import { api, onAgentEvent, onProjectChanged } from './api';
 import { useLoader } from './useLoader';
 import type { Ctx } from './App';
-import { count, Empty, errorText, fmtDate, Icon, type IconName, SealCheck, warnFailed } from './ui';
+import { Busy, count, Empty, errorText, fmtDate, Icon, type IconName, SealCheck, warnFailed } from './ui';
 
 // The Automated checks tab: every file in the project's folders read (downloaded first from cloud storage), recorded and
 // kept for search, then the documents compared with one another without a model.
@@ -268,7 +268,9 @@ export function CrossChecksTab({
             : 'Reads the files that are new or changed, then checks them all again'
         }
       >
-        {busy ? 'Checking…' : 'Check again'}
+        <Busy on={busy} label="Checking…">
+          Check again
+        </Busy>
       </button>
     </div>
   );

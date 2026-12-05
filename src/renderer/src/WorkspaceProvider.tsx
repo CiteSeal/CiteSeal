@@ -137,7 +137,11 @@ export function WorkspaceProviderSetup({ ctx }: { ctx: Ctx }) {
         </div>
       )}
 
-      {wp.error && <div className="banner">{wp.error}</div>}
+      {wp.error && (
+        <div className="banner bad" role="alert">
+          {wp.error}
+        </div>
+      )}
       {wp.rekeyNeeded && (
         <div className="banner info">
           Someone who could open the setup lost access. An owner's app makes a new key the next time it refreshes.
@@ -156,7 +160,7 @@ export function WorkspaceProviderSetup({ ctx }: { ctx: Ctx }) {
               <span className="row">
                 <button onClick={() => edit(setup)}>Change</button>
                 <ConfirmButton
-                  label="Remove"
+                  label="Remove…"
                   title="Remove the workspace setup?"
                   confirm="Remove setup"
                   onConfirm={() => ctx.act(() => api.removeWorkspaceProvider())}

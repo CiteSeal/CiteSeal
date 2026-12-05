@@ -1,7 +1,8 @@
-import { useId, useRef, useState } from 'react';
+import { type ReactNode, useId, useRef, useState } from 'react';
 import { count, Icon } from './ui';
 
-// A box to type part of a file's name and choose one file from a list: the Audit and Highlights tabs share it.
+// A box to type part of a file's name and choose one file from a list. The Audit and Highlights tabs filter by it
+// (`FileFilter`); the viewer chooses the file to link to with it (`FileCombo`, which both are).
 
 /** A name with the letters typed into the filter marked where they occur. */
 export function Marked({ text, query }: { text: string; query: string }) {
@@ -19,20 +20,42 @@ export function Marked({ text, query }: { text: string; query: string }) {
 /** How many suggestions the file filter lists before asking for more letters. */
 const OFFERED = 8;
 
+/** One file offered in a `FileCombo`. */
+export interface ComboFile {
+  id: string;
+  name: string;
+  /** Said beside or under the name: a count, a title, a folder. */
+  detail?: ReactNode;
+  /** Other words the file is found by (a title, a path), besides its name. */
+  words?: string;
+  /** With nothing typed, files with more of this come first. */
+  weight?: number;
+}
+
 /**
- * The file filter: type part of a name and choose from the documents this log names, each with how many entries
- * name it. Arrow keys move, Enter chooses, Escape closes the list or, with it closed, clears the filter.
+ * Type part of a file's name and choose one from the list. Arrow keys move, Enter chooses, Escape closes the list
+ * or, with it closed, clears the box; so does the × at its end. The letters typed are marked in each name.
  */
-export function FileFilter(props: {
-  files: { id: string; name: string; n: number }[];
+export function FileCombo(props: {
+  files: ComboFile[];
+  /** The id of the file chosen, or '' for none. */
   value: string;
   onChange(id: string): void;
-  /** What each file is counted in, as "entry" and "entries". */
-  unit: [one: string, many: string];
+  /** The box's name, for screen readers. */
+  label: string;
+  placeholder: string;
   /** The name of the suggestion list, for screen readers. */
   listLabel: string;
   /** Said when what is typed matches no file. */
   noMatch: string;
+  /** Said in place of the list when there is no file at all to choose. */
+  none?: string;
+  /** Not to be typed in yet (the files are still being listed). */
+  disabled?: boolean;
+  /** Drawn with a file icon at its start. */
+  icon?: boolean;
+  id?: string;
+  className?: string;
 }) {
   const listId = useId();
   const [query, setQuery] = useState('');
@@ -41,13 +64,13 @@ export function FileFilter(props: {
   const box = useRef<HTMLInputElement>(null);
   const chosen = props.files.find((f) => f.id === props.value);
   const q = query.trim().toLowerCase();
-  const matching = q ? props.files.filter((f) => f.name.toLowerCase().includes(q)) : props.files;
+  const matching = q ? props.files.filter((f) => `${f.name} ${f.words ?? ''}`.toLowerCase().includes(q)) : props.files;
   // The busiest files first while nothing is typed; once typed, names that start with it lead.
   const ranked = q
     ? [...matching].sort(
         (a, b) => Number(!a.name.toLowerCase().startsWith(q)) - Number(!b.name.toLowerCase().startsWith(q)),
       )
-    : [...matching].sort((a, b) => b.n - a.n);
+    : [...matching].sort((a, b) => (b.weight ?? 0) - (a.weight ?? 0));
   const offered = open && !chosen ? ranked.slice(0, OFFERED) : [];
   const choose = (id: string) => {
     props.onChange(id);
@@ -61,17 +84,18 @@ export function FileFilter(props: {
     box.current?.focus();
   };
   return (
-    <div className={`mention-box audit-file${chosen ? ' set' : ''}`}>
-      <Icon name="file" size={14} />
+    <div className={`mention-box file-combo${props.className ? ` ${props.className}` : ''}${chosen ? ' set' : ''}`}>
+      {props.icon && <Icon name="file" size={14} />}
       <input
         ref={box}
+        id={props.id}
         type="text"
         value={chosen ? chosen.name : query}
-        placeholder={props.files.length ? 'Every file' : 'No file named yet'}
-        disabled={props.files.length === 0 && !chosen}
+        placeholder={props.placeholder}
+        disabled={props.disabled}
         autoComplete="off"
         spellCheck={false}
-        aria-label="File"
+        aria-label={props.label}
         role="combobox"
         aria-autocomplete="list"
         aria-expanded={offered.length > 0}
@@ -105,7 +129,7 @@ export function FileFilter(props: {
         }}
       />
       {(chosen || query) && (
-        <button className="ghost icon-btn audit-file-clear" aria-label="Clear the file filter" onClick={clear}>
+        <button type="button" className="ghost icon-btn combo-clear" aria-label="Clear the file" onClick={clear}>
           <Icon name="close" size={12} />
         </button>
       )}
@@ -128,7 +152,7 @@ export function FileFilter(props: {
               <span>
                 <Marked text={f.name} query={query.trim()} />
               </span>
-              <span className="muted small">{count(f.n, props.unit[0], props.unit[1])}</span>
+              {f.detail !== undefined && <span className="muted small">{f.detail}</span>}
             </li>
           ))}
           {matching.length > offered.length && (
@@ -138,11 +162,46 @@ export function FileFilter(props: {
           )}
         </ul>
       )}
-      {open && !chosen && q !== '' && matching.length === 0 && (
+      {open && !chosen && (props.files.length === 0 ? props.none : q !== '' && matching.length === 0) && (
         <div className="mention-list muted small" role="status">
-          {props.noMatch}
+          {props.files.length === 0 ? props.none : props.noMatch}
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * The file filter: the files a list names, each with how many of its rows name it, busiest first.
+ */
+export function FileFilter(props: {
+  files: { id: string; name: string; n: number }[];
+  value: string;
+  onChange(id: string): void;
+  /** What each file is counted in, as "entry" and "entries". */
+  unit: [one: string, many: string];
+  /** The name of the suggestion list, for screen readers. */
+  listLabel: string;
+  /** Said when what is typed matches no file. */
+  noMatch: string;
+}) {
+  return (
+    <FileCombo
+      className="audit-file"
+      icon
+      label="File"
+      files={props.files.map((f) => ({
+        id: f.id,
+        name: f.name,
+        weight: f.n,
+        detail: count(f.n, props.unit[0], props.unit[1]),
+      }))}
+      value={props.value}
+      onChange={props.onChange}
+      placeholder={props.files.length ? 'Every file' : 'No file named yet'}
+      disabled={props.files.length === 0}
+      listLabel={props.listLabel}
+      noMatch={props.noMatch}
+    />
   );
 }

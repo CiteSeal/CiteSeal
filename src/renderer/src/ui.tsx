@@ -206,6 +206,80 @@ export function ConfirmButton(props: {
 }
 
 /**
+ * The mark on a button that opens and closes what is under it: a chevron that turns down when open. The button
+ * itself says `aria-expanded`, and keeps one name whether open or shut. (A `<details>` draws the same mark in CSS.)
+ */
+export function FoldMark({ open }: { open: boolean }) {
+  return (
+    <span className={`fold-mark${open ? ' open' : ''}`} aria-hidden="true">
+      <Icon name="chevron" size={14} />
+    </span>
+  );
+}
+
+/**
+ * What a button says while its action is under way: the seal tracing, and the words for what is happening
+ * ("Searching…", never "Working…"). Otherwise it shows the button's own label.
+ */
+export function Busy(props: { on: boolean; label: string; children: ReactNode }) {
+  if (!props.on) return <>{props.children}</>;
+  return (
+    <span className="busy-label" role="status">
+      <SealTrace size={13} />
+      {props.label}
+    </span>
+  );
+}
+
+/**
+ * A choice between a few named things, drawn as one joined row of buttons: which view, which grouping, any or all.
+ * It is a radio group: the arrow keys move the choice, as they do between radio buttons. A row of buttons that each
+ * do something (zoom out, zoom in, fit) is a `.segmented` row without this.
+ */
+export function Segmented<T extends string>(props: {
+  label: string;
+  options: readonly (readonly [NoInfer<T>, ReactNode])[];
+  value: T;
+  onChange: (value: NoInfer<T>) => void;
+  /** As wide as what holds it, the choices sharing the width. */
+  full?: boolean;
+  className?: string;
+}) {
+  const keys = (e: KeyboardEvent<HTMLSpanElement>) => {
+    const step =
+      e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const at = props.options.findIndex(([v]) => v === props.value);
+    const n = props.options.length;
+    props.onChange(props.options[(at + step + n) % n][0]);
+    (e.currentTarget.children[(at + step + n) % n] as HTMLElement | undefined)?.focus();
+  };
+  return (
+    <span
+      className={`segmented${props.full ? ' full' : ''}${props.className ? ` ${props.className}` : ''}`}
+      role="radiogroup"
+      aria-label={props.label}
+      onKeyDown={keys}
+    >
+      {props.options.map(([v, label]) => (
+        <button
+          key={v}
+          type="button"
+          role="radio"
+          aria-checked={props.value === v}
+          tabIndex={props.value === v ? 0 : -1}
+          className={props.value === v ? 'active' : ''}
+          onClick={() => props.onChange(v)}
+        >
+          {label}
+        </button>
+      ))}
+    </span>
+  );
+}
+
+/**
  * A row of tabs that works from the keyboard the way tabs do everywhere else: one stop in the
  * Tab order, and the arrow keys, Home and End move between the tabs.
  */

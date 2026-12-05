@@ -2,6 +2,7 @@ import { useMemo, useRef } from 'react';
 import type { EmailView } from '../../shared/types';
 import type { Span, ThreadMessage } from '../../shared/thread';
 import { type Mark, MarkLayer, useTextMarks } from './ViewerPages';
+import { Segmented } from './ui';
 
 /**
  * An email, a mailbox or an email thread printed to PDF, shown as its messages: a card for each, its header lines
@@ -262,22 +263,16 @@ export function ThreadBar(props: {
           </span>
         )}
         {props.pdf && (
-          <span className="segmented thread-toggle" role="group" aria-label="Show">
-            <button
-              className={props.showing === 'pages' ? 'active' : ''}
-              aria-pressed={props.showing === 'pages'}
-              onClick={() => props.onShow('pages')}
-            >
-              Pages
-            </button>
-            <button
-              className={props.showing === 'thread' ? 'active' : ''}
-              aria-pressed={props.showing === 'thread'}
-              onClick={() => props.onShow('thread')}
-            >
-              Thread
-            </button>
-          </span>
+          <Segmented
+            className="thread-toggle"
+            label="Show"
+            options={[
+              ['pages', 'Pages'],
+              ['thread', 'Thread'],
+            ]}
+            value={props.showing}
+            onChange={props.onShow}
+          />
         )}
       </div>
       {rebuilt > 0 && (props.showing === 'thread' || !props.pdf) && (

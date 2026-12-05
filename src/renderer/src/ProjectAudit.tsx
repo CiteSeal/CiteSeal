@@ -68,13 +68,16 @@ export function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
     if (actor.startsWith('agent:')) return `AI assistant (for ${name ?? 'unknown'})`;
     return name ?? actor;
   };
-  const sort = useSort<AuditEntry>({
-    seq: (e) => e.seq,
-    time: (e) => e.ts,
-    actor: (e) => actorName(e.actor, e.detail),
-    action: (e) => auditActionLabel(e.action),
-    detail: (e) => described.get(e.seq) ?? '',
-  });
+  const sort = useSort<AuditEntry>(
+    {
+      seq: (e) => e.seq,
+      time: (e) => e.ts,
+      actor: (e) => actorName(e.actor, e.detail),
+      action: (e) => auditActionLabel(e.action),
+      detail: (e) => described.get(e.seq) ?? '',
+    },
+    `citeseal:columns:audit:${project.id}`,
+  );
 
   // Each entry's sentence, written once per load rather than on every render and every comparison of a sort.
   const described = useMemo(
@@ -292,7 +295,7 @@ export function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
         </div>
       ) : (
         <div className="table-scroll">
-          <table className="audit-table">
+          <table className="audit-table" ref={sort.table}>
             <thead>
               <tr>
                 {sort.th('seq', '#')}

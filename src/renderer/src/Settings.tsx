@@ -2,6 +2,7 @@ import { CLOUD_HOST, cloudAddress, onCiteSealCloud, slugFrom, slugProblem } from
 import { currentMember } from './derived';
 import { useCallback, useEffect, useState } from 'react';
 import type { Computer, Member, Role, Theme } from '../../shared/types';
+import { KeepCopies } from './KeepCopies';
 import { api } from './api';
 import { MeaningSearchCard } from './MeaningSearchCard';
 import { ReviewerForm } from './Reviewer';
@@ -9,7 +10,19 @@ import type { ReviewerProfile } from '../../shared/personas';
 import type { Ctx } from './App';
 import { CloudSetup, ModelSetup } from './Connect';
 import { WorkspaceProviderSetup } from './WorkspaceProvider';
-import { ConfirmButton, CopyValue, errorText, Field, fmtDate, Modal, SealCheck, TabList, warnFailed } from './ui';
+import {
+  Busy,
+  ConfirmButton,
+  CopyValue,
+  errorText,
+  Field,
+  fmtDate,
+  Modal,
+  SealCheck,
+  Segmented,
+  TabList,
+  warnFailed,
+} from './ui';
 import { Picker } from './Picker';
 
 const SECTIONS = ['Your profile', 'This computer', 'AI models', 'Cloud storage', 'Workspace server', 'Team'] as const;
@@ -42,18 +55,7 @@ export function SettingsModal({ ctx, onClose, initial }: { ctx: Ctx; onClose(): 
           )}
           <CloudSetup ctx={ctx} />
           <h3 className="settings-sub">Copies of documents</h3>
-          <label className="check card">
-            <input
-              type="checkbox"
-              checked={ctx.state.settings.keepCopies === true}
-              onChange={(e) => void ctx.act(() => api.saveSettings({ keepCopies: e.target.checked }))}
-            />
-            <span>
-              <strong>Keep a sealed copy of every document opened.</strong> When on, documents opened from now on are
-              saved on this computer, so you can still check them if the original is changed or deleted. When off, only
-              what the assistant quoted is kept.
-            </span>
-          </label>
+          <KeepCopies ctx={ctx} card />
         </>
       )}
       {section === 'Workspace server' && <ServerSection ctx={ctx} />}
@@ -298,7 +300,7 @@ function ServerSection({ ctx }: { ctx: Ctx }) {
               </div>
             </div>
             <ConfirmButton
-              label="Disconnect from the server"
+              label="Disconnect from the server…"
               title={`Disconnect from ${sync.team}?`}
               confirm="Disconnect"
               onConfirm={() => ctx.act(() => api.syncSignOut())}
@@ -312,24 +314,17 @@ function ServerSection({ ctx }: { ctx: Ctx }) {
         </div>
       ) : (
         <>
-          <div className="seg seg-full server-path" role="radiogroup" aria-label="How to start">
-            <button
-              role="radio"
-              aria-checked={path === 'join'}
-              className={path === 'join' ? 'on' : ''}
-              onClick={() => setPath('join')}
-            >
-              I have an invite link
-            </button>
-            <button
-              role="radio"
-              aria-checked={path === 'create'}
-              className={path === 'create' ? 'on' : ''}
-              onClick={() => setPath('create')}
-            >
-              Start a new workspace
-            </button>
-          </div>
+          <Segmented
+            full
+            className="server-path"
+            label="How to start"
+            options={[
+              ['join', 'I have an invite link'],
+              ['create', 'Start a new workspace'],
+            ]}
+            value={path}
+            onChange={setPath}
+          />
           {path === 'join' && (
             <div className="card stack">
               <h3>Join with an invite link</h3>
@@ -349,7 +344,9 @@ function ServerSection({ ctx }: { ctx: Ctx }) {
               </Field>
               <div className="row end">
                 <button className="primary" disabled={busy !== null || !link.trim()} onClick={() => void join('link')}>
-                  {busy === 'link' ? 'Joining…' : 'Join the workspace'}
+                  <Busy on={busy === 'link'} label="Joining…">
+                    Join the workspace
+                  </Busy>
                 </button>
               </div>
             </div>
@@ -370,7 +367,9 @@ function ServerSection({ ctx }: { ctx: Ctx }) {
               </Field>
               <div className="row end">
                 <button disabled={busy !== null || !serverUrl.trim()} onClick={() => void join('sso')}>
-                  {busy === 'sso' ? 'Waiting for sign-in in your browser…' : 'Sign in'}
+                  <Busy on={busy === 'sso'} label="Waiting for sign-in in your browser…">
+                    Sign in
+                  </Busy>
                 </button>
               </div>
             </div>
@@ -470,7 +469,9 @@ function CreateCloud({ ctx, disabled }: { ctx: Ctx; disabled: boolean }) {
           className="primary"
           disabled={disabled || busy || !teamName.trim() || !ownerName.trim() || !address || problem !== null}
         >
-          {busy ? 'Creating…' : 'Create workspace'}
+          <Busy on={busy} label="Creating…">
+            Create workspace
+          </Busy>
         </button>
       </div>
     </form>
@@ -540,7 +541,7 @@ function SharedTeam({ ctx }: { ctx: Ctx }) {
             person.
           </span>
           <div className="row end">
-            <button onClick={() => setIssued(null)}>Done</button>
+            <button onClick={() => setIssued(null)}>Close</button>
           </div>
         </div>
       )}
@@ -552,7 +553,7 @@ function SharedTeam({ ctx }: { ctx: Ctx }) {
               <span className="member-who">
                 <strong>{m.name || m.email}</strong> <span className="muted">{m.email}</span>{' '}
                 <span className="badge">{m.role}</span>
-                {m.status === 'invited' && <span className="badge status-proposed">invited, not joined yet</span>}
+                {m.status === 'invited' && <span className="badge warn">invited, not joined yet</span>}
               </span>
               <div className="row wrap member-actions">
                 {(isOwner || m.id === workspace.currentMemberId) && (
@@ -572,7 +573,7 @@ function SharedTeam({ ctx }: { ctx: Ctx }) {
                 )}
                 {isOwner && (
                   <ConfirmButton
-                    label="Remove from workspace"
+                    label="Remove from workspace…"
                     disabled={m.id === workspace.currentMemberId}
                     title={`Remove ${m.name || m.email} from the workspace?`}
                     confirm="Remove from workspace"
@@ -679,10 +680,10 @@ function LocalTeam({ ctx }: { ctx: Ctx }) {
           <div className="row">
             <button onClick={() => setDraft({ ...m })}>Edit</button>
             <ConfirmButton
-              label="Remove from workspace"
+              label="Remove from workspace…"
               disabled={m.id === workspace.currentMemberId}
               title={`Remove ${m.name || m.email}?`}
-              confirm="Remove profile"
+              confirm="Remove from workspace"
               onConfirm={() => ctx.act(() => api.removeMember(m.id))}
             >
               <p>Their profile is removed from this computer and from every project it was on.</p>

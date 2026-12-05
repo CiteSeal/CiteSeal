@@ -64,7 +64,7 @@ function ModelsSection({
     return (
       <div className="scroll pad-lg stack">
         <h2 className="h3">Models for this project</h2>
-        <div className="banner">
+        <div className="banner info">
           <span>
             Set up an AI model first.{' '}
             <button className="link" onClick={() => openSettings('AI models')}>

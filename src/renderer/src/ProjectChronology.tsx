@@ -646,7 +646,12 @@ function FactRow({
         <span className="row tight">
           <StatusBadge status={f.status} label={withdrawnByAssistant(f) ? 'withdrawn' : undefined} />
           {f.author && f.citations.length === 0 && (
-            <span className="badge kind-note" title="Written by a person. No document passage is attached.">
+            <span
+              className="badge kind-note"
+              title="Written by a person. No document passage is attached."
+              data-note="Written by a person. No document passage is attached."
+              tabIndex={0}
+            >
               note
             </span>
           )}

@@ -161,7 +161,7 @@ up one model for everyone who runs reviews. Owners and reviewers see it at the t
 - **Setting it up.** An owner presses **Set up for the workspace**, chooses **Claude (Anthropic API)** or
   **OpenAI-compatible endpoint**, and fills in the display name, model id, base URL, API key and data-handling note.
   **Save for the workspace** stores it. **Change** edits it; leave the API key empty to keep the one it has.
-  **Remove** takes it away for everyone. Only owners see these buttons.
+  **Remove…** takes it away for everyone. Only owners see these buttons.
 - **The provider's other models.** The model id you enter is always offered, and a new session starts on it. Under
   **The provider's other models**, choose what else people can pick from that provider:
   - **Allowed models**: only the models you list are offered. Leave the list empty to offer only the setup's own

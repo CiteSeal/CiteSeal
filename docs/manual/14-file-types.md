@@ -366,7 +366,7 @@ app does not find (see [Tables on a scanned page](#tables-on-a-scanned-page)) be
     price (Moonshot: about 40% less). You can close the dialog and keep working. The batch is listed under **Sent as
     a batch** on the Files tab, with how many pages are answered. The app checks every few minutes, and also when it
     starts again after being closed; **Check now** asks straight away. When the answers are in, the transcript is
-    saved under the original as usual. **Cancel** stops a waiting batch and saves nothing.
+    saved under the original as usual. **Cancel batch…** stops a waiting batch and saves nothing.
 
     A batch is not covered by zero data retention. The provider holds the pages until the answers are collected, and
     the app then deletes them there; Anthropic says it keeps batch requests and results for up to 29 days. So the

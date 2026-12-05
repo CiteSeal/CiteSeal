@@ -590,6 +590,8 @@ export function ReviewTab({
                 <span
                   className="badge keep-case"
                   title="The project's owners and reviewers can send in this session, one turn at a time"
+                  data-note="The project's owners and reviewers can send in this session, one turn at a time"
+                  tabIndex={0}
                 >
                   Shared
                 </span>

@@ -36,7 +36,7 @@ export interface PickOption {
 }
 
 /** More options than this, and the list opens on a search. */
-const SEARCH_FROM = 8;
+export const SEARCH_FROM = 8;
 
 /**
  * Whether the letters of `query` come in order in `text`, and where: "v41f" finds deepseek-v4.1-flash. Null when they

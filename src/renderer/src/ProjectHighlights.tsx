@@ -4,7 +4,7 @@ import { api } from './api';
 import { FileFilter } from './FileFilter';
 import { useDrawMore, useLoader } from './useLoader';
 import type { Ctx } from './App';
-import { count, Empty, fmtDate, Icon, Loading } from './ui';
+import { FoldMark, count, Empty, fmtDate, Icon, Loading } from './ui';
 import { Picker } from './Picker';
 
 // The Highlights tab: every passage marked in the project's documents.
@@ -256,12 +256,10 @@ export function HighlightsTab({
                   className="icon-btn ghost"
                   aria-expanded={!shut}
                   aria-controls={`hl-${id}`}
-                  aria-label={`${shut ? 'Expand' : 'Collapse'} ${list[0].fileName}`}
+                  aria-label={`Highlights in ${list[0].fileName}`}
                   onClick={() => toggleFold(id)}
                 >
-                  <span className={`fold-mark${shut ? '' : ' open'}`}>
-                    <Icon name="chevron" size={14} />
-                  </span>
+                  <FoldMark open={!shut} />
                 </button>
                 <button
                   className="doc-link hl-doc-name"

@@ -3,7 +3,7 @@ import { chronologyConflicts, factWhen } from '../../shared/chronology';
 import type { Fact, MissingDocument, Project } from '../../shared/types';
 import { api } from './api';
 import type { Ctx } from './App';
-import { count, errorText, Icon } from './ui';
+import { FoldMark, count, errorText, Icon } from './ui';
 
 /**
  * Leads the app finds in the chronology for a person to follow: facts that may contradict each other, and documents
@@ -64,7 +64,8 @@ export function ChronologyLeads(props: {
               conflicts.length,
               'pair of facts may contradict each other',
               'pairs of facts may contradict each other',
-            )}
+            )}{' '}
+            <FoldMark open={open === 'conflicts'} />
           </button>
         )}
         <button
@@ -81,7 +82,8 @@ export function ChronologyLeads(props: {
                   'documents referred to are not in the project',
                 )
               : 'Every document referred to is in the project'
-            : 'Look for documents referred to but not in the project'}
+            : 'Look for documents referred to but not in the project'}{' '}
+          <FoldMark open={open === 'missing'} />
         </button>
       </div>
 

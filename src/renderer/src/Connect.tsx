@@ -41,6 +41,7 @@ import {
 import { api } from './api';
 import type { Ctx } from './App';
 import {
+  Busy,
   ConfirmButton,
   ConfirmDialog,
   CopyValue,
@@ -71,7 +72,7 @@ const blankFor = (preset: ProviderPreset): ProfileDraft => ({
 
 function AccessBadge({ access }: { access: Access }) {
   return (
-    <span className={`badge access-${access}`} title={ACCESS_TEXT[access]}>
+    <span className={`badge access-${access}`} title={ACCESS_TEXT[access]} data-note={ACCESS_TEXT[access]} tabIndex={0}>
       {ACCESS_LABEL[access]}
     </span>
   );
@@ -79,7 +80,7 @@ function AccessBadge({ access }: { access: Access }) {
 
 function ZdrBadge({ zdr }: { zdr?: Zdr }) {
   return zdr ? (
-    <span className={`badge keep-case zdr-${zdr}`} title={ZDR_TEXT[zdr]}>
+    <span className={`badge keep-case zdr-${zdr}`} title={ZDR_TEXT[zdr]} data-note={ZDR_TEXT[zdr]} tabIndex={0}>
       {ZDR_LABEL[zdr]}
     </span>
   ) : null;
@@ -88,7 +89,7 @@ function ZdrBadge({ zdr }: { zdr?: Zdr }) {
 /** Marks a profile whose provider screens what it is sent and may refuse some of it. */
 function ScreensBadge({ reason }: { reason: string | null }) {
   return reason ? (
-    <span className="badge keep-case screens" title={reason}>
+    <span className="badge keep-case screens" title={reason} data-note={reason} tabIndex={0}>
       {SCREENS_LABEL}
     </span>
   ) : null;
@@ -419,7 +420,9 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
                 </button>
               ) : (
                 <button onClick={() => void test(p.id)} disabled={t === 'running'}>
-                  {t === 'running' ? 'Testing…' : 'Test connection'}
+                  <Busy on={t === 'running'} label="Testing…">
+                    Test connection
+                  </Busy>
                 </button>
               )}
               <Overflow
@@ -857,7 +860,7 @@ export function CloudSetup({ ctx }: { ctx: Ctx }) {
   return (
     <div className="stack">
       {demoDrive && (
-        <div className="banner">
+        <div className="banner info">
           Demo mode: “connecting” a provider opens a folder on this computer instead of a real account. No sign-in
           happens.
         </div>
@@ -880,7 +883,7 @@ export function CloudSetup({ ctx }: { ctx: Ctx }) {
           </div>
           <div className="item-actions">
             <ConfirmButton
-              label="Disconnect account"
+              label="Disconnect account…"
               title={`Disconnect ${CLOUD_LABEL[c.provider]}?`}
               confirm="Disconnect account"
               onConfirm={() => ctx.act(() => api.removeConnection(c.id))}
@@ -932,7 +935,7 @@ export function CloudSetup({ ctx }: { ctx: Ctx }) {
                     it makes itself, in a folder of its own; it never changes or deletes anything. Box will show the
                     request as coming from the CiteSeal app.
                   </p>
-                  <div className="banner">
+                  <div className="banner info">
                     Box only completes a sign-in for an app that holds a secret key, and a key cannot be kept safely
                     inside an app. So the last step of this sign-in, and each later renewal of it, goes through{' '}
                     <strong>{ctx.state.boxSignInHost}</strong>, which adds the key and passes Box's answer back. That
@@ -1030,7 +1033,9 @@ export function CloudSetup({ ctx }: { ctx: Ctx }) {
                 disabled={connecting || (!demoDrive && !registered[provider])}
                 onClick={() => void connect(provider)}
               >
-                {connecting ? 'Waiting for sign-in…' : `Sign in to ${CLOUD_LABEL[provider]}`}
+                <Busy on={connecting} label="Waiting for sign-in…">
+                  {`Sign in to ${CLOUD_LABEL[provider]}`}
+                </Busy>
               </button>
             </div>
           </div>

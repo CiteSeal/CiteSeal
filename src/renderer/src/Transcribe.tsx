@@ -5,7 +5,7 @@ import { batchOf } from '../../shared/providers';
 import { seesPictures } from '../../shared/vision';
 import { api, onAgentEvent } from './api';
 import type { Ctx } from './App';
-import { ConfirmButton, count, errorText, fmtDate, Modal } from './ui';
+import { Busy, ConfirmButton, count, errorText, fmtDate, Modal } from './ui';
 import { firstModel, ModelChoice, modelsFor } from './ModelChoice';
 
 /** Scans and photographs: what a model can look at page by page. */
@@ -196,7 +196,9 @@ export function TranscribeDialog({
             </button>
           )}
           <button className="primary" disabled={busy || !profile} onClick={() => void run()}>
-            {busy ? 'Working…' : batched ? 'Send as a batch' : 'Transcribe'}
+            <Busy on={busy} label={batched ? 'Sending…' : 'Transcribing…'}>
+              {batched ? 'Send as a batch' : 'Transcribe'}
+            </Busy>
           </button>
         </div>
       </div>
@@ -276,7 +278,9 @@ export function BatchList({
               }
             }}
           >
-            {checking ? 'Checking…' : 'Check now'}
+            <Busy on={checking} label="Checking…">
+              Check now
+            </Busy>
           </button>
         )}
       </div>
@@ -295,7 +299,7 @@ export function BatchList({
           <span className="row">
             {j.stage === 'waiting' && (
               <ConfirmButton
-                label="Cancel"
+                label="Cancel batch…"
                 title="Cancel this batch?"
                 confirm="Cancel the batch"
                 onConfirm={() => ctx.act(() => api.cancelBatch(j.id))}

@@ -71,7 +71,7 @@ export function TeamTab({
                 <span>
                   <strong>{m.name}</strong>
                   {m.id === currentMemberId && <span className="muted"> (you)</span>}
-                  {m.status === 'invited' && <span className="badge status-proposed">invited, not joined yet</span>}
+                  {m.status === 'invited' && <span className="badge warn">invited, not joined yet</span>}
                 </span>
                 <span className="muted small">
                   {ROLE_CAN[m.role]}

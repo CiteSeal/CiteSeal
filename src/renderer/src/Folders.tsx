@@ -91,7 +91,11 @@ export function FolderBrowser({
         </div>
         <div className="browser-list">
           {entries === null && <Loading compact label="Reading the folder…" />}
-          {error && <div className="error pad">{error}</div>}
+          {error && (
+            <div className="banner bad" role="alert">
+              {error}
+            </div>
+          )}
           {folders.map((e) => (
             <button key={e.ref} className="browser-row" onClick={() => setTrail([...trail, e])}>
               <span className="row">

@@ -404,12 +404,15 @@ export function FileGraph({
     const f = known.find((x) => x.key === key);
     return f ? f.title || f.name : '';
   };
-  const linkSort = useSort<FileLink>({
-    from: (l) => nameOf(l.from),
-    relation: (l) => l.relation,
-    to: (l) => nameOf(l.to),
-    note: (l) => l.note,
-  });
+  const linkSort = useSort<FileLink>(
+    {
+      from: (l) => nameOf(l.from),
+      relation: (l) => l.relation,
+      to: (l) => nameOf(l.to),
+      note: (l) => l.note,
+    },
+    `citeseal:columns:links:${project.id}`,
+  );
   if (index.links.length === 0) {
     return (
       <Empty icon="file" title="No links between files yet">
@@ -580,7 +583,7 @@ export function FileGraph({
           ` ${index.files.length - files.length} labeled file${index.files.length - files.length === 1 ? ' has no links and is' : 's have no links and are'} not drawn.`}
       </p>
       <div className="table-scroll">
-        <table>
+        <table ref={linkSort.table}>
           <thead>
             <tr>
               {linkSort.th('from', 'File')}

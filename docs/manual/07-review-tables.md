@@ -75,7 +75,7 @@ change will cost:
 - A document added later has empty cells. Filling the table answers only those and leaves confirmed answers as they
   are.
 
-**Delete table**, in the same dialog, deletes the table and its answers for everyone on the project. The documents are
+**Delete table…**, in the same dialog, deletes the table and its answers for everyone on the project. The documents are
 not touched.
 
 **Finding your way.** Type in the box to show only the documents whose name or folder contains the words. Tick **Only

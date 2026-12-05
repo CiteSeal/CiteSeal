@@ -6,7 +6,7 @@ import type { PageLabelsRead, Project } from '../../shared/types';
 import { api, onAgentEvent } from './api';
 import type { Ctx } from './App';
 import { firstModel, ModelChoice, modelsFor } from './ModelChoice';
-import { count, errorText, Modal } from './ui';
+import { Busy, count, errorText, Modal } from './ui';
 
 export function ReadLabelsDialog({
   ctx,
@@ -90,7 +90,9 @@ export function ReadLabelsDialog({
         <div className="row end">
           {busy ? <button onClick={stop}>Stop</button> : <button onClick={onClose}>Cancel</button>}
           <button className="primary" disabled={busy || !profile || pages.length === 0} onClick={() => void run()}>
-            {busy ? 'Reading…' : `Send ${count(pages.length, 'picture', 'pictures')}`}
+            <Busy on={busy} label="Reading…">
+              {`Send ${count(pages.length, 'picture', 'pictures')}`}
+            </Busy>
           </button>
         </div>
       </div>

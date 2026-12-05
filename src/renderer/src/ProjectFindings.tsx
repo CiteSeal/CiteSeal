@@ -126,7 +126,12 @@ export function FindingsTab({
             <h2 className="h3">{f.title}</h2>
             <div className="row">
               {f.author && f.citations.length === 0 && (
-                <span className="badge kind-note" title="Written by a person. No document passage is attached.">
+                <span
+                  className="badge kind-note"
+                  title="Written by a person. No document passage is attached."
+                  data-note="Written by a person. No document passage is attached."
+                  tabIndex={0}
+                >
                   note
                 </span>
               )}
@@ -258,8 +263,10 @@ export function CitationQuote({
             {' '}
             ·{' '}
             <span
-              className="badge status-proposed keep-case"
+              className="badge warn keep-case"
               title="This text was read from a picture by OCR. Check it against the original before relying on it."
+              data-note="This text was read from a picture by OCR. Check it against the original before relying on it."
+              tabIndex={0}
             >
               read by OCR
             </span>

@@ -133,7 +133,7 @@ export function ProjectView({
       {/* While a document is open over the project, the project underneath is out of reach of the keyboard and screen readers. */}
       <div className="project-under" inert={viewing !== null}>
         {project.movedTo && (
-          <div className="banner">
+          <div className="banner info">
             Moved to {project.movedTo.team} on {fmtDate(project.movedTo.at)}. This is the record kept on this computer
             of the project as it was; it cannot be changed. Work on it continues in the team workspace.
           </div>

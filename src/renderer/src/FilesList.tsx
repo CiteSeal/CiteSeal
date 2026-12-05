@@ -6,7 +6,8 @@ import { derivedKind } from './derived';
 import { canDeleteCopy, copyNoun, DeleteCopy } from './DeleteCopy';
 import { activeAdvanced, type Either, type Filters, NO_FILTERS, passes, tally, toggle } from './fileFilters';
 import type { Ctx } from './App';
-import { count, Icon, fmtSize, useSort } from './ui';
+import { SEARCH_FROM } from './Picker';
+import { count, Icon, fmtSize, Segmented, useSort } from './ui';
 import { sayDate, type FilesProps, reveal, FileName } from './filesShared';
 
 // The Files tab's list: every file with its labels, and the filters that narrow it.
@@ -23,23 +24,12 @@ function Choice({
   onChange(v: Either): void;
 }) {
   return (
-    <div
-      className="seg"
-      role="radiogroup"
-      aria-label={name === 'dated' ? 'Date' : name === 'labeled' ? 'Labeled' : 'Tags'}
-    >
-      {options.map(([v, label]) => (
-        <button
-          key={v}
-          role="radio"
-          aria-checked={value === v}
-          className={value === v ? 'on' : ''}
-          onClick={() => onChange(v)}
-        >
-          {label}
-        </button>
-      ))}
-    </div>
+    <Segmented
+      label={name === 'dated' ? 'Date' : name === 'labeled' ? 'Labeled' : 'Tags'}
+      options={options}
+      value={value}
+      onChange={onChange}
+    />
   );
 }
 
@@ -119,7 +109,7 @@ function TagPicker({
       </button>
       {open && (
         <div className="tag-pop" role="dialog" aria-label="Filter by tag">
-          {tags.length > 6 && (
+          {tags.length > SEARCH_FROM && (
             <input
               type="search"
               value={find}
@@ -128,26 +118,18 @@ function TagPicker({
               aria-label="Find a tag"
             />
           )}
-          <div className="seg seg-full" role="radiogroup" aria-label="Show files with">
-            <button
-              role="radio"
-              aria-checked={!every}
-              className={!every ? 'on' : ''}
-              onClick={() => onChange(chosen, false)}
-            >
-              Any of these
-            </button>
-            <button
-              role="radio"
-              aria-checked={every}
-              className={every ? 'on' : ''}
-              onClick={() => onChange(chosen, true)}
-            >
-              All of these
-            </button>
-          </div>
+          <Segmented
+            full
+            label="Show files with"
+            options={[
+              ['any', 'Any of these'],
+              ['all', 'All of these'],
+            ]}
+            value={every ? 'all' : 'any'}
+            onChange={(v) => onChange(chosen, v === 'all')}
+          />
           <div className="tag-list">
-            {listed.length === 0 && <div className="muted small tag-none">No tag matches “{find.trim()}”.</div>}
+            {listed.length === 0 && <div className="muted small tag-none">No tag has that in its name.</div>}
             {listed.map(([t, n]) => (
               <label key={t} className="check">
                 <input

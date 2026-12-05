@@ -46,7 +46,7 @@ import { measure, type Side } from './useLinkedScroll';
 /** What text recognition can read again: PDFs, pictures and HEIC photographs. */
 const READABLE_AGAIN = /\.(pdf|png|jpe?g|webp|gif|bmp|heic|heif)$/i;
 import { UnlockDocument } from './UnlockDocument';
-import { count, errorText, Icon, Loading, SealCheck, shortHash, warnFailed } from './ui';
+import { Busy, count, errorText, Icon, Loading, SealCheck, shortHash, warnFailed } from './ui';
 import { pdfAsset, type Pdf, type Tool, placesOf, PdfPage, TextSection, PictureAreas } from './ViewerPages';
 import { type PickedCell, type Seek, SheetSection } from './ViewerSheet';
 import { EmailSection, ThreadBar } from './ViewerEmail';
@@ -1236,7 +1236,9 @@ function DocumentPane(
           )}
           {zoomBox}
           <button disabled={exporting} title={EXPORT_HINT} onClick={() => void exportComments()}>
-            {exporting ? 'Exporting…' : 'Export'}
+            <Busy on={exporting} label="Exporting…">
+              Export
+            </Busy>
           </button>
           <button
             id="panel-toggle"
@@ -1746,7 +1748,9 @@ function DocumentPane(
                       title="Throw away the words read from the pages and read them again with text recognition"
                       onClick={() => void readAgain()}
                     >
-                      {rereading ? 'Reading again…' : 'Read again with text recognition'}
+                      <Busy on={rereading} label="Reading again…">
+                        Read again with text recognition
+                      </Busy>
                     </button>
                   )}
                 </div>

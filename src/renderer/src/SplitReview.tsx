@@ -35,7 +35,7 @@ import {
 import { ReadLabelsDialog } from './ReadLabels';
 import { PagePicture } from './PagePicture';
 import { ocrCount, useOcrJob } from './useOcrJob';
-import { count, errorText, Modal } from './ui';
+import { Busy, count, errorText, Modal } from './ui';
 import type { Pdf } from './ViewerPages';
 
 export function SplitReview({
@@ -233,7 +233,7 @@ export function SplitReview({
         <li key={p.key} className="split-part done">
           <div className="row between">
             <strong>{pages}</strong>
-            <span className="badge status-confirmed">already split</span>
+            <span className="badge good">already split</span>
           </div>
           <div className="row between">
             <span>
@@ -263,7 +263,7 @@ export function SplitReview({
             <div className="row between">
               <span className="row">
                 <strong>{pages}</strong>
-                {unsure(p) && p.included && !changed(p) && <span className="badge sev-medium">not sure</span>}
+                {unsure(p) && p.included && !changed(p) && <span className="badge warn">not sure</span>}
                 {changed(p) && <span className="badge">changed</span>}
                 {!p.included && <span className="badge">left out</span>}
               </span>
@@ -505,7 +505,9 @@ export function SplitReview({
             Cancel
           </button>
           <button id="split-go" className="primary" disabled={busy || blocked !== null} onClick={() => void run()}>
-            {busy ? 'Working…' : `Split into ${count(totals.in, 'document', 'documents')}`}
+            <Busy on={busy} label="Splitting…">
+              {`Split into ${count(totals.in, 'document', 'documents')}`}
+            </Busy>
           </button>
         </div>
       </div>
