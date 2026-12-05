@@ -424,7 +424,11 @@ check.
 
 **Export** at the top of the document screen saves a PDF of the document with its comments:
 
-- **For a PDF,** the original's pages come first, each highlight drawn in place and numbered, nothing else changed.
+- **For a PDF,** the original's pages come first, each highlight marked in place and numbered, nothing else changed.
+  The marks are real PDF annotations, the standard kind: a PDF reader such as Adobe Acrobat shows each highlight,
+  opens its comment in the comments pane, and lists the replies under it, with who wrote each and when. An area is a
+  square annotation and a point a note beside its pin. The marks carry their own appearance, so they look the same
+  and print in readers that do not draw annotations themselves.
   If the original cannot be edited (damaged, or locked against changes), it is left out and the export says so.
 - **Then the comments and findings:** the document's details and fingerprint; each highlight in page order with its
   number, color, quoted words (or a picture of a highlighted area), comment, author and time, replies and whether it
@@ -608,10 +612,10 @@ documents. See [chapter 15](15-limits-and-troubleshooting.md) for the limits.
 
 ## Copies the app makes
 
-The app makes copies of documents: frozen copies, OCR text versions, formatted transcripts, speech transcripts,
-captured video frames, attachments unpacked from an email, and the documents split from a PDF (see
-[Files that hold several documents](#files-that-hold-several-documents)). Each copy is recorded as evidence with its own fingerprint and listed under the original with a
-"↳".
+The app makes copies of documents: frozen copies, OCR text versions, searchable PDF copies of scans, formatted
+transcripts, speech transcripts, captured video frames, attachments unpacked from an email, and the documents split
+from a PDF (see [Files that hold several documents](#files-that-hold-several-documents)). Each copy is recorded as
+evidence with its own fingerprint and listed under the original with a "↳".
 
 Most copies cannot be made again exactly, so each is kept on the computer that made it, whatever the sealed-copy
 setting says. For a document in Dropbox or OneDrive, the copy is also saved in the app's `_CiteSeal` folder beside the
@@ -687,6 +691,26 @@ adds it (when the reading comes out the same, the text version stays the same on
 has its words found again for selecting and highlighting; its text stays the text version's.
 
 A text version that read the scan badly is replaced with **Read again with text recognition** on the original.
+
+### A searchable PDF of a scan
+
+**Actions › Make searchable PDF (OCR)** on a scanned PDF saves a copy of it that any PDF reader can search: the words
+text recognition read are laid over the pages as a hidden text layer, the same way a "searchable PDF" is made. The
+pages still show the scan, exactly as before; the text is invisible, but a reader (Adobe Acrobat, Preview, a browser)
+finds it with its own search, and you can select and copy it where the picture shows the words. The action is offered
+on an original PDF the recognizer has read, and on a part split from one; viewers, who cannot change the project, do
+not see it.
+
+The copy is named after the original with `.ocr.pdf` added, described as **Searchable PDF copy, with the OCR text laid
+over its pages**, and recorded as evidence with its own fingerprint, linked to the original; opening it is recorded
+against the original too. It is made from the words already kept beside the document's reading — nothing is read a
+second time — and the same words make the same bytes, so asking again returns the same copy. Like the app's other
+copies it is kept, and for a document in Dropbox or OneDrive it is saved in the `_CiteSeal` folder beside the original
+for teammates. A document read again and read differently gets a new copy; the earlier one stays on record.
+
+The layer is the recognizer's reading, with its misreads: it carries the same **read by OCR** caution as any text the
+recognizer read (see [chapter 14](14-file-types.md#text-read-by-ocr)). Check a name or a number against the picture
+before relying on it. The original is never changed.
 
 ### Formatted transcripts written by a model
 

@@ -1,5 +1,7 @@
 import { escapeHtml } from '../util';
-import type { Annotation, EvidenceRecord, FileNote, Finding, PageRegion, ThreadReply } from '../../shared/types';
+import type { Annotation, EvidenceRecord, FileNote, Finding, ThreadReply } from '../../shared/types';
+import { addAnnotationMarks, MARK_RGB, type AnnotationMark } from './pdfAnnotations';
+import { pageGeometry } from './pdfGeometry';
 
 /** Everything a reviewer marked on one document, for its PDF. */
 export interface DocReviewInput {
@@ -13,7 +15,7 @@ export interface DocReviewInput {
   /** Pictures of area highlights, as PNG data addresses, by highlight id. Made by the viewer. */
   pictures: Record<string, string>;
   memberName(id: string): string;
-  /** Set when the original's pages come first, with each highlight drawn on them and numbered. */
+  /** Set when the original's pages come first, with each highlight marked on them as an annotation and numbered. */
   withPages?: boolean;
   exportedAt: string;
   exportedBy: string;
@@ -135,7 +137,7 @@ export function docReviewHtml(d: DocReviewInput): string {
 </style>
 <h1>${d.withPages ? 'Comments and findings: ' : ''}${esc(n?.title || record.name)}</h1>
 <table class="details">${details.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table>
-<div class="made">Comments and findings exported by ${esc(d.exportedBy)} from CiteSeal on ${esc(when(d.exportedAt))}. ${d.withPages ? 'The document comes first, with each highlight drawn on its page and numbered as in the list below.' : 'The document itself is not included; its fingerprint above identifies it.'}${d.partOf ? ` This document is ${d.partOf.from === d.partOf.to ? `page ${d.partOf.from}` : `pages ${d.partOf.from} to ${d.partOf.to}`} of “${esc(d.partOf.name)}”: its page 1 is page ${d.partOf.from} there, and the page numbers below are this document’s own.` : ''}</div>
+<div class="made">Comments and findings exported by ${esc(d.exportedBy)} from CiteSeal on ${esc(when(d.exportedAt))}. ${d.withPages ? 'The document comes first, with each highlight marked on its page as a comment a PDF reader (such as Adobe Acrobat) can open and reply to, numbered as in the list below.' : 'The document itself is not included; its fingerprint above identifies it.'}${d.partOf ? ` This document is ${d.partOf.from === d.partOf.to ? `page ${d.partOf.from}` : `pages ${d.partOf.from} to ${d.partOf.to}`} of “${esc(d.partOf.name)}”: its page 1 is page ${d.partOf.from} there, and the page numbers below are this document’s own.` : ''}</div>
 <h2>Highlights and comments (${marks.length})</h2>
 ${marks.length ? marks.map(highlight).join('\n') : '<p class="muted">Nothing has been marked on this document.</p>'}
 <h2>Findings (${d.findings.length})</h2>
@@ -143,30 +145,19 @@ ${d.findings.length ? d.findings.map(finding).join('\n') : '<p class="muted">No 
 </html>`;
 }
 
-const RGB: Record<string, [number, number, number]> = {
-  yellow: [1, 0.878, 0.4],
-  green: [0.651, 0.89, 0.631],
-  blue: [0.647, 0.784, 1],
-  pink: [1, 0.702, 0.82],
-  orange: [1, 0.745, 0.478],
-  purple: [0.804, 0.722, 1],
-  teal: [0.561, 0.871, 0.827],
-};
-
-/** A highlight to draw on the original: its number in the list at the end, color, and boxes on its page. */
-export interface DrawnMark {
+/**
+ * A highlight to mark on the original: its number in the list at the end, and what the annotation carries (its
+ * words, comment, writer and thread) so a PDF reader can open and answer it.
+ */
+export interface DrawnMark extends AnnotationMark {
   n: number;
-  page: number;
-  color: string;
-  boxes: PageRegion[];
-  area: boolean;
-  /** A numbered point: drawn as a pin carrying its own number. */ point?: { x: number; y: number; n: number };
 }
 
 /**
- * The original PDF with each highlight drawn where it is and numbered, followed by the pages of the
- * review. The original's own pages are not changed otherwise. Throws when the original cannot be read
- * as a PDF, so the caller can export the review alone.
+ * The original PDF with each highlight marked where it is, as an annotation a PDF reader (Adobe Acrobat and
+ * others) can open, comment on and reply to, and numbered to match the list at the end; then the pages of the
+ * review. The original's own pages are not changed otherwise. Throws when the original cannot be read as a PDF,
+ * so the caller can export the review alone.
  */
 export async function withOriginal(original: Buffer, review: Buffer, marks: DrawnMark[]): Promise<Buffer> {
   const { PDFDocument, StandardFonts, rgb, degrees } = await import('pdf-lib');
@@ -177,14 +168,8 @@ export async function withOriginal(original: Buffer, review: Buffer, marks: Draw
     const page = pages[m.page - 1];
     if (!page || (m.boxes.length === 0 && !m.point)) continue;
     // Boxes are fractions of the page as shown, from its top left: map them through the crop box and rotation.
-    const box = page.getCropBox();
-    const turn = ((page.getRotation().angle % 360) + 360) % 360;
-    const toPdf = (fx: number, fy: number) => {
-      const [u, v] =
-        turn === 90 ? [fy, fx] : turn === 180 ? [1 - fx, fy] : turn === 270 ? [1 - fy, 1 - fx] : [fx, 1 - fy];
-      return { x: box.x + u * box.width, y: box.y + v * box.height };
-    };
-    const [r, g, b] = RGB[m.color] ?? [1, 0.878, 0.4];
+    const { toPdf } = pageGeometry(page);
+    const [r, g, b] = MARK_RGB[m.color] ?? MARK_RGB.yellow;
     if (m.point) {
       // A pin: a filled circle in the highlight's color with the point's own number in it.
       const at = toPdf(m.point.x, m.point.y);
@@ -208,21 +193,6 @@ export async function withOriginal(original: Buffer, review: Buffer, marks: Draw
       });
       continue;
     }
-    for (const f of m.boxes) {
-      const a = toPdf(f.x0, f.y0),
-        c = toPdf(f.x1, f.y1);
-      const x = Math.min(a.x, c.x),
-        y = Math.min(a.y, c.y);
-      page.drawRectangle({
-        x,
-        y,
-        width: Math.abs(c.x - a.x),
-        height: Math.abs(c.y - a.y),
-        color: rgb(r, g, b),
-        opacity: m.area ? 0.3 : 0.45,
-        ...(m.area ? { borderColor: rgb(r * 0.6, g * 0.6, b * 0.6), borderWidth: 1.2, borderOpacity: 0.9 } : {}),
-      });
-    }
     // The number, in a tag at the top left of the first box, matching the list at the end.
     const first = toPdf(m.boxes[0].x0, m.boxes[0].y0);
     const label = String(m.n);
@@ -238,6 +208,8 @@ export async function withOriginal(original: Buffer, review: Buffer, marks: Draw
     });
     page.drawText(label, { x: first.x - w + 1, y: first.y - size, size, font, color: rgb(1, 1, 1) });
   }
+  // The marks themselves, as annotations the reader can open and answer, each carrying its comment and thread.
+  await addAnnotationMarks(doc, marks);
   const tail = await PDFDocument.load(review);
   for (const p of await doc.copyPages(tail, tail.getPageIndices())) doc.addPage(p);
   return Buffer.from(await doc.save());

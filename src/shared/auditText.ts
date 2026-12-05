@@ -343,15 +343,17 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
       const kind =
         d.method === 'frozen-pdf'
           ? 'a frozen PDF copy'
-          : d.method === 'picture-copy'
-            ? `a PNG copy, decoded by ${str(d.engine) ?? 'a HEIC decoder'}`
-            : d.method === 'video-frame'
-              ? `a still frame at ${num(d.atSeconds) ?? 0} seconds`
-              : d.method === 'model-transcript'
-                ? `a formatted transcript written by ${str(d.engine) ?? 'a model'}`
-                : d.method === 'speech-transcript'
-                  ? `a transcript of the speech, written by ${str(d.engine) ?? 'a speech recognizer'}`
-                  : `a plain-text version read by ${str(d.engine) ?? 'OCR'}`;
+          : d.method === 'ocr-pdf'
+            ? `a searchable PDF copy, its pages laid over with the text read by ${str(d.engine) ?? 'OCR'}`
+            : d.method === 'picture-copy'
+              ? `a PNG copy, decoded by ${str(d.engine) ?? 'a HEIC decoder'}`
+              : d.method === 'video-frame'
+                ? `a still frame at ${num(d.atSeconds) ?? 0} seconds`
+                : d.method === 'model-transcript'
+                  ? `a formatted transcript written by ${str(d.engine) ?? 'a model'}`
+                  : d.method === 'speech-transcript'
+                    ? `a transcript of the speech, written by ${str(d.engine) ?? 'a speech recognizer'}`
+                    : `a plain-text version read by ${str(d.engine) ?? 'OCR'}`;
       return `${who} made ${kind} of ${doc(d.parentEvidenceId)}, saved as ${q(str(d.name) ?? 'a new file')} (SHA-256 ${hash(d.sha256)}).`;
     }
     case 'evidence.delete': {
@@ -565,6 +567,7 @@ const VIA: Record<string, string> = {
   find_parts: 'to look for the documents inside it',
   read_labels: 'to read exhibit labels from its page pictures',
   split: 'to split it into documents',
+  searchable_pdf: 'to make a searchable copy of it',
   find_document_parts: 'to look for the documents inside it',
   split_document: 'to split it into documents',
   transcribe: 'to transcribe it',

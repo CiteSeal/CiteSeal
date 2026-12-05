@@ -31,6 +31,7 @@ import { isExportPage } from './forensics/parts';
 import { bodyWithoutTables } from './forensics/readpage';
 import { matchTables, tableMarkdown } from './forensics/tables';
 import { EncryptedPdf, looksLikePdf, openForSplit, SPLIT_ENGINE, splitPages } from './forensics/splitPdf';
+import { addSearchableLayer, type PageWords } from './forensics/searchablePdf';
 import { ASIDE_LABEL, parseTextVersion } from './forensics/textversion';
 import type { VideoOpener } from './forensics/video';
 import type { Store } from './store';
@@ -406,6 +407,21 @@ export class EvidenceStore {
       this.putBytes(rec.sha256, again, true);
       return;
     }
+    if (parent && rec.derivedFrom?.method === 'ocr-pdf') {
+      // The layer is laid from the words kept beside the original's reading, so it is made again the same way;
+      // a reading made by an earlier recognizer or other settings cannot be relied on to give the same words.
+      if (rec.derivedFrom.engine !== this.ocrEngine)
+        throw new Error(
+          `The searchable copy "${rec.name}" was made with an earlier way of reading ("${rec.derivedFrom.engine}"), is not kept on this computer, and cannot be made again here.`,
+        );
+      await this.ensure(parent);
+      const text = await this.text(parent);
+      const again = await this.searchableBytes(parent, text);
+      if (sha256Hex(again) !== rec.sha256)
+        throw new IntegrityError(`The searchable copy of "${parent.name}" could not be made again exactly.`);
+      this.putBytes(rec.sha256, again, true);
+      return;
+    }
     if (parent && rec.derivedFrom?.method === 'picture-copy') {
       // Decoding is exact, so the copy is made again from the original and must come out byte for byte the same.
       await this.ensure(parent);
@@ -751,6 +767,65 @@ export class EvidenceStore {
         fileRef: `derived:${parent.id}:frozen-pdf`,
       })
     );
+  }
+
+  /** Every searchable PDF copy made of a document, the earliest first, whichever recognizer's reading it carries. */
+  searchablesOf(rec: EvidenceRecord): EvidenceRecord[] {
+    return this.store.db.evidence.filter(
+      (e) => e.derivedFrom?.evidenceId === rec.id && e.derivedFrom.method === 'ocr-pdf',
+    );
+  }
+
+  /**
+   * A copy of a scanned PDF with the words the recognizer read laid over its pages as a hidden text layer, so any
+   * PDF reader can search, select and copy its text. Made from the words kept beside the document's reading (it is
+   * read first if it has not been), never by reading a second time; the same words make the same bytes, so a copy
+   * already made is returned as it is. Only a PDF the recognizer read: an original, or a part of one.
+   */
+  async makeSearchablePdf(rec: EvidenceRecord, actor: string): Promise<EvidenceRecord> {
+    const ext = path.extname(rec.name).toLowerCase();
+    if (ext !== '.pdf' || (rec.derivedFrom && rec.derivedFrom.method !== 'split-pdf'))
+      throw new Error(`A searchable PDF can be made of a PDF read by text recognition, not of "${rec.name}".`);
+    const text = await this.text(rec);
+    if (!text.ocr || Object.keys(text.ocr).length === 0)
+      throw new Error(
+        `"${rec.name}" has no pages read by text recognition, so there is no text to lay over its pages.`,
+      );
+    const bytes = await this.searchableBytes(rec, text);
+    const sha256 = sha256Hex(bytes);
+    const same = this.searchablesOf(rec).find((e) => e.sha256 === sha256);
+    if (same) {
+      // Its copy was lost and the words kept make it again exactly: keep it this time.
+      if (!this.hasCopy(same)) this.putBytes(sha256, bytes, true);
+      return same;
+    }
+    const made = sha256Hex(Buffer.from(this.ocrEngine)).slice(0, 8);
+    return this.derive(rec, bytes, {
+      method: 'ocr-pdf',
+      engine: this.ocrEngine,
+      actor,
+      ending: 'ocr.pdf',
+      fileRef: `derived:${rec.id}:ocr-pdf:${made}:${sha256.slice(0, 8)}`,
+      logged: { engine: this.ocrEngine },
+    });
+  }
+
+  /**
+   * The bytes of a document's searchable copy: its own pages with the words kept for each page the recognizer read
+   * laid over them. Throws when a read page's words are not kept, so the copy is never made with a page missing.
+   */
+  private async searchableBytes(rec: EvidenceRecord, text: ExtractedText): Promise<Buffer> {
+    await this.ensure(rec);
+    const pages: PageWords[] = [];
+    for (const page of Object.keys(text.ocr ?? {}).map(Number)) {
+      const lines = this.keptWords(rec, page);
+      if (!lines)
+        throw new Error(
+          `The words read on page ${page} of "${rec.name}" are not kept here. Read it again with text recognition, then make the searchable PDF.`,
+        );
+      pages.push({ page, words: lines.flat() });
+    }
+    return addSearchableLayer(this.readVerified(rec), pages);
   }
 
   /**

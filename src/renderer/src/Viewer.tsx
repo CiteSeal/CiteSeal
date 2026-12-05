@@ -193,6 +193,8 @@ function DocumentPane(
   const [partsKey, setPartsKey] = useState(0);
   /** The document is being read again by text recognition. */
   const [rereading, setRereading] = useState(false);
+  /** A searchable PDF copy of this document is being made. */
+  const [makingSearchable, setMakingSearchable] = useState(false);
   /** Counts readings made again, so the pages are drawn again with the new words. */
   const [readKey, setReadKey] = useState(0);
   const [pdf, setPdf] = useState<Pdf | null>(null);
@@ -477,6 +479,25 @@ function DocumentPane(
       ctx.notify(errorText(err));
     }
     setRereading(false);
+  };
+  const makeSearchable = async () => {
+    setMakingSearchable(true);
+    try {
+      const existed = doc?.searchableId;
+      const made = await api.makeSearchablePdf(project.id, evidenceId);
+      // The copy is listed with the project's documents, and the panel now says one is made.
+      setListed((list) => (list ? [...list.filter((e) => e.id !== made.id), made] : list));
+      await load();
+      ctx.notify(
+        existed === made.id
+          ? `The searchable PDF was already made: ${made.name}, listed with the project's documents.`
+          : `Searchable PDF saved as ${made.name}, listed with the project's documents. Any PDF reader can search and copy its text.`,
+        'info',
+      );
+    } catch (err) {
+      ctx.notify(errorText(err));
+    }
+    setMakingSearchable(false);
   };
   const [exporting, setExporting] = useState(false);
   const exportComments = async () => {
@@ -909,6 +930,12 @@ function DocumentPane(
   const canHear = !readOnly && !record.derivedFrom && SPOKEN.test(record.name);
   const canTranscribe = !readOnly && !record.derivedFrom && TRANSCRIBABLE.test(record.name);
   const canSplit = !readOnly && original;
+  /** A PDF the recognizer read, an original or a part of one: a searchable copy can be made of it. */
+  const canSearchable =
+    !readOnly &&
+    doc.kind === 'pdf' &&
+    Boolean(doc.ocrRead) &&
+    (!record.derivedFrom || record.derivedFrom.method === 'split-pdf');
   /** The part's pages in the file it was split from, for the lines that say where it sits. */
   const partOf = doc.partOf;
   const partPages = partOf ? pagesText(partOf.from, partOf.to).toLowerCase() : '';
@@ -967,6 +994,17 @@ function DocumentPane(
             icon: 'layers' as const,
             hint: 'Look for the documents inside this file, and make each one a document of its own',
             onSelect: () => setSplitting(true),
+          },
+        ]
+      : []),
+    ...(canSearchable
+      ? [
+          {
+            label: makingSearchable ? 'Making searchable PDF…' : 'Make searchable PDF (OCR)',
+            icon: 'search' as const,
+            hint: 'A copy of this PDF with the words read by OCR laid over its pages as hidden text, so any PDF reader can search and copy it',
+            disabled: makingSearchable || reading !== null,
+            onSelect: () => void makeSearchable(),
           },
         ]
       : []),

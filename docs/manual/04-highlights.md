@@ -46,7 +46,8 @@ A highlight marks a passage in a document, with an optional comment and replies 
   and pick a color. A numbered pin marks the spot, listed as "Point 3 on the page". Numbers count up on each document
   and are never reused, so "point 3" keeps meaning the same spot after another point is removed. Like an area, a
   point takes a comment and cannot be quoted in a finding. When you export a document's comments, each point is drawn
-  on the original as a numbered pin, and the list shows the page around it.
+  on the original as a numbered pin, with its comment as a note a PDF reader can open, and the list shows the page
+  around it.
 
 **Scanned PDFs** can be highlighted by their words too. The words OCR read on each page are laid invisibly over the
 picture, so you select them like any other text. Each page is read when you reach it, about a second after it

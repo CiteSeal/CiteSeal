@@ -31,6 +31,7 @@ export const isTextVersion = (r: EvidenceRecord) => r.derivedFrom?.method === 'o
 export function derivedKind(r: EvidenceRecord): string {
   const d = r.derivedFrom!;
   if (d.method === 'frozen-pdf') return 'Frozen copy for highlighting';
+  if (d.method === 'ocr-pdf') return 'Searchable PDF copy, with the OCR text laid over its pages';
   if (d.method === 'picture-copy') return 'PNG copy of the HEIC photograph, for viewing';
   if (d.method === 'email-attachment') return 'Attachment, unpacked from the email';
   if (d.method === 'split-pdf')
@@ -50,5 +51,5 @@ export function derivedKind(r: EvidenceRecord): string {
 export function madeBy(r: EvidenceRecord): string {
   const d = r.derivedFrom;
   if (!d?.engine) return '';
-  return d.method === 'ocr-text' ? `OCR (${d.engine})` : d.engine;
+  return d.method === 'ocr-text' || d.method === 'ocr-pdf' ? `OCR (${d.engine})` : d.engine;
 }
