@@ -365,7 +365,14 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
     }
     case 'finding.delete': {
       const f = (d.finding ?? {}) as { title?: unknown; status?: unknown };
-      return `${who} deleted the finding ${q(str(f.title) ?? 'untitled')}${str(f.status) ? ` (${str(f.status)})` : ''}, which cited the transcript ${q(str(d.transcriptName) ?? 'deleted with it')}, deleted with it. The finding as it stood is kept in this entry.`;
+      const why = str(d.transcriptName)
+        ? `, which cited the transcript ${q(str(d.transcriptName)!)}, deleted with it`
+        : '';
+      return `${who} deleted the finding ${q(str(f.title) ?? 'untitled')}${str(f.status) ? ` (${str(f.status)})` : ''}${why}. The finding as it stood is kept in this entry.`;
+    }
+    case 'finding.edit': {
+      const changed = Object.keys((d.changed ?? {}) as D);
+      return `${who} changed the ${series(changed) || 'wording'} of a finding${d.status === 'proposed' ? '; it goes back to proposed, to be confirmed as it now reads' : ''}.`;
     }
     case 'search.model_download':
       return `${who} downloaded the search model ${str(d.model) ?? ''} (${bytes(num(d.bytes))}) from ${str(d.source) ?? 'its publisher'}, for search by meaning on this computer; every file matched its expected SHA-256.`;

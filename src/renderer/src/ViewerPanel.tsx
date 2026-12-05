@@ -456,12 +456,14 @@ export function FindingBox(props: {
   page?: number;
   quote?: string;
   docs: MentionDoc[];
+  /** Changing a finding already recorded: its words to start from. Its quotations are not changed here. */
+  editing?: Pick<Finding, 'title' | 'summary' | 'severity'>;
   onCancel(): void;
   onSave(f: { title: string; summary: string; severity: Finding['severity'] }): Promise<void>;
 }) {
-  const [title, setTitle] = useState('');
-  const [summary, setSummary] = useState('');
-  const [severity, setSeverity] = useState<Finding['severity']>('info');
+  const [title, setTitle] = useState(props.editing?.title ?? '');
+  const [summary, setSummary] = useState(props.editing?.summary ?? '');
+  const [severity, setSeverity] = useState<Finding['severity']>(props.editing?.severity ?? 'info');
   const [busy, setBusy] = useState(false);
   const save = async () => {
     setBusy(true);
@@ -471,13 +473,21 @@ export function FindingBox(props: {
   return (
     <form
       className="side-form"
-      aria-label={props.quote ? 'A finding that quotes the selected words' : 'A finding about this document'}
+      aria-label={
+        props.editing
+          ? 'Change this finding'
+          : props.quote
+            ? 'A finding that quotes the selected words'
+            : 'A finding about this document'
+      }
       onSubmit={(e) => {
         e.preventDefault();
         void save();
       }}
     >
-      {props.quote ? (
+      {props.editing ? (
+        <p className="muted small">Its quotations stay as they are.</p>
+      ) : props.quote ? (
         <div className="hl-note cited">
           <span className="hl-note-where">
             {props.unit} {props.page}
@@ -520,8 +530,8 @@ export function FindingBox(props: {
           className="primary"
           disabled={busy || !title.trim() || !summary.trim()}
         >
-          <Busy on={busy} label="Checking the quote…">
-            Add to findings
+          <Busy on={busy} label={props.editing ? 'Saving…' : 'Checking the quote…'}>
+            {props.editing ? 'Save changes' : 'Add to findings'}
           </Busy>
         </button>
       </div>

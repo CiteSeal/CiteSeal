@@ -1085,6 +1085,8 @@ export interface Finding {
   reviewedAt: string | null;
   /** The latest second check of it: a model's reading of whether the quotations support it. */
   secondCheck?: ClaimCheck;
+  /** Who last changed its title, summary or severity, and when. */
+  edited?: { by: string; at: string };
 }
 
 /**

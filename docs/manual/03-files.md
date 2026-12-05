@@ -378,6 +378,11 @@ view. See [Text copies in your folders](#text-copies-in-your-folders).
 
 Both carry your name and start as confirmed, like any finding you write.
 
+Each finding listed there shows where it quotes and its status. A **proposed** one has **Reject** and **Confirm**, as
+on the Findings tab; a finding quoted on two pages is listed twice, and deciding either decides both. A confirmed or
+rejected one has **Edit** and **Delete** (see [Changing or deleting a finding](05-findings.md#changing-or-deleting-a-finding)).
+Viewers see the status only.
+
 ### The chronology beside a document
 
 Under **Chronology** in the panel are the facts that quote this document, each with its date, status and quoted

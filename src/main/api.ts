@@ -172,4 +172,6 @@ const MENTION_WRITES: (keyof Api)[] = [
   'removeFrameGrab',
   'addFinding',
   'setFindingStatus',
+  'editFinding',
+  'deleteFinding',
 ];

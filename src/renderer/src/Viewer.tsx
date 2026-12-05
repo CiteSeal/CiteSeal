@@ -12,6 +12,7 @@ import {
   type Resolution,
   type ThreadTarget,
   type EvidenceRecord,
+  type Finding,
   type Project,
 } from '../../shared/types';
 import { api, onProjectChanged } from './api';
@@ -46,7 +47,7 @@ import { measure, type Side } from './useLinkedScroll';
 /** What text recognition can read again: PDFs, pictures and HEIC photographs. */
 const READABLE_AGAIN = /\.(pdf|png|jpe?g|webp|gif|bmp|heic|heif)$/i;
 import { UnlockDocument } from './UnlockDocument';
-import { Busy, count, errorText, Icon, Loading, SealCheck, shortHash, warnFailed } from './ui';
+import { Busy, ConfirmButton, count, errorText, Icon, Loading, SealCheck, shortHash, warnFailed } from './ui';
 import { pdfAsset, type Pdf, type Tool, placesOf, PdfPage, TextSection, PictureAreas } from './ViewerPages';
 import { type PickedCell, type Seek, SheetSection } from './ViewerSheet';
 import { EmailSection, ThreadBar } from './ViewerEmail';
@@ -235,6 +236,8 @@ function DocumentPane(
   /** A fact for the chronology being written from the selected words. */
   const [dating, setDating] = useState<{ page: number; quote: string; inSpeech?: boolean } | null>(null);
   const [editing, setEditing] = useState(false);
+  /** The finding being changed in the panel, with its words as they stand. */
+  const [changing, setChanging] = useState<Finding | null>(null);
   /** Linking this file to another one, and the linked file being fetched to open it. */
   const [linking, setLinking] = useState(false);
   const [openingLinked, setOpeningLinked] = useState(false);
@@ -912,6 +915,35 @@ function DocumentPane(
   const canReadAgain = !readOnly && !record.derivedFrom && READABLE_AGAIN.test(record.name);
   /** A transcript the app made, which can be deleted when it is wrong and nothing cites it. */
   const canDelete = !readOnly && canDeleteCopy(record);
+  /** Confirms or rejects a proposed finding from its card here; every card of that finding then shows the decision. */
+  const decide = readOnly
+    ? null
+    : (findingId: string) => (status: 'confirmed' | 'rejected') =>
+        void ctx
+          .act(() => api.setFindingStatus(findingId, status))
+          .then((ok) => {
+            if (ok) void load();
+          });
+  const editOf = readOnly
+    ? null
+    : (findingId: string) => () =>
+        void api
+          .listFindings(project.id)
+          .then((all) => setChanging(all.find((f) => f.id === findingId) ?? null))
+          .catch((err) => ctx.notify(errorText(err)));
+  const deleteOf = readOnly
+    ? null
+    : (findingId: string) => () =>
+        ctx
+          .act(() => api.deleteFinding(findingId))
+          .then((ok) => {
+            if (ok) void load();
+          });
+  /** Props for a finding's card: confirm or reject it while proposed, change or delete it once decided. */
+  const cardActions = (findingId: string) =>
+    decide && editOf && deleteOf
+      ? { onDecide: decide(findingId), onEdit: editOf(findingId), onDelete: deleteOf(findingId) }
+      : {};
   /** What can be done to this document, in one menu at the head of its details. */
   const actions: OverflowItem[] = [
     ...(readOnly ? [] : [{ label: 'Edit details', icon: 'pencil' as const, onSelect: () => setEditing(true) }]),
@@ -1909,13 +1941,33 @@ function DocumentPane(
                         : 'Add a finding about this file as a whole.'}
                 </p>
               )}
+            {changing && (
+              <FindingBox
+                docs={others}
+                about={record.name}
+                unit={unit}
+                editing={changing}
+                onCancel={() => setChanging(null)}
+                onSave={async (f) => {
+                  const saved = await ctx.act(() => api.editFinding(changing.id, f));
+                  if (saved) {
+                    setChanging(null);
+                    void load();
+                  }
+                }}
+              />
+            )}
             {doc.about.map((f) => (
-              <div key={f.findingId} className="hl-note cited">
-                <span className="hl-note-where">
-                  {f.status === 'confirmed' && <SealCheck size={13} />} the whole document · {f.status}
-                </span>
+              <CitedCard
+                key={f.findingId}
+                id={`about-${f.findingId}`}
+                active={active}
+                status={f.status}
+                where="the whole document"
+                {...cardActions(f.findingId)}
+              >
                 <span>{f.title}</span>
-              </div>
+              </CitedCard>
             ))}
             {doc.citations.map((c, i) => (
               <CitedCard
@@ -1925,6 +1977,7 @@ function DocumentPane(
                 status={c.status}
                 where={`${unit} ${c.page}${c.cells ? `, ${c.cells}` : ''}`}
                 onClick={() => show(`cite-${i}`, c.page)}
+                {...cardActions(c.findingId)}
               >
                 <span className="hl-note-quote">“{c.quote}”</span>
                 <span className="muted small">{c.title}</span>
@@ -1938,6 +1991,7 @@ function DocumentPane(
                 status={c.status}
                 where={said(c.page, c.quote)}
                 onClick={() => showSaid(`speech-cite-${i}`, c.page, c.quote)}
+                {...cardActions(c.findingId)}
               >
                 <span className="hl-note-quote">“{c.quote}”</span>
                 <span className="muted small">{c.title}</span>
@@ -2199,19 +2253,66 @@ function CitedCard(props: {
   active: string | null;
   status: string;
   where: string;
-  onClick(): void;
+  /** Goes to where it quotes; absent for a finding about the document as a whole. */
+  onClick?(): void;
+  /** A proposed finding can be confirmed or rejected here, as on the Findings tab. */
+  onDecide?(status: 'confirmed' | 'rejected'): void;
+  /** A decided one can be changed, or deleted. */
+  onEdit?(): void;
+  onDelete?(): Promise<unknown>;
   children: ReactNode;
 }) {
-  return (
-    <button
-      className={`hl-note cited${props.active === props.id ? ' active' : ''}`}
-      data-mark={props.id}
-      onClick={props.onClick}
-    >
+  const head = (
+    <>
       <span className="hl-note-where">
         {props.status === 'confirmed' && <SealCheck size={13} />} {props.where} · {props.status}
       </span>
       {props.children}
-    </button>
+    </>
+  );
+  return (
+    <div className={`hl-note cited${props.active === props.id ? ' active' : ''}`} data-mark={props.id}>
+      {props.onClick ? (
+        <button className="cited-open" onClick={props.onClick}>
+          {head}
+        </button>
+      ) : (
+        <div className="cited-open">{head}</div>
+      )}
+      {props.onDecide && props.status === 'proposed' && (
+        <div className="hl-note-tools cited-decide">
+          <button className="small" onClick={() => props.onDecide!('rejected')}>
+            Reject
+          </button>
+          <button className="primary small" onClick={() => props.onDecide!('confirmed')}>
+            Confirm
+          </button>
+        </div>
+      )}
+      {props.status !== 'proposed' && (props.onEdit || props.onDelete) && (
+        <div className="hl-note-tools cited-decide">
+          {props.onDelete && (
+            <ConfirmButton
+              className="small"
+              label="Delete"
+              title="Delete this finding?"
+              confirm="Delete finding"
+              onConfirm={props.onDelete}
+            >
+              <p>It goes from the project: from Findings, from this document and from the reports.</p>
+              <p className="muted small">
+                The audit log keeps it whole, with who deleted it. This cannot be undone. To set it aside instead, leave
+                it rejected.
+              </p>
+            </ConfirmButton>
+          )}
+          {props.onEdit && (
+            <button className="small" onClick={props.onEdit}>
+              Edit
+            </button>
+          )}
+        </div>
+      )}
+    </div>
   );
 }

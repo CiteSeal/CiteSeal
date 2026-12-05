@@ -192,7 +192,8 @@ export function createReplica(deps: {
     if (
       entry.action === 'finding.record' ||
       entry.action === 'finding.review' ||
-      entry.action === 'finding.second_check'
+      entry.action === 'finding.second_check' ||
+      entry.action === 'finding.edit'
     ) {
       const finding = db.findings.find((f) => f.id === d.findingId);
       return finding ? { finding } : undefined;

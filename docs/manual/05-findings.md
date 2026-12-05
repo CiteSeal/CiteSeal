@@ -32,6 +32,21 @@ Every finding the assistant records starts as **proposed**. A person then presse
 **Reopen** undoes either. Who decided and when is recorded. The top of the tab says how many findings still wait for a
 decision; once none do, it reads **Every finding has a decision**, with how many were confirmed and rejected.
 
+The same can be done while reading: on a document's screen, each finding that quotes the document, or is about it,
+is listed under **Findings** in the panel beside it ([chapter 3](03-files.md#findings-from-a-document)).
+
+## Changing or deleting a finding
+
+Once a finding is confirmed or rejected, its card in a document's panel offers **Edit** and **Delete**.
+
+- **Edit** changes its title, what was found and its severity; its quotations stay as they are. A finding you wrote
+  stays confirmed in your name. One the assistant or someone else wrote goes back to **proposed**, since whoever
+  confirmed it confirmed its earlier words, and is confirmed again as it now reads. The audit log records what
+  changed, from what to what.
+- **Delete** asks first, then takes it out of the project: off the Findings tab, the document and the reports. The
+  audit log keeps it whole, with who deleted it. It cannot be undone; to set a finding aside but keep it, leave it
+  rejected.
+
 ## A second check on a finding
 
 That a quotation's words are on the page does not show that they bear the finding out. **Second check** on a finding

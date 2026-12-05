@@ -258,6 +258,11 @@ const ARGS: { [K in keyof Api]: z.ZodType[] } = {
   lastCrossCheck: [id],
   crossCheckProgress: [id],
   setFindingStatus: [id, z.enum(['proposed', 'confirmed', 'rejected'])],
+  editFinding: [
+    id,
+    shape({ title: opt(text), summary: opt(text), severity: opt(z.enum(['info', 'low', 'medium', 'high'])) }),
+  ],
+  deleteFinding: [id],
   addFinding: [id, finding],
   listFacts: [id],
   addFact: [id, factInput],

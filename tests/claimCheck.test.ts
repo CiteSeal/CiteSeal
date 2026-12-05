@@ -106,5 +106,30 @@ describe('a second check on a finding', () => {
     await api.secondCheckFinding(finding.id, profileId, 'checker-large');
     expect(built.at(-1)).toBe('checker-large');
     expect(built[0]).toBe(usual);
+
+    // Your own finding, changed, stays confirmed in your name.
+    const mine = await api.editFinding(finding.id, { title: 'Renews every year' });
+    expect(mine).toMatchObject({ title: 'Renews every year', status: 'confirmed', edited: { by: mine.reviewedBy } });
+    // The assistant's, once confirmed, goes back to proposed when changed: it was confirmed as it read before.
+    store.db.findings.push({ ...finding, id: 'fnd_ai', author: undefined, proposedBy: 'Model', status: 'confirmed' });
+    const theirs = await api.editFinding('fnd_ai', { severity: 'high' });
+    expect(theirs.status).toBe('proposed');
+    expect(
+      audit
+        .readAll()
+        .filter((e) => e.action === 'finding.edit')
+        .at(-1)?.detail,
+    ).toMatchObject({
+      findingId: 'fnd_ai',
+      changed: { severity: { from: 'medium', to: 'high' } },
+      status: 'proposed',
+    });
+    // Deleted: gone from the project, kept whole in the log.
+    await api.deleteFinding('fnd_ai');
+    expect(store.db.findings.some((f) => f.id === 'fnd_ai')).toBe(false);
+    expect(audit.readAll().find((e) => e.action === 'finding.delete')?.detail).toMatchObject({
+      findingId: 'fnd_ai',
+      finding: { id: 'fnd_ai', severity: 'high' },
+    });
   });
 });

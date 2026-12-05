@@ -14,6 +14,9 @@ beforeEach(() => {
     disconnect() {}
   } as never;
   window.matchMedia = (() => ({ matches: false, addEventListener() {}, removeEventListener() {} })) as never;
+  // jsdom lays nothing out: a quote marked on the page has no boxes to draw.
+  Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
+  Range.prototype.getBoundingClientRect = () => new DOMRect();
 });
 
 const sha = 'a'.repeat(64);
@@ -41,10 +44,16 @@ const model = record('ev_m', 'scan.pdf.transcript.md', {
 });
 
 /** What the main process answers: every document here is shown as text, in two pages, so no PDF has to be drawn. */
-const setup = (made: EvidenceRecord[]) => {
+const setup = (
+  made: EvidenceRecord[],
+  shown: { citations?: unknown[]; about?: unknown[]; findings?: unknown[] } = {},
+) => {
   const all = [original, ...made];
+  const calls: unknown[][] = [];
   window.bridge = {
     invoke: async (name: string, ...args: unknown[]) => {
+      calls.push([name, ...args]);
+      if (name === 'listFindings') return { ok: true, value: shown.findings ?? [] };
       if (name === 'listEvidence') return { ok: true, value: all };
       if (name === 'viewDocument') {
         const r = all.find((e) => e.id === args[1])!;
@@ -57,8 +66,8 @@ const setup = (made: EvidenceRecord[]) => {
             sections: [`${r.name} first page`, `${r.name} second page`],
             ...(r.id === 'ev_1' ? { textVersionId: 'ev_t' } : {}),
             annotations: [],
-            citations: [],
-            about: [],
+            citations: r.id === 'ev_1' ? (shown.citations ?? []) : [],
+            about: r.id === 'ev_1' ? (shown.about ?? []) : [],
             facts: [],
             grabs: [],
             replies: [],
@@ -91,7 +100,7 @@ const setup = (made: EvidenceRecord[]) => {
         onOpen={onOpen}
       />,
     );
-  return { onOpen, onClose, open };
+  return { onOpen, onClose, open, calls };
 };
 
 describe('a document beside its transcription', () => {
@@ -102,6 +111,53 @@ describe('a document beside its transcription', () => {
     await new Promise((r) => setTimeout(r, 30));
     expect(screen.queryByRole('button', { name: 'View transcript' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'View original' })).toBeNull();
+  });
+
+  it('confirms or rejects a proposed finding from its card, and offers neither on a decided one', async () => {
+    const { open, calls } = setup([], {
+      citations: [
+        { findingId: 'fnd_1', title: 'Lead', status: 'proposed', page: 1, quote: 'scan.pdf first page' },
+        { findingId: 'fnd_2', title: 'Settled', status: 'confirmed', page: 2, quote: 'scan.pdf second page' },
+      ],
+      about: [{ findingId: 'fnd_3', title: 'The whole of it', status: 'proposed' }],
+    });
+    open('ev_1');
+    await screen.findByText('“scan.pdf first page”');
+    expect(screen.getAllByRole('button', { name: 'Confirm' })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: 'Reject' })).toHaveLength(2);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Reject' })[0]);
+    await waitFor(() => expect(calls).toContainEqual(['setFindingStatus', 'fnd_3', 'rejected']));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Confirm' })[1]);
+    await waitFor(() => expect(calls).toContainEqual(['setFindingStatus', 'fnd_1', 'confirmed']));
+  });
+
+  it('changes or deletes a decided finding from its card', async () => {
+    const settled = { id: 'fnd_2', title: 'Settled', summary: 'It was settled.', severity: 'low', status: 'confirmed' };
+    const { open, calls } = setup([], {
+      citations: [
+        { findingId: 'fnd_2', title: 'Settled', status: 'confirmed', page: 2, quote: 'scan.pdf second page' },
+      ],
+      findings: [settled],
+    });
+    open('ev_1');
+    await screen.findByText('“scan.pdf second page”');
+    expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    const form = await screen.findByRole('form', { name: 'Change this finding' });
+    const title = within(form).getByLabelText('Title') as HTMLInputElement;
+    expect(title.value).toBe('Settled');
+    fireEvent.change(title, { target: { value: 'Settled in 2006' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Save changes' }));
+    await waitFor(() =>
+      expect(calls).toContainEqual([
+        'editFinding',
+        'fnd_2',
+        { title: 'Settled in 2006', summary: 'It was settled.', severity: 'low' },
+      ]),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete finding' }));
+    await waitFor(() => expect(calls).toContainEqual(['deleteFinding', 'fnd_2']));
   });
 
   it('keeps what can be done to the document in one Actions menu at the head of its details', async () => {

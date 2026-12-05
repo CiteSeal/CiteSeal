@@ -9,7 +9,7 @@ import {
 import { annotationsFor } from '../annotations';
 import { checkTypedQuotes, originalOf } from '../quoteCheck';
 import { runTriage } from '../triage';
-import { newId, now, sha256Hex, stampReview } from '../util';
+import { changedFields, newId, now, sha256Hex, stampReview } from '../util';
 import { missingKey, modelOf } from '../../shared/providers';
 import { createModelProvider, modelKeyName } from '../models';
 import { countRefusals } from '../models/refusal';
@@ -32,6 +32,8 @@ export function findingMethods(
   | 'lastCrossCheck'
   | 'listFindings'
   | 'setFindingStatus'
+  | 'editFinding'
+  | 'deleteFinding'
   | 'addFinding'
   | 'secondCheckFinding'
   | 'listEvidence'
@@ -172,6 +174,51 @@ export function findingMethods(
         projectId: finding.projectId,
         action: 'finding.review',
         detail: { findingId, status },
+      });
+    },
+
+    async editFinding(findingId, patch) {
+      const finding = db.findings.find((f) => f.id === findingId);
+      if (!finding) throw new Error('That finding no longer exists.');
+      const { member } = projectFor(finding.projectId, true);
+      const next = {
+        title: patch.title?.trim() ?? finding.title,
+        summary: patch.summary?.trim() ?? finding.summary,
+        severity: patch.severity ?? finding.severity,
+      };
+      if (!next.title) throw new Error('Enter a title.');
+      if (!next.summary) throw new Error('Say what was found.');
+      const changed = changedFields(finding, next, ['title', 'summary', 'severity']);
+      if (Object.keys(changed).length === 0) return finding;
+      Object.assign(finding, next);
+      const at = now();
+      finding.edited = { by: member.id, at };
+      // Whoever confirmed it confirmed what it said before. A finding of your own stays confirmed in your name;
+      // anyone else's, the assistant's included, goes back to proposed, for someone to confirm as it now reads.
+      if (finding.status !== 'rejected')
+        stampReview(finding, finding.author === member.id ? 'confirmed' : 'proposed', member.id, at);
+      store.save();
+      audit.append({
+        actor: member.id,
+        projectId: finding.projectId,
+        action: 'finding.edit',
+        detail: { findingId, changed, status: finding.status },
+      });
+      return finding;
+    },
+
+    async deleteFinding(findingId) {
+      const finding = db.findings.find((f) => f.id === findingId);
+      if (!finding) return;
+      const { member } = projectFor(finding.projectId, true);
+      db.findings = db.findings.filter((f) => f.id !== findingId);
+      store.save();
+      // It is kept whole here: what it said, what it quoted, who made and reviewed it.
+      audit.append({
+        actor: member.id,
+        projectId: finding.projectId,
+        action: 'finding.delete',
+        detail: { findingId, finding },
       });
     },
 

@@ -231,6 +231,16 @@ export interface Api {
   /** How far a cross-check running on this computer has got, or null when none is running. */
   crossCheckProgress(projectId: string): Promise<{ done: number; total: number; step: string } | null>;
   setFindingStatus(findingId: string, status: FindingStatus): Promise<void>;
+  /**
+   * Change a finding's title, summary or severity; its quotations stay as they are. One a person wrote stays confirmed
+   * in their name when they change it; anyone else's goes back to proposed, to be confirmed as it now reads.
+   */
+  editFinding(
+    findingId: string,
+    patch: { title?: string; summary?: string; severity?: Finding['severity'] },
+  ): Promise<Finding>;
+  /** Delete a finding. The audit log keeps it whole. */
+  deleteFinding(findingId: string): Promise<void>;
   addFinding(projectId: string, input: FindingInput): Promise<Finding>;
   /** The project's chronology, earliest first. */
   listFacts(projectId: string): Promise<Fact[]>;

@@ -4807,6 +4807,27 @@ button.swatch:hover:not(:disabled) {
   gap: 6px;
   margin-top: 2px;
 }
+/* A finding's card: the part that goes to its quotation, and under it, while proposed, Reject and Confirm. */
+.cited-open {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  align-items: stretch;
+  text-align: left;
+  white-space: normal;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  min-height: 0;
+}
+button.cited-open {
+  cursor: pointer;
+}
+.cited-decide {
+  justify-content: flex-end;
+}
 /* A link between two files carries two rings. On the link just made, or just followed here, they start apart and close as the card is set down. */
 .linked-line {
   display: flex;
