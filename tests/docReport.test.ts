@@ -7,6 +7,7 @@ import {
   PDFDocument,
   PDFRawStream,
   decodePDFRawStream,
+  degrees,
   type PDFPage,
 } from 'pdf-lib';
 import { docReviewHtml, withOriginal } from '../src/main/forensics/docReport';
@@ -233,5 +234,33 @@ describe('withOriginal', () => {
     expect(text(dict(second.get(0)), 'Contents')).toBe('Signature block');
     expect(name(dict(second.get(1)), 'Subtype')).toBe('/Text');
     expect(text(dict(second.get(1)), 'Contents')).toBe('Here');
+    // The point's note sits to the right of its pin at (300, 400), level with it.
+    expect(dict(second.get(1)).lookup(PDFName.of('Rect'), PDFArray).toString()).toBe('[ 312 391 330 409 ]');
+  });
+
+  it('writes a comment as the comment only, and puts notes beside their marks on a turned page', async () => {
+    const d = await PDFDocument.create();
+    d.addPage([600, 800]).setRotation(degrees(90));
+    const tail = await PDFDocument.create();
+    tail.addPage([600, 800]);
+    const out = await withOriginal(Buffer.from(await d.save()), Buffer.from(await tail.save()), [
+      {
+        n: 1,
+        page: 1,
+        color: 'yellow',
+        area: false,
+        boxes: [{ x0: 0.1, y0: 0.1, x1: 0.4, y1: 0.12 }],
+        quote: 'the words',
+      },
+      { n: 2, page: 1, color: 'blue', area: false, boxes: [], point: { x: 0.5, y: 0.5, n: 2 }, comment: 'Here' },
+    ]);
+    const done = await PDFDocument.load(out);
+    const annots = done.getPage(0).node.Annots()!;
+    const dict = (i: number) => done.context.lookupMaybe(annots.get(i) as never, PDFDict)!;
+    // A highlight nobody commented on carries no comment: its words are on the page, not something its writer said.
+    expect((dict(0).get(PDFName.of('Contents')) as PDFHexString).decodeText()).toBe('');
+    // The page is shown a quarter turn clockwise, 800 wide and 600 high, so "to the right of the pin" is up the
+    // page's own y axis: the pin is at (300, 400) and its note 12 points to its right as shown.
+    expect(dict(1).lookup(PDFName.of('Rect'), PDFArray).toString()).toBe('[ 291 412 309 430 ]');
   });
 });

@@ -512,9 +512,7 @@ export function documentMethods(
         ]),
         ...(evidence.frozenOf(record) ? { frozenId: evidence.frozenOf(record)!.id } : {}),
         ...(evidence.textVersionOf(record) ? { textVersionId: evidence.textVersionOf(record)!.id } : {}),
-        ...(evidence.searchablesOf(record).length > 0
-          ? { searchableId: evidence.searchablesOf(record).at(-1)!.id }
-          : {}),
+        ...(evidence.searchableOf(record) ? { searchableId: evidence.searchableOf(record)!.id } : {}),
         ...(evidence.speechTranscriptOf(record) ? { speechId: evidence.speechTranscriptOf(record)!.id } : {}),
         annotations,
         citations: db.findings

@@ -4,7 +4,8 @@
  * operator list, the same list unpdf walks to find a page's pictures.
  */
 
-type Matrix = [number, number, number, number, number, number];
+/** A PDF transformation matrix, [a, b, c, d, e, f]. */
+export type Matrix = [number, number, number, number, number, number];
 
 export interface OperatorList {
   fnArray: ArrayLike<number>;
@@ -21,6 +22,12 @@ export interface PictureFacts {
    * covers most of the page is painted, so that the picture hides them. False for a page with no text.
    */
   hiddenText: boolean;
+  /**
+   * Where the largest picture sits on the page, when there is one worth reading: the matrix that carries the unit
+   * square a picture is drawn into (its bottom left at 0, 0 and its top right at 1, 1) to the page's own
+   * coordinates. A scan's picture is often larger than the part of the page that is shown, or turned.
+   */
+  placement?: Matrix;
 }
 
 /** The smallest picture area `pdfPageScan` reads, in pixels. */
@@ -67,7 +74,7 @@ export function pictureFacts(list: OperatorList, ops: Record<string, number>, vi
   const shows = new Set([ops.showText, ops.showSpacedText, ops.nextLineShowText, ops.nextLineSetSpacingShowText]);
   const stack: { ctm: Matrix; mode: number }[] = [];
   let state: { ctm: Matrix; mode: number } = { ctm: [1, 0, 0, 1, 0, 0], mode: 0 };
-  let largest = { pixels: 0, area: 0 };
+  let largest: { pixels: number; area: number; ctm: Matrix | null } = { pixels: 0, area: 0, ctm: null };
   let lastCovering = -1;
   const texts: { at: number; chars: number; invisible: boolean }[] = [];
 
@@ -92,7 +99,7 @@ export function pictureFacts(list: OperatorList, ops: Record<string, number>, vi
       const inline = fn === ops.paintImageXObject ? null : (a[0] as { width?: number; height?: number } | null);
       const pixels = inline ? (inline.width ?? 0) * (inline.height ?? 0) : Number(a[1]) * Number(a[2]);
       const area = Math.min(1, unitSquareArea(state.ctm) / pageArea);
-      if (pixels > largest.pixels) largest = { pixels, area };
+      if (pixels > largest.pixels) largest = { pixels, area, ctm: state.ctm };
       if (area >= COVERING && pixels >= MIN_PICTURE_AREA) lastCovering = i;
     }
   }
@@ -105,5 +112,6 @@ export function pictureFacts(list: OperatorList, ops: Record<string, number>, vi
     hasPicture: largest.pixels >= MIN_PICTURE_AREA,
     coverage: largest.area,
     hiddenText: total > 0 && hidden / total >= 0.5,
+    ...(largest.pixels >= MIN_PICTURE_AREA && largest.ctm ? { placement: largest.ctm } : {}),
   };
 }

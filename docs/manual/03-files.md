@@ -704,7 +704,9 @@ not see it.
 The copy is named after the original with `.ocr.pdf` added, described as **Searchable PDF copy, with the OCR text laid
 over its pages**, and recorded as evidence with its own fingerprint, linked to the original; opening it is recorded
 against the original too. It is made from the words already kept beside the document's reading — nothing is read a
-second time — and the same words make the same bytes, so asking again returns the same copy. Like the app's other
+second time — and the same words make the same bytes, so asking again returns the same copy. What the original says
+of itself in its properties (the scanner or program that made it, and its dates) is kept in the copy; only its
+"producer", the program that wrote the file, names CiteSeal. Like the app's other
 copies it is kept, and for a document in Dropbox or OneDrive it is saved in the `_CiteSeal` folder beside the original
 for teammates. A document read again and read differently gets a new copy; the earlier one stays on record.
 

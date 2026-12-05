@@ -70,17 +70,71 @@ describe('a searchable PDF copy', () => {
     }
   });
 
-  it('makes the same bytes from the same original and the same words, and says what made it', async () => {
-    const original = await blank(1);
+  it('makes the same bytes from the same original and the same words, and keeps what the original says of itself', async () => {
+    const scanned = new Date('2016-01-11T16:10:43.000Z');
+    const d = await PDFDocument.create();
+    d.addPage([600, 800]);
+    d.setCreator('Xerox Color 560');
+    d.setProducer('Xerox Color 560');
+    d.setCreationDate(scanned);
+    d.setModificationDate(scanned);
+    const original = Buffer.from(await d.save());
     const pages = [{ page: 1, words: [word('Same', 0.1, 0.1, 0.3, 0.14)] }];
     const a = await addSearchableLayer(original, pages);
     const b = await addSearchableLayer(original, pages);
     expect(a.equals(b)).toBe(true);
+    // The scanner that made it and when stay; only the program that wrote this file is the app.
     const doc = await PDFDocument.load(a, { updateMetadata: false });
-    expect(doc.getCreator()).toBe(SEARCHABLE_ENGINE);
+    expect(doc.getCreator()).toBe('Xerox Color 560');
+    expect(doc.getCreationDate()?.toISOString()).toBe(scanned.toISOString());
+    expect(doc.getModificationDate()?.toISOString()).toBe(scanned.toISOString());
     expect(doc.getProducer()).toBe(SEARCHABLE_ENGINE);
-    expect(doc.getCreationDate()?.getTime()).toBe(0);
-    expect(doc.getModificationDate()?.getTime()).toBe(0);
+  });
+
+  it('lays a word where the picture shows it when the picture is larger than the page as shown', async () => {
+    // A scan as scanners write it: the picture fills the paper, and the page shown is cropped inside it.
+    const d = await PDFDocument.create();
+    const page = d.addPage([629, 805]);
+    page.setCropBox(8, 7, 612, 792);
+    const original = Buffer.from(await d.save());
+    const picture: [number, number, number, number, number, number] = [629, 0, 0, 805, 0, 0];
+    const words = [word('Placed', 0.1, 0.2, 0.3, 0.22)];
+    const at = async (bytes: Buffer) => {
+      const { getDocumentProxy } = await import('unpdf');
+      const p = await (await getDocumentProxy(new Uint8Array(bytes))).getPage(1);
+      const item = (await p.getTextContent()).items.find((i) => 'str' in i && i.str === 'Placed') as {
+        transform: number[];
+        width: number;
+      };
+      return item;
+    };
+    const through = await at(await addSearchableLayer(original, [{ page: 1, words, picture }]));
+    expect(through.transform[4]).toBeCloseTo(0.1 * 629, 1);
+    expect(through.width).toBeCloseTo(0.2 * 629, 1);
+    // The word's bottom is 0.22 of the picture down from its top; the baseline sits a fifth of its height above.
+    expect(through.transform[5]).toBeCloseTo(805 * (1 - 0.22) + 0.2 * 0.02 * 805, 1);
+    // Without the picture's place it is taken to fill the page as shown, which here is 8 points to the right.
+    const filled = await at(await addSearchableLayer(original, [{ page: 1, words }]));
+    expect(filled.transform[4]).toBeCloseTo(8 + 0.1 * 612, 1);
+  });
+
+  it('runs the words the way a turned picture runs', async () => {
+    // A picture drawn a quarter turn counterclockwise: its lines run up the page.
+    const picture: [number, number, number, number, number, number] = [0, 600, -800, 0, 800, 0];
+    const d = await PDFDocument.create();
+    d.addPage([800, 600]);
+    const out = await addSearchableLayer(Buffer.from(await d.save()), [
+      { page: 1, words: [word('Turned', 0.1, 0.2, 0.3, 0.25)], picture },
+    ]);
+    const { getDocumentProxy } = await import('unpdf');
+    const p = await (await getDocumentProxy(new Uint8Array(out))).getPage(1);
+    const item = (await p.getTextContent()).items.find((i) => 'str' in i && i.str === 'Turned') as {
+      transform: number[];
+    };
+    // The text's own x axis points up the page, and it starts at the word's left edge: 0.1 of the picture's width.
+    expect(item.transform[0]).toBeCloseTo(0, 3);
+    expect(item.transform[1]).toBeGreaterThan(0);
+    expect(item.transform[5]).toBeCloseTo(0.1 * 600, 1);
   });
 
   it('lays the words on a turned page where the picture shows them', async () => {

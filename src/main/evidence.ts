@@ -24,6 +24,7 @@ import {
   passwordOpens,
   type ReadPages,
   UnsupportedDocument,
+  pdfPicturePlacements,
 } from './extract';
 import { HEIC_ENGINE, HEIF_EXT, heicToPng, isHeic } from './forensics/heic';
 import { type PageLayout, tagPages } from './forensics/layout';
@@ -776,6 +777,13 @@ export class EvidenceStore {
     );
   }
 
+  /** The searchable copy made of a document from the reading of the recognizer in use now, if there is one. */
+  searchableOf(rec: EvidenceRecord): EvidenceRecord | undefined {
+    return this.searchablesOf(rec)
+      .filter((e) => e.derivedFrom!.engine === this.ocrEngine)
+      .at(-1);
+  }
+
   /**
    * A copy of a scanned PDF with the words the recognizer read laid over its pages as a hidden text layer, so any
    * PDF reader can search, select and copy its text. Made from the words kept beside the document's reading (it is
@@ -825,7 +833,16 @@ export class EvidenceStore {
         );
       pages.push({ page, words: lines.flat() });
     }
-    return addSearchableLayer(this.readVerified(rec), pages);
+    // The words are places in each page's picture: they are laid through where that picture sits on its page.
+    const original = this.readVerified(rec);
+    const placed = await pdfPicturePlacements(
+      original,
+      pages.map((p) => p.page),
+    );
+    return addSearchableLayer(
+      original,
+      pages.map((p) => ({ ...p, picture: placed.get(p.page) })),
+    );
   }
 
   /**

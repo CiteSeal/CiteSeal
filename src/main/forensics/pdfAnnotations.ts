@@ -72,7 +72,8 @@ export async function addAnnotationMarks(doc: PDFDocument, marks: AnnotationMark
     const g = pageGeometry(page);
     const [r, gr, b] = MARK_RGB[m.color] ?? MARK_RGB.yellow;
     const rects = m.boxes.map((f) => boxToPdf(g, f));
-    const contents = m.comment || m.quote || '';
+    // The comment only: a highlight's own words are on the page under it, and are not something its writer said.
+    const contents = m.comment ?? '';
     const who = (by?: string, at?: string) => ({
       ...(by ? { T: PDFHexString.fromText(by) } : {}),
       ...(at ? { M: PDFString.of(pdfDate(at)) } : {}),
@@ -108,12 +109,26 @@ export async function addAnnotationMarks(doc: PDFDocument, marks: AnnotationMark
       };
     };
 
+    /**
+     * A note's square, 18 points a side, with its top left at a place on the page as shown and so many points to
+     * the right of it and below: beside its mark as the reader sees the page, whichever way the page is turned.
+     */
+    const noteAt = (fx: number, fy: number, right: number, down: number) =>
+      boxToPdf(g, {
+        x0: fx + right / g.shownWidth,
+        y0: fy + down / g.shownHeight,
+        x1: fx + (right + 18) / g.shownWidth,
+        y1: fy + (down + 18) / g.shownHeight,
+      });
+
     let ref: PDFRef;
     let at: { x: number; y: number; width: number; height: number };
+    /** Where the thread's replies start: the top right of the mark as shown, as fractions of the page. */
+    let beside: { x: number; y: number };
     if (m.point) {
       // A note beside the pin the review draws, carrying the point's comment.
-      const p = g.toPdf(m.point.x, m.point.y);
-      at = { x: p.x + 12, y: p.y - 9, width: 18, height: 18 };
+      at = noteAt(m.point.x, m.point.y, 12, -9);
+      beside = { x: m.point.x + 30 / g.shownWidth, y: m.point.y - 9 / g.shownHeight };
       ref = add({
         Subtype: 'Text',
         Rect: [n2(at.x), n2(at.y), n2(at.x + at.width), n2(at.y + at.height)],
@@ -126,6 +141,7 @@ export async function addAnnotationMarks(doc: PDFDocument, marks: AnnotationMark
       });
     } else if (m.area) {
       at = enclosing();
+      beside = { x: Math.max(...m.boxes.map((f) => f.x1)), y: Math.min(...m.boxes.map((f) => f.y0)) };
       // An area: a square over the box the review drew.
       const ap = appearance(at);
       ref = add(
@@ -142,6 +158,7 @@ export async function addAnnotationMarks(doc: PDFDocument, marks: AnnotationMark
       );
     } else {
       at = enclosing();
+      beside = { x: Math.max(...m.boxes.map((f) => f.x1)), y: Math.min(...m.boxes.map((f) => f.y0)) };
       // A highlight: one quadrilateral per box, in the order readers expect (top left, top right, bottom left,
       // bottom right), over the stroke the review drew on the words.
       const quads = rects.flatMap((rc) => [
@@ -171,11 +188,10 @@ export async function addAnnotationMarks(doc: PDFDocument, marks: AnnotationMark
 
     // Replies: notes in the mark's thread, placed beside it; readers list them under it wherever they sit.
     (m.replies ?? []).forEach((reply, i) => {
-      const x = at.x + at.width + 4,
-        y = at.y + at.height - 18 - i * 22;
+      const note = noteAt(beside.x, beside.y, 4, i * 22);
       add({
         Subtype: 'Text',
-        Rect: [n2(x), n2(y), n2(x + 18), n2(y + 18)],
+        Rect: [n2(note.x), n2(note.y), n2(note.x + note.width), n2(note.y + note.height)],
         Contents: PDFHexString.fromText(reply.body),
         Open: false,
         Name: 'Comment',
