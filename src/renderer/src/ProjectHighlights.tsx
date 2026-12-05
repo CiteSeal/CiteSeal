@@ -101,6 +101,36 @@ function FirstHighlights({ goFiles }: { goFiles(): void }) {
   );
 }
 
+/**
+ * Copies a highlighted passage with where it is from, as it would be cited: the words in quotation marks, then the
+ * file and the page. It says so for a moment where the button is.
+ */
+function CopyQuote({ h }: { h: HighlightEntry }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <span className={`hl-copy${copied ? ' copied' : ''}`}>
+      {copied && (
+        <span className="small hl-copied" role="status">
+          Copied with its citation
+        </span>
+      )}
+      <button
+        className="icon-btn ghost small-icon"
+        aria-label={`Copy the quote with its citation: ${h.fileName}, ${h.unit} ${h.page}`}
+        title="Copy the quote with its citation"
+        onClick={() => {
+          void navigator.clipboard.writeText(`“${h.quote}” (${h.fileName}, ${h.unit} ${h.page})`).then(() => {
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1800);
+          });
+        }}
+      >
+        <Icon name={copied ? 'check' : 'copy'} size={14} />
+      </button>
+    </span>
+  );
+}
+
 /** Every highlight in the project, by document, each opening its document at the place it marks. */
 export function HighlightsTab({
   ctx,
@@ -135,6 +165,30 @@ export function HighlightsTab({
   useEffect(() => {
     if (changed > 0) reload();
   }, [changed, reload]);
+  // A highlight made since the tab was last looked at is laid down in its ink once, where it now is in the list.
+  const known = useRef<Set<string> | null>(null);
+  const [fresh, setFresh] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    if (!highlights) return;
+    const before = known.current;
+    known.current = new Set(highlights.map((h) => h.id));
+    if (!before) return;
+    const made = highlights.filter((h) => !before.has(h.id));
+    if (made.length === 0) return;
+    setFresh(new Set(made.map((h) => h.id)));
+    // Their documents are opened if they were folded, and the first is brought into view.
+    const theirs = new Set(made.map((h) => h.evidenceId));
+    setFolded((f) => ([...f].some((id) => theirs.has(id)) ? new Set([...f].filter((id) => !theirs.has(id))) : f));
+    const settle = setTimeout(() => setFresh(new Set()), 2400);
+    return () => clearTimeout(settle);
+  }, [highlights]);
+  useEffect(() => {
+    if (fresh.size === 0) return;
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    document
+      .querySelector<HTMLElement>('.hl-row.fresh')
+      ?.scrollIntoView?.({ block: 'nearest', behavior: still ? 'auto' : 'smooth' });
+  }, [fresh]);
   const [color, setColor] = useState<HighlightColor | null>(null);
   const [refiltered, setRefiltered] = useState(false);
   /** The one document chosen to show, by evidence id; empty for every document. */
@@ -454,7 +508,20 @@ export function HighlightsTab({
           )}
         </div>
       )}
-      <div key={color ?? 'all'} className={`stack hl-list${refiltered ? ' refiltered' : ''}`}>
+      <div
+        key={color ?? 'all'}
+        className={`stack hl-list${refiltered ? ' refiltered' : ''}`}
+        // Up and down go from one highlight to the next, across documents, once the keyboard is on one.
+        onKeyDown={(e) => {
+          if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+          if (!(e.target instanceof HTMLElement) || !e.target.classList.contains('highlight-row')) return;
+          const all = [...e.currentTarget.querySelectorAll<HTMLElement>('.highlight-row')];
+          const next = all[all.indexOf(e.target) + (e.key === 'ArrowDown' ? 1 : -1)];
+          if (!next) return;
+          e.preventDefault();
+          next.focus();
+        }}
+      >
         {drawn.map(({ list, rows }, i) => {
           const id = list[0].evidenceId;
           const shut = folded.has(id);
@@ -478,6 +545,19 @@ export function HighlightsTab({
                   {list[0].fileName}
                 </button>
                 <span className="muted small hl-doc-count">{count(list.length, 'highlight', 'highlights')}</span>
+                {shut && (
+                  // Folded, a document still shows which colors are in it.
+                  <span
+                    className="hl-ticks"
+                    title={HIGHLIGHT_COLORS.filter((c) => list.some((h) => h.color === c))
+                      .map((c) => `${list.filter((h) => h.color === c).length} ${c}`)
+                      .join(', ')}
+                  >
+                    {HIGHLIGHT_COLORS.filter((c) => list.some((h) => h.color === c)).map((c) => (
+                      <span key={c} className={`swatch small-swatch mark-${c}`} aria-hidden="true" />
+                    ))}
+                  </span>
+                )}
                 <span className="hl-doc-move" role="group" aria-label={`Move ${list[0].fileName}`}>
                   <button
                     className="icon-btn ghost"
@@ -501,49 +581,51 @@ export function HighlightsTab({
               </h2>
               <div id={`hl-${id}`} className="stack tight" hidden={shut}>
                 {rows.map((h) => (
-                  <button
-                    key={h.id}
-                    className="highlight-row"
-                    title={`Open ${h.fileName} at ${h.unit} ${h.page}`}
-                    onClick={() => openDocument(h.evidenceId, h.page, h.quote || undefined)}
-                  >
-                    <span className={`highlight-quote${terms.length ? '' : ' clamped'}`}>
-                      {h.quote ? (
-                        <mark className={`hl-ink mark-${h.color}`}>
-                          “<Marked text={h.quote} terms={terms} />”
-                        </mark>
-                      ) : h.point ? (
-                        <em>
-                          Point {h.point.n} on the {h.unit}
-                        </em>
-                      ) : (
-                        <em>An area of the {h.unit}</em>
-                      )}
-                    </span>
-                    {h.comment && (
-                      <span className="highlight-comment">
-                        <Marked text={h.comment} terms={terms} />
+                  <div key={h.id} className={`hl-row${fresh.has(h.id) ? ' fresh' : ''}`}>
+                    <button
+                      className="highlight-row"
+                      title={`Open ${h.fileName} at ${h.unit} ${h.page}`}
+                      onClick={() => openDocument(h.evidenceId, h.page, h.quote || undefined)}
+                    >
+                      <span className={`highlight-quote${terms.length ? '' : ' clamped'}`}>
+                        {h.quote ? (
+                          <mark className={`hl-ink mark-${h.color}`}>
+                            “<Marked text={h.quote} terms={terms} />”
+                          </mark>
+                        ) : h.point ? (
+                          <em>
+                            Point {h.point.n} on the {h.unit}
+                          </em>
+                        ) : (
+                          <em>An area of the {h.unit}</em>
+                        )}
                       </span>
-                    )}
-                    <span className="muted small">
-                      {h.by.startsWith('agent:') && (
-                        <>
-                          <span className="hl-ai">
-                            <Icon name="ai" size={12} /> AI assistant
-                          </span>{' '}
-                          ·{' '}
-                        </>
+                      {h.comment && (
+                        <span className="highlight-comment">
+                          <Marked text={h.comment} terms={terms} />
+                        </span>
                       )}
-                      <span className="highlight-color">
-                        <span className={`swatch small-swatch mark-${h.color}`} aria-hidden="true" />
-                        {h.color}
-                      </span>{' '}
-                      · {h.unit} {h.page} · {by(h.by)} · {fmtDate(h.updatedAt ?? h.at)}
-                      {h.origin && <> · on a copy of {h.origin.name}</>}
-                      {h.replies > 0 && <> · {count(h.replies, 'reply', 'replies')}</>}
-                      {h.resolved && <> · resolved</>}
-                    </span>
-                  </button>
+                      <span className="muted small">
+                        {h.by.startsWith('agent:') && (
+                          <>
+                            <span className="hl-ai">
+                              <Icon name="ai" size={12} /> AI assistant
+                            </span>{' '}
+                            ·{' '}
+                          </>
+                        )}
+                        <span className="highlight-color">
+                          <span className={`swatch small-swatch mark-${h.color}`} aria-hidden="true" />
+                          {h.color}
+                        </span>{' '}
+                        · {h.unit} {h.page} · {by(h.by)} · {fmtDate(h.updatedAt ?? h.at)}
+                        {h.origin && <> · on a copy of {h.origin.name}</>}
+                        {h.replies > 0 && <> · {count(h.replies, 'reply', 'replies')}</>}
+                        {h.resolved && <> · resolved</>}
+                      </span>
+                    </button>
+                    {h.quote && <CopyQuote h={h} />}
+                  </div>
                 ))}
               </div>
             </section>

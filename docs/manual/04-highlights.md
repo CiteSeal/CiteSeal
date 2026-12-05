@@ -106,6 +106,13 @@ they were. Moving a document sets **Order** to **My order**, which stays on the 
 The order is kept for each project on this computer. The filters and what is folded are not kept when you leave the
 tab. A project with a great many highlights draws them as you scroll.
 
+Point at a quoted highlight, or move to it with the keyboard, for the copy button at the end of its first line: it
+copies the passage with where it is from, as "“the words” (File.pdf, page 4)", and says **Copied with its citation**.
+With the keyboard on a highlight, the up and down arrow keys go to the one before and the one after, across
+documents. A folded document shows a dot for each color in it after its count. When you come back from a document
+where you made a highlight, the new one is drawn in its ink and brought into view, and its document is opened if it
+was folded.
+
 Before anything is marked, the tab shows a line of print with a passage highlighted in it and the seven colors under
 it; press a color to see the passage in it. **Browse the files** goes to the Files tab. When the filters leave nothing,
 the tab says what was asked for ("No pink highlights by the AI assistant with “DNA”.") and, under it, what letting go

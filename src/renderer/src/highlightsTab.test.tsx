@@ -128,6 +128,42 @@ describe('the highlights tab', () => {
     await waitFor(() => expect(quotes()).toEqual(['“the supplier shall indemnify”']));
   });
 
+  it('copies a passage with its citation, and goes from one highlight to the next with the arrow keys', async () => {
+    let copied = '';
+    Object.assign(navigator, { clipboard: { writeText: async (text: string) => void (copied = text) } });
+    await show();
+    fireEvent.click(screen.getByRole('button', { name: 'Copy the quote with its citation: bravo.pdf, page 2' }));
+    await screen.findByText('Copied with its citation');
+    expect(copied).toBe('“the supplier shall indemnify” (bravo.pdf, page 2)');
+
+    const rows = [...document.querySelectorAll<HTMLElement>('.highlight-row')];
+    rows[0].focus();
+    fireEvent.keyDown(rows[0], { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(rows[1]);
+    fireEvent.keyDown(rows[1], { key: 'ArrowUp' });
+    expect(document.activeElement).toBe(rows[0]);
+  });
+
+  it('shows the colors in a folded document, and opens it for a highlight made since', async () => {
+    const view = await show();
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse all' }));
+    const alpha = document.querySelector('section[aria-label="alpha.pdf"]')!;
+    expect(alpha.querySelector('.hl-ticks')?.getAttribute('title')).toBe('1 yellow, 1 green');
+    expect(document.querySelectorAll('.hl-row.fresh')).toHaveLength(0);
+
+    // A highlight is made in the document screen; closing it tells the tab something changed.
+    const made = mark('alpha', 9, 'time is of the essence', 'pink', 'mem_1');
+    window.bridge.invoke = async (method) => ({
+      ok: true,
+      value: method === 'listHighlights' ? [made, ...highlights] : null,
+    });
+    view.rerender(<HighlightsTab ctx={ctx} project={project} openDocument={() => {}} changed={1} goFiles={() => {}} />);
+    await waitFor(() => expect(document.querySelectorAll('.hl-row.fresh')).toHaveLength(1));
+    expect(document.querySelector('.hl-row.fresh .highlight-quote')?.textContent).toBe('“time is of the essence”');
+    // Its document was folded, and is open again; the others stay folded.
+    expect(quotes()).toHaveLength(3);
+  });
+
   it('moves a document among those shown without moving the hidden ones, and keeps the order for the project', async () => {
     const first = await show();
     expect(files()).toEqual(['alpha.pdf', 'bravo.pdf', 'charlie.pdf']);

@@ -8721,6 +8721,7 @@ details[open] > :not(summary) {
 /* Choosing a highlight color draws the marks again, left to right, the way a highlighter goes across a line. So is
    the passage on the tab before anything is marked: once as it opens, and again for each color tried on it. */
 .hl-specimen mark.hl-ink,
+.hl-row.fresh mark.hl-ink,
 .hl-list.refiltered mark.hl-ink {
   background-image: linear-gradient(var(--hl-fill, var(--hl)), var(--hl-fill, var(--hl)));
   background-color: transparent;
@@ -8729,8 +8730,22 @@ details[open] > :not(summary) {
 }
 @media (prefers-color-scheme: dark) {
   .hl-specimen mark.hl-ink,
+  .hl-row.fresh mark.hl-ink,
   .hl-list.refiltered mark.hl-ink {
     --hl-fill: color-mix(in srgb, var(--hl) 24%, transparent);
+  }
+}
+/* A highlight made since the tab was last open: its row is washed in the accent as its ink goes down, then settles. */
+.hl-row.fresh mark.hl-ink {
+  animation-duration: 0.7s;
+  animation-delay: 0.25s;
+}
+.hl-row.fresh {
+  animation: hl-arrive 1.6s var(--ease-out) both;
+}
+@keyframes hl-arrive {
+  from {
+    background: var(--accent-soft);
   }
 }
 .hl-specimen mark.hl-ink {
@@ -8752,9 +8767,13 @@ details[open] > :not(summary) {
     animation: fade-in 0.16s ease-out;
   }
   .hl-specimen mark.hl-ink,
+  .hl-row.fresh mark.hl-ink,
   .hl-list.refiltered mark.hl-ink {
     animation: none;
     background-size: 100% 100%;
+  }
+  .hl-row.fresh {
+    animation: none;
   }
 }
 
@@ -10084,6 +10103,51 @@ details[open] > :not(summary) {
 .hl-ways {
   flex-wrap: wrap;
   gap: 6px;
+}
+/* A highlight's row, with the button that copies its passage and where it is from. The button shows when the pointer or
+   the keyboard is on the row, at the end of the passage's first line. */
+.hl-row {
+  position: relative;
+  border-radius: var(--r-sm);
+}
+.hl-row:has(.hl-copy) .highlight-row {
+  padding-right: 40px;
+}
+.hl-copy {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.hl-row:hover .hl-copy,
+.hl-row:focus-within .hl-copy,
+.hl-copy.copied {
+  opacity: 1;
+}
+.hl-copy.copied .icon-btn {
+  color: var(--good);
+}
+.hl-copied {
+  color: var(--muted);
+  background: var(--panel);
+  padding: 2px 6px;
+  border-radius: var(--r-sm);
+  white-space: nowrap;
+}
+/* The colors in a folded document, after its count. */
+.hl-ticks {
+  display: inline-flex;
+  gap: 3px;
+  margin-left: 4px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hl-copy {
+    transition: none;
+  }
 }
 /* A folded document is one line of a list, not a panel with nothing in it. */
 .hl-doc.shut {
