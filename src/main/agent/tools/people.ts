@@ -14,7 +14,7 @@ import {
   pageOf,
   rejectUnverified,
   type ToolKit,
-  whoOf,
+  madeBy,
 } from './define';
 import { reasonSchema, refuseUnlessOwnProposal } from './ownProposals';
 
@@ -22,8 +22,6 @@ import { reasonSchema, refuseUnlessOwnProposal } from './ownProposals';
 export function peopleTools(kit: ToolKit): AgentTool[] {
   const { ctx, project, store, evidence, audit, agentActor, open } = kit;
   const mine = () => store.db.people.filter((p) => p.projectId === project.id);
-  const by = (p: Person) =>
-    p.author ? whoOf(store, p.author) : `the AI assistant${p.proposedBy ? ` (${p.proposedBy})` : ''}`;
   /** An entry of this project the assistant may still correct, or an error saying why not. */
   const ownEntry = (personId: string): Person => {
     const p = mine().find((x) => x.id === personId);
@@ -307,7 +305,7 @@ export function peopleTools(kit: ToolKit): AgentTool[] {
               ...(p.role ? { role: p.role } : {}),
               ...(p.aliases.length ? { other_names: p.aliases } : {}),
               status: p.status,
-              by: by(p),
+              by: madeBy(store, p),
               ...(p.amended ? { amended_by_the_assistant: p.amended.reason } : {}),
               ...(p.note ? { reviewer_note: p.note } : {}),
               quotations: p.citations.map((c) => ({

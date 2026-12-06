@@ -1,26 +1,16 @@
 import { z } from 'zod';
-import { clip, errorText } from '../../../shared/text';
-import {
-  ASK_TOOL,
-  type Citation,
-  type Finding,
-  HIGHLIGHT_COLORS,
-  type Resolution,
-  type ThreadTarget,
-} from '../../../shared/types';
+import { clip } from '../../../shared/text';
+import { ASK_TOOL, type Finding, HIGHLIGHT_COLORS, type Resolution, type ThreadTarget } from '../../../shared/types';
 import { annotationsFor, saveAnnotation } from '../../annotations';
-import { checkOnOriginal } from '../../quoteCheck';
+import { checkCitations } from '../../quoteCheck';
 import { MAX_REPLY, repliesTo, replyToThread } from '../../threads';
 import { newId, now } from '../../util';
-import { citationsSchema, pageOf, rejectUnverified, whoOf } from './define';
+import { citationsSchema, madeBy, pageOf, rejectUnverified, whoOf } from './define';
 import { type AgentTool, defineTool, type ToolKit } from './define';
 
 // What the assistant leaves for the reviewers: findings, highlights, and questions put to them.
 export function recordTools(kit: ToolKit): AgentTool[] {
   const { ctx, project, store, evidence, audit, agentActor, open } = kit;
-  /** Who a finding is by: the reviewer who wrote it, or the assistant with the model that proposed it. */
-  const findingBy = (f: Finding) =>
-    f.author ? whoOf(store, f.author) : `the AI assistant${f.proposedBy ? ` (${f.proposedBy})` : ''}`;
   const nameOf = (evidenceId: string) =>
     store.db.evidence.find((e) => e.id === evidenceId && e.projectId === project.id)?.name ??
     'a document no longer on record';
@@ -38,19 +28,13 @@ export function recordTools(kit: ToolKit): AgentTool[] {
         citations: citationsSchema,
       }),
       async ({ title, summary, severity, citations }) => {
-        const verified: Citation[] = [];
-        const problems: string[] = [];
-        for (const [i, c] of citations.entries()) {
-          try {
-            const rec = await open(c.evidence_id, 'record_finding');
-            // A quote from a transcript or text version is checked on, and cited from, the original's same page.
-            const checked = await checkOnOriginal(evidence, rec, c.page, c.quote, (id) => open(id, 'record_finding'));
-            if ('problem' in checked) problems.push(`Citation ${i + 1}: ${checked.problem}`);
-            else verified.push(checked.citation);
-          } catch (err) {
-            problems.push(`Citation ${i + 1}: ${errorText(err)}`);
-          }
-        }
+        // A quote from a transcript or text version is checked on, and cited from, the original's same page.
+        const { verified, problems } = await checkCitations(
+          evidence,
+          (id) => open(id, 'record_finding'),
+          citations,
+          true,
+        );
         if (problems.length > 0) {
           rejectUnverified(
             kit,
@@ -123,7 +107,7 @@ export function recordTools(kit: ToolKit): AgentTool[] {
             severity: f.severity,
             status: f.status,
             kind: f.citations.length === 0 ? 'note' : 'finding',
-            by: findingBy(f),
+            by: madeBy(store, f),
             documents: [...new Set(f.citations.map((c) => c.fileName))],
             ...(f.about ? { about_document: f.about.fileName } : {}),
             summary: clip(f.summary, 300),
@@ -149,7 +133,7 @@ export function recordTools(kit: ToolKit): AgentTool[] {
           severity: f.severity,
           status: f.status,
           kind: f.citations.length === 0 ? 'note' : 'finding',
-          by: findingBy(f),
+          by: madeBy(store, f),
           recorded: f.createdAt,
           ...(f.reviewedBy ? { reviewed_by: whoOf(store, f.reviewedBy), reviewed: f.reviewedAt } : {}),
           summary: f.summary,

@@ -17,15 +17,13 @@ import {
   pageOf,
   rejectUnverified,
   type ToolKit,
-  whoOf,
+  madeBy,
 } from './define';
 import { reasonSchema, refuseUnlessOwnProposal } from './ownProposals';
 
 // The project's chronology: dated events, each backed by a quotation checked like a finding's.
 export function chronologyTools(kit: ToolKit): AgentTool[] {
   const { ctx, project, store, evidence, audit, agentActor, open } = kit;
-  const factBy = (f: Fact) =>
-    f.author ? whoOf(store, f.author) : `the AI assistant${f.proposedBy ? ` (${f.proposedBy})` : ''}`;
   /** A fact of this project the assistant may still correct, or an error saying why not. */
   const ownFact = (factId: string): Fact => {
     const f = store.db.facts.find((x) => x.id === factId && x.projectId === project.id);
@@ -315,7 +313,7 @@ export function chronologyTools(kit: ToolKit): AgentTool[] {
             ...(f.people.length ? { people: f.people } : {}),
             ...(f.issues.length ? { issues: f.issues } : {}),
             status: f.status,
-            by: factBy(f),
+            by: madeBy(store, f),
             ...(f.amended ? { amended_by_the_assistant: f.amended.reason } : {}),
             ...(withdrawnByAssistant(f) ? { withdrawn_by_the_assistant: f.withdrawn!.reason } : {}),
             ...(f.citations.length

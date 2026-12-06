@@ -149,6 +149,14 @@ export function whoOf(store: Store, by: string): string {
   return store.db.workspace.members.find((m) => m.id === by)?.name ?? 'a reviewer';
 }
 
+/**
+ * Who a finding, event or person is by, for the model: the reviewer who wrote it, or the assistant with the model that
+ * proposed it. One wording, so the three lists read the same.
+ */
+export function madeBy(store: Store, item: { author?: string; proposedBy?: string }): string {
+  return item.author ? whoOf(store, item.author) : `the AI assistant${item.proposedBy ? ` (${item.proposedBy})` : ''}`;
+}
+
 /** One page of a list, and where the next one starts if there is more. */
 export function pageOf<T>(list: T[], start = 0): { items: T[]; more: { next_start?: number; note?: string } } {
   const items = list.slice(start, start + LIST_PAGE);

@@ -77,18 +77,23 @@ export async function checkOnOriginal(
 
 /**
  * The AI assistant's citations, each document opened (and so logged) and its quote checked: the citations
- * that passed, and why each other one did not, numbered as the assistant gave them.
+ * that passed, and why each other one did not, numbered as the assistant gave them. A finding's citations pass
+ * `onOriginal`, so a quote from a transcript or text version is checked on, and cited from, the original.
  */
 export async function checkCitations(
   evidence: EvidenceStore,
   open: (evidenceId: string) => Promise<EvidenceRecord>,
   citations: { evidence_id: string; page: number; quote: string }[],
+  onOriginal = false,
 ): Promise<{ verified: Citation[]; problems: string[] }> {
   const verified: Citation[] = [];
   const problems: string[] = [];
   for (const [i, c] of citations.entries()) {
     try {
-      const checked = await checkQuote(evidence, await open(c.evidence_id), c.page, c.quote);
+      const rec = await open(c.evidence_id);
+      const checked = onOriginal
+        ? await checkOnOriginal(evidence, rec, c.page, c.quote, open)
+        : await checkQuote(evidence, rec, c.page, c.quote);
       if ('problem' in checked) problems.push(`Citation ${i + 1}: ${checked.problem}`);
       else verified.push(checked.citation);
     } catch (err) {
