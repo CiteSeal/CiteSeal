@@ -392,13 +392,19 @@ app.on('open-url', (event, address) => {
 // its own for tests and screenshots, would take the address away from it. Such a copy can still be started with one.
 if (app.isPackaged && !process.env.CITESEAL_DATA_DIR) app.setAsDefaultProtocolClient(APP_SCHEME);
 
-// Cmd+Shift+Q on a Mac, Ctrl+Shift+Q elsewhere, in any of the app's windows: quit for real, as "Quit CiteSeal"
+// Cmd+Option+Q on a Mac, Ctrl+Shift+Q elsewhere, in any of the app's windows: quit for real, as "Quit CiteSeal"
 // in the menu bar or notification area does, engine and all. Plain Cmd+Q still only sends the app to the
-// background. Read from each window's keys, not the menu: Windows and Linux have no menu bar to hold it.
+// background. Not Cmd+Shift+Q on a Mac: that is the system's Log Out. The key is matched by where it is, since
+// Option changes the letter it types (Option+Q is "œ"). Read from each window's keys, not the menu: Windows and
+// Linux have no menu bar to hold it.
 app.on('web-contents-created', (_event, contents) => {
   contents.on('before-input-event', (event, input) => {
-    if (input.type !== 'keyDown' || !input.shift || input.alt || input.key.toLowerCase() !== 'q') return;
-    if (process.platform === 'darwin' ? !input.meta || input.control : !input.control || input.meta) return;
+    if (input.type !== 'keyDown' || input.code !== 'KeyQ') return;
+    const mac = process.platform === 'darwin';
+    const quit = mac
+      ? input.meta && input.alt && !input.shift && !input.control
+      : input.control && input.shift && !input.alt && !input.meta;
+    if (!quit) return;
     event.preventDefault();
     if (!input.isAutoRepeat) void confirmQuit();
   });
