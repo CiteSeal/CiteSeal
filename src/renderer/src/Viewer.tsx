@@ -1,5 +1,4 @@
-import * as pdfjs from 'pdfjs-dist';
-import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import type { PDFDocumentLoadingTask } from 'pdfjs-dist';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -53,6 +52,7 @@ const READABLE_AGAIN = /\.(pdf|png|jpe?g|webp|gif|bmp|heic|heif)$/i;
 import { UnlockDocument } from './UnlockDocument';
 import { ExportChoices } from './ProjectMenu';
 import { ConfirmButton, count, errorText, Icon, Loading, SealCheck, shortHash, warnFailed } from './ui';
+import { loadPdfjs } from './pdfjs';
 import { pdfAsset, type Pdf, type Tool, placesOf, PdfPage, TextSection, PictureAreas } from './ViewerPages';
 import { type PickedCell, type Seek, SheetSection } from './ViewerSheet';
 import { EmailSection, MAILBOX_WINDOW, MailboxWindow, ThreadBar } from './ViewerEmail';
@@ -73,8 +73,6 @@ import { factWhen } from '../../shared/chronology';
 
 /** The pages whose words are kept at hand: enough for those on screen and either side of them. */
 const WORDS_KEPT = 40;
-
-pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
 /** A page with no marks is handed the same empty list each time, so its marks are not placed again on every render. */
 const NO_MARKS: Mark[] = [];
@@ -451,16 +449,22 @@ function DocumentPane(
     if (!data) return;
     let canceled = false;
     const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
-    const task = pdfjs.getDocument({
-      data: bytes,
-      wasmUrl: pdfAsset('wasm'),
-      cMapUrl: pdfAsset('cmaps'),
-      cMapPacked: true,
-      standardFontDataUrl: pdfAsset('standard_fonts'),
-      iccUrl: pdfAsset('iccs'),
-    });
-    void task.promise
+    let task: PDFDocumentLoadingTask | null = null;
+    void loadPdfjs()
+      .then((pdfjs) => {
+        if (canceled) return null;
+        task = pdfjs.getDocument({
+          data: bytes,
+          wasmUrl: pdfAsset('wasm'),
+          cMapUrl: pdfAsset('cmaps'),
+          cMapPacked: true,
+          standardFontDataUrl: pdfAsset('standard_fonts'),
+          iccUrl: pdfAsset('iccs'),
+        });
+        return task.promise;
+      })
       .then(async (loaded) => {
+        if (!loaded) return;
         if (canceled) return;
         const first = (await loaded.getPage(1)).getViewport({ scale: 1 });
         // Fit the page to the room there is for it.
@@ -473,7 +477,7 @@ function DocumentPane(
       .catch((err) => ctx.notify(`This PDF could not be shown: ${errorText(err)}`));
     return () => {
       canceled = true;
-      void task.destroy();
+      void task?.destroy();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, readKey]);

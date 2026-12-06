@@ -306,6 +306,9 @@ function FindingsLedger({ findings, justSealed }: { findings: Finding[]; justSea
   );
 }
 
+/** Between the parts of a source line: held to the part before it, so a wrapped line never starts with the dot. */
+const SEP = '\u00a0· ';
+
 /** A checked quotation: the words, the document and place they are from, its fingerprint and version, and whether OCR read them. */
 export function CitationQuote({
   c,
@@ -330,23 +333,23 @@ export function CitationQuote({
           onClick={() => openDocument(c.evidenceId, c.page, c.quote)}
         >
           {c.fileName}
-        </button>{' '}
-        · {c.unit} {c.page}
+        </button>
+        {SEP}
+        {c.unit} {c.page}
         {c.cells && <>, {c.cells}</>}
-        {c.atSeconds !== undefined && <> at {clock(c.atSeconds)}</>} ·{' '}
+        {c.atSeconds !== undefined && <> at {clock(c.atSeconds)}</>}
+        {SEP}
         <span className="mono" title={c.sha256}>
           SHA-256 {shortHash(c.sha256)}
         </span>
         {c.version && (
           <>
-            {' '}
-            · version <span className="mono">{c.version}</span>
+            {SEP}version <span className="mono">{c.version}</span>
           </>
         )}
         {c.ocr && (
           <>
-            {' '}
-            ·{' '}
+            {SEP}
             <span
               className="badge warn keep-case"
               title="This text was read from a picture by OCR. Check it against the original before relying on it."

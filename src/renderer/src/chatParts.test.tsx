@@ -17,6 +17,9 @@ describe('what a step says for itself', () => {
       'Auto-renewal in the lease',
     );
     expect(toolSummary(call('search_files', { query: '"renewal"' }))).toBe('“renewal”');
+    expect(toolSummary(call('highlight_passage', { evidence_id: 'e', page: 3, quote: 'the\n  lease ends' }))).toBe(
+      '“the lease ends” · page 3',
+    );
     const head = JSON.stringify({ name: 'lease.pdf', unit: 'page', returned: '1-3', total: 9 });
     expect(toolSummary(call('read_pages', {}), ok(`${head}\nthe pages themselves, which are not JSON`))).toBe(
       'lease.pdf · pages 1–3 of 9',

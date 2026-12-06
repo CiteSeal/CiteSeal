@@ -43,6 +43,9 @@ export function toolSummary(call: ToolCall, result?: ToolResult): string {
   if (call.name === 'add_to_chronology' && typeof input.statement === 'string')
     return typeof input.date === 'string' ? `${input.date} · ${input.statement}` : input.statement;
   if (typeof input.query === 'string') return `“${input.query.replace(/^"(.*)"$/s, '$1')}”`;
+  // A run of highlights otherwise reads as the same line over and over; the words marked tell them apart.
+  if (call.name === 'highlight_passage' && typeof input.quote === 'string')
+    return `“${input.quote.replace(/\s+/g, ' ').trim()}”${typeof input.page === 'number' ? ` · page ${input.page}` : ''}`;
   const head = parseHead(call, result);
   if (head === null) return '';
   if (call.name === 'open_document' || call.name === 'read_pages') {

@@ -155,4 +155,26 @@ describe('the audit log tab', () => {
     expect(screen.getByText(/whole log of this project/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /older entries/ })).toBeNull();
   }, 30_000);
+
+  it('keeps apart the entries of a shared project still waiting to be sent, which have no number yet', async () => {
+    // The team's log lists this computer's unsent entries last, each numbered 0 until the server takes it.
+    const waiting = (hash: string, query: string): AuditEntry => ({
+      ...entry(0, 'mem_1', 'project.search', { query, documentsMatching: 0 }),
+      prevHash: `local-before-${hash}`,
+      hash,
+    });
+    answers.listAudit = [waiting('w2', 'lease end'), waiting('w1', 'renewal'), ...log];
+    try {
+      render(<AuditTab ctx={ctx} project={project} />);
+      await screen.findByText(/“renewal”/);
+      expect(seqs()).toEqual(['–waiting to be sent', '–waiting to be sent', '4', '3', '2', '1']);
+      expect(screen.getByText(/“lease end”/)).toBeTruthy();
+      fireEvent.click(screen.getAllByRole('button', { name: 'Details of the entry waiting to be sent' })[1]);
+      const dialog = screen.getByRole('dialog', { name: 'Audit entry waiting to be sent' });
+      expect(within(dialog).getByText(/searched the project for “renewal”/)).toBeTruthy();
+      expect(within(dialog).getByText(/joins the team's chain when the server takes it/)).toBeTruthy();
+    } finally {
+      answers.listAudit = log;
+    }
+  });
 });

@@ -3415,6 +3415,15 @@ textarea {
 .files-table td {
   vertical-align: top;
 }
+/* A file's path breaks after its slashes, and inside a name only when one name is wider than the column: unbroken,
+   it held the File column wide enough to push Tags, Written and Size out of the window. */
+.files-table .file-path {
+  overflow-wrap: anywhere;
+}
+/* Chips laid out in one long row would take the room the file's name and title need; past this they wrap. */
+.files-table .tag-cell {
+  max-width: 320px;
+}
 input.cell {
   border-color: transparent;
   background: none;

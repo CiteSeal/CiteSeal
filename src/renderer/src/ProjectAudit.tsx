@@ -46,6 +46,10 @@ const MORE = 500;
 
 const STATUSES: AuditStatus[] = ['problem', 'warning', 'ok'];
 
+/** A shared project's entry that this computer has not yet sent: the server numbers the team's entries as it takes them. */
+const WAITING_TITLE = 'Waiting to be sent to the workspace server, which numbers it when it takes it';
+const entryName = (e: AuditEntry) => (e.seq ? `entry ${e.seq}` : 'the entry waiting to be sent');
+
 export function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
   // useLoader keeps its first loader, so the number to read lives where that loader can see it change.
   const limit = useRef(FIRST);
@@ -56,13 +60,14 @@ export function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
     ctx.notify,
   );
   /** The entry the dialog was on when its Next asked for older entries: it moves on from there once they arrive. */
-  const advanceFrom = useRef<number | null>(null);
+  const advanceFrom = useRef<string | null>(null);
   const [result, setResult] = useState<AuditVerification | null>(null);
   const [docs] = useLoader<EvidenceRecord[]>(project.id, () => api.listEvidence(project.id), ctx.notify);
   const [status, setStatus] = useState<AuditStatus | ''>('');
   const [person, setPerson] = useState('');
   const [file, setFile] = useState('');
-  const [openSeq, setOpenSeq] = useState<number | null>(null);
+  // Entries are told apart by their hash: an entry still waiting to be sent to the server has no number yet.
+  const [openHash, setOpenHash] = useState<string | null>(null);
   const members = ctx.state.workspace.members;
   // Looked up by id, and rebuilt only when the documents or the people change, so the sentences below can be kept.
   const names = useMemo<AuditNames>(() => {
@@ -82,25 +87,25 @@ export function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
   };
   const sort = useSort<AuditEntry>(
     {
-      seq: (e) => e.seq,
+      seq: (e) => e.seq || Infinity,
       time: (e) => e.ts,
       actor: (e) => actorName(e.actor, e.detail),
       action: (e) => auditActionLabel(e.action),
-      detail: (e) => described.get(e.seq) ?? '',
+      detail: (e) => described.get(e.hash) ?? '',
     },
     `citeseal:columns:audit:${project.id}`,
   );
 
   // Each entry's sentence, written once per load rather than on every render and every comparison of a sort.
   const described = useMemo(
-    () => new Map((entries ?? []).map((e) => [e.seq, describeAudit(e, names)])),
+    () => new Map((entries ?? []).map((e) => [e.hash, describeAudit(e, names)])),
     [entries, names],
   );
 
   // Worked out once per load: each entry's status and files, and the choices for the three menus.
   const index = useMemo(() => {
-    const status = new Map<number, AuditStatus>();
-    const files = new Map<number, { id: string; name?: string }[]>();
+    const status = new Map<string, AuditStatus>();
+    const files = new Map<string, { id: string; name?: string }[]>();
     const statusCount: Record<AuditStatus, number> = { ok: 0, warning: 0, problem: 0 };
     const people = new Set<string>();
     const assistants = new Set<string>();
@@ -108,7 +113,7 @@ export function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
     const fileCount = new Map<string, { name?: string; n: number }>();
     for (const e of entries ?? []) {
       const s = auditStatus(e);
-      status.set(e.seq, s);
+      status.set(e.hash, s);
       statusCount[s] += 1;
       if (e.actor === 'system') system = true;
       else if (e.actor.startsWith('agent:')) {
@@ -116,7 +121,7 @@ export function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
         people.add(e.actor.slice(6));
       } else people.add(e.actor);
       const fs = auditFiles(e);
-      files.set(e.seq, fs);
+      files.set(e.hash, fs);
       for (const f of fs) {
         const was = fileCount.get(f.id);
         fileCount.set(f.id, { name: was?.name ?? f.name, n: (was?.n ?? 0) + 1 });
@@ -148,9 +153,9 @@ export function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
     .sorted(entries ?? [])
     .filter(
       (e) =>
-        (!status || index.status.get(e.seq) === status) &&
+        (!status || index.status.get(e.hash) === status) &&
         matchesPerson(e.actor) &&
-        (!file || index.files.get(e.seq)?.some((f) => f.id === file)),
+        (!file || index.files.get(e.hash)?.some((f) => f.id === file)),
     );
 
   // Older entries have arrived: a dialog that asked for them steps on to the next one shown.
@@ -158,14 +163,14 @@ export function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
     const from = advanceFrom.current;
     advanceFrom.current = null;
     if (from === null) return;
-    const i = shown.findIndex((e) => e.seq === from);
-    if (i >= 0 && i < shown.length - 1) setOpenSeq(shown[i + 1].seq);
+    const i = shown.findIndex((e) => e.hash === from);
+    if (i >= 0 && i < shown.length - 1) setOpenHash(shown[i + 1].hash);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entries]);
 
   if (!entries) return <Loading label="Loading the audit log…" />;
   const more = entries.length >= limit.current;
-  const loadMore = (advance?: number) => {
+  const loadMore = (advance?: string) => {
     if (loadingMore) return;
     limit.current = entries.length + MORE;
     advanceFrom.current = advance ?? null;
@@ -177,14 +182,14 @@ export function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
       {label}
     </LoadOlder>
   );
-  const at = openSeq === null ? -1 : shown.findIndex((e) => e.seq === openSeq);
-  const open = at >= 0 ? shown[at] : (entries.find((e) => e.seq === openSeq) ?? null);
+  const at = openHash === null ? -1 : shown.findIndex((e) => e.hash === openHash);
+  const open = at >= 0 ? shown[at] : (entries.find((e) => e.hash === openHash) ?? null);
 
   // A click anywhere on a row opens its details, except on a control inside it or after selecting text.
-  const rowClick = (e: MouseEvent<HTMLTableRowElement>, seq: number) => {
+  const rowClick = (e: MouseEvent<HTMLTableRowElement>, hash: string) => {
     if ((e.target as HTMLElement).closest('button, a, input, select, details')) return;
     if (window.getSelection()?.toString()) return;
-    setOpenSeq(seq);
+    setOpenHash(hash);
   };
 
   return (
@@ -322,10 +327,17 @@ export function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
             </thead>
             <tbody>
               {shown.map((e) => {
-                const s = index.status.get(e.seq) ?? 'ok';
+                const s = index.status.get(e.hash) ?? 'ok';
                 return (
-                  <tr key={e.seq} className="audit-row" onClick={(ev) => rowClick(ev, e.seq)}>
-                    <td className="mono small">{e.seq}</td>
+                  <tr key={e.hash} className="audit-row" onClick={(ev) => rowClick(ev, e.hash)}>
+                    <td className="mono small">
+                      {e.seq || (
+                        <span title={WAITING_TITLE}>
+                          <span aria-hidden="true">–</span>
+                          <span className="sr-only">waiting to be sent</span>
+                        </span>
+                      )}
+                    </td>
                     <td className="small nowrap">{fmtDate(e.ts)}</td>
                     <td className="small">{actorName(e.actor, e.detail)}</td>
                     <td className="small">
@@ -337,14 +349,14 @@ export function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
                       )}
                     </td>
                     <td className="small">
-                      <div className="audit-detail">{described.get(e.seq)}</div>
+                      <div className="audit-detail">{described.get(e.hash)}</div>
                     </td>
                     <td className="audit-open">
                       <button
                         className="ghost icon-btn"
-                        aria-label={`Details of entry ${e.seq}`}
+                        aria-label={`Details of ${entryName(e)}`}
                         title="Details"
-                        onClick={() => setOpenSeq(e.seq)}
+                        onClick={() => setOpenHash(e.hash)}
                       >
                         <Icon name="chevron" size={14} />
                       </button>
@@ -376,25 +388,25 @@ export function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
           project={project}
           names={names}
           actorName={actorName}
-          status={index.status.get(open.seq) ?? auditStatus(open)}
+          status={index.status.get(open.hash) ?? auditStatus(open)}
           entries={entries}
           verified={result?.ok === true}
-          onJump={setOpenSeq}
+          onJump={setOpenHash}
           onOnlyFile={(id) => {
             setFile(id);
-            setOpenSeq(null);
+            setOpenHash(null);
           }}
           onOnlyPerson={(actor) => {
             setPerson(actor);
-            setOpenSeq(null);
+            setOpenHash(null);
           }}
-          files={index.files.get(open.seq) ?? auditFiles(open)}
-          newer={at > 0 ? () => setOpenSeq(shown[at - 1].seq) : undefined}
-          older={at >= 0 && at < shown.length - 1 ? () => setOpenSeq(shown[at + 1].seq) : undefined}
-          loadOlder={more ? () => loadMore(at >= 0 ? open.seq : undefined) : undefined}
+          files={index.files.get(open.hash) ?? auditFiles(open)}
+          newer={at > 0 ? () => setOpenHash(shown[at - 1].hash) : undefined}
+          older={at >= 0 && at < shown.length - 1 ? () => setOpenHash(shown[at + 1].hash) : undefined}
+          loadOlder={more ? () => loadMore(at >= 0 ? open.hash : undefined) : undefined}
           loadingOlder={loadingMore}
           position={at >= 0 ? { at: at + 1, of: shown.length } : undefined}
-          onClose={() => setOpenSeq(null)}
+          onClose={() => setOpenHash(null)}
         />
       )}
     </div>
@@ -435,7 +447,7 @@ function AuditEntryDetails(props: {
   loadOlder?: () => void;
   loadingOlder?: boolean;
   position?: { at: number; of: number };
-  onJump(seq: number): void;
+  onJump(hash: string): void;
   onOnlyFile(id: string): void;
   onOnlyPerson(actor: string): void;
   onClose(): void;
@@ -452,14 +464,14 @@ function AuditEntryDetails(props: {
   };
   const neighbor = (x: AuditEntry | undefined, missing: string) =>
     x ? (
-      <button className="link" onClick={() => props.onJump(x.seq)}>
-        Entry {x.seq}, {x.action}
+      <button className="link" onClick={() => props.onJump(x.hash)}>
+        {entryName(x).replace(/^./, (c) => c.toUpperCase())}, {x.action}
       </button>
     ) : (
       <span className="muted">{missing}</span>
     );
   return (
-    <Modal title={`Audit entry ${e.seq}`} onClose={props.onClose} wide>
+    <Modal title={e.seq ? `Audit entry ${e.seq}` : 'Audit entry waiting to be sent'} onClose={props.onClose} wide>
       <div className="stack audit-entry" onKeyDown={keys}>
         {status !== 'ok' && (
           <div
@@ -517,6 +529,8 @@ function AuditEntryDetails(props: {
               <span className="audit-chain-what">
                 {e.prevHash === AUDIT_GENESIS ? (
                   neighbor(undefined, 'Nothing: this is the first entry in the log')
+                ) : !e.seq ? (
+                  neighbor(undefined, "Not linked yet: it joins the team's chain when the server takes it")
                 ) : before || !props.loadOlder ? (
                   neighbor(
                     before,

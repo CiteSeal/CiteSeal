@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { FileIndex, FileNote, Project } from '../../shared/types';
 import { api } from './api';
 import { derivedKind } from './derived';
@@ -154,6 +154,20 @@ function TagPicker({
       )}
     </div>
   );
+}
+
+/** A path that may break after each slash, so a narrow column breaks it between folders, not inside a name. */
+function PathText({ path }: { path: string }) {
+  return path.split('/').map((part, i) => (
+    <Fragment key={i}>
+      {i > 0 && (
+        <>
+          /<wbr />
+        </>
+      )}
+      {part}
+    </Fragment>
+  ));
 }
 
 export function FileList({
@@ -359,10 +373,10 @@ export function FileList({
         <td className={nested ? 'derived' : undefined}>
           {nested && '↳ '}
           <FileName f={f} files={files} />
-          <div className="muted small">
-            {copy
-              ? `Text copy of ${nameOf(copy.of)} · same name; its text matches (${Math.round(copy.alike * 100)}% alike) · ${f.path}`
-              : f.path}
+          <div className="muted small file-path">
+            {copy &&
+              `Text copy of ${nameOf(copy.of)} · same name; its text matches (${Math.round(copy.alike * 100)}% alike) · `}
+            <PathText path={f.path} />
           </div>
         </td>
         <td>

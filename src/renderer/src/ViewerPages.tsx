@@ -1,9 +1,10 @@
-import * as pdfjs from 'pdfjs-dist';
+import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { type RefObject, useEffect, useRef, useState } from 'react';
 import { type HighlightColor, type PageRegion, type ScanWord } from '../../shared/types';
 import { SCAN_TEXT_CHARS, squash } from '../../shared/text';
 import { readingOrder } from '../../shared/scanOrder';
 import { Markdown, warnFailed } from './ui';
+import { loadPdfjs } from './pdfjs';
 
 // How a document's pages are drawn on the review screen: PDF pages with their text and marks, plain text, and pictures.
 
@@ -29,7 +30,7 @@ function scrollParent(el: HTMLElement): HTMLElement | null {
  * found again on the page from their words each time, so they sit in the right place at any zoom.
  */
 
-export type Pdf = Awaited<ReturnType<typeof pdfjs.getDocument>['promise']>;
+export type Pdf = PDFDocumentProxy;
 
 /** Something to draw on a page: a highlight, or a passage a finding quotes. */
 export interface Mark {
@@ -145,7 +146,8 @@ async function layTextLayer(
   // Asked for at once, so a page's own text is not held up by it; whether the page was read is known only by asking.
   const asked = scan().catch(warnFailed('scanWords', null));
   const content = await page.getTextContent();
-  await new pdfjs.TextLayer({ textContentSource: content, container, viewport }).render();
+  const { TextLayer } = await loadPdfjs();
+  await new TextLayer({ textContentSource: content, container, viewport }).render();
   const own = content.items
     .map((i) => ('str' in i ? i.str : ''))
     .join('')

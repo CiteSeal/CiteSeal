@@ -20,7 +20,8 @@ recomputes this project's chain, and only this project's: a problem in another p
 result. It reports how many entries verify, or the entry and time where the chain stops.
 
 In a project shared through a workspace server, the chain checked is the project's shared log, which the server keeps
-for the project alone.
+for the project alone. The server numbers each entry as it takes it, so an entry this computer has not yet sent
+shows a dash in place of its number and opens as **Audit entry waiting to be sent**.
 
 This section covers [what is recorded](#what-is-recorded) and
 [filtering the log and opening an entry](#filtering-the-log-and-opening-an-entry), then three points of reference:
