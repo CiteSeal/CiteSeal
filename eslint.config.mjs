@@ -63,7 +63,10 @@ export default tseslint.config(
     // Compiler, which this app does not use, and rejects patterns it relies on (a ref kept current in render).
     files: ['src/renderer/**/*.{ts,tsx}'],
     plugins: { 'react-hooks': reactHooks },
-    rules: { 'react-hooks/rules-of-hooks': 'error', 'react-hooks/exhaustive-deps': 'warn' },
+    rules: {
+      'react-hooks/rules-of-hooks': 'error',
+      'react-hooks/exhaustive-deps': ['warn', { additionalHooks: '^useLiveEffect$' }],
+    },
   },
   prettier,
 );

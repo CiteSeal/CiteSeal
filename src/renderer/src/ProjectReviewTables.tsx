@@ -1213,7 +1213,7 @@ function TableForm({
       const stop = onProjectChanged(project.id, ['files', 'project'], () => void load());
       return stop;
     },
-
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- loads once per project; the notifier is not a reason to load again
     [project.id],
   );
   /** The files to choose from, by folder and name; and the table's rows that are no longer in the folders. */

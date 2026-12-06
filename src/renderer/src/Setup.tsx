@@ -364,7 +364,7 @@ export function Home(props: {
         if (live()) setStats(Object.fromEntries(rows));
       });
     },
-
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reads the counts when the set of projects changes, not each time the project objects do
     [projectIds],
   );
 
