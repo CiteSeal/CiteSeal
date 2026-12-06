@@ -8,6 +8,7 @@ import Close from '../components/Close.astro';
 import review from '../../../docs/screens/citeseal/review-light.png';
 import graph from '../../../docs/screens/citeseal/files-graph-light.png';
 import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
+import chronology from '../../../docs/screens/chronology.png';
 ---
 <Base
   title="CiteSeal"
@@ -123,6 +124,52 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
     </div>
   </section>
 
+  <section class="section">
+    <div class="wrap">
+      <h2>What a review builds</h2>
+      <p class="section-intro">
+        Findings are one part of the record. Ask the assistant for a chronology, a table or a who's who, or add to
+        them yourself. Their quotes are checked against the page like a finding's, and what the assistant adds
+        waits as proposed until a person confirms it.
+      </p>
+      <Shot
+        src={chronology}
+        alt="The Chronology tab: facts in date order under each year, each with its people, the issues it bears on and the passages that show it, a seal on confirmed facts and an open ring on proposed ones."
+        caption="A chronology: each fact with its date, its people and the passage that shows it."
+      />
+      <dl class="ledger">
+        <div>
+          <dt>A chronology</dt>
+          <dd>What happened and when, earliest first. Each fact has its date, the people involved, the issues it bears on and the passages that show it. Long stretches with nothing on record are marked. <a href="/manual/chronology/">Chronology in the manual</a></dd>
+        </div>
+        <div>
+          <dt>Review tables</dt>
+          <dd>The same questions asked of many documents: when each lease ends, what it costs, which law governs it. Each cell holds one document's answer with the passage that gives it. Start from questions for contracts, leases, invoices, correspondence or expert reports, or write your own. <a href="/manual/review-tables/">Review tables in the manual</a></dd>
+        </div>
+        <div>
+          <dt>A who's who</dt>
+          <dd>The people and organizations in the documents, each with their role, the other names the documents use for them, and the facts of the chronology that name them. From the emails, mailboxes and chats, a count of who wrote to whom. <a href="/manual/people/">People in the manual</a></dd>
+        </div>
+        <div>
+          <dt>Search across every document</dt>
+          <dd>Every word of every file the project has read, scans and transcripts included, along with findings, highlights and table answers. Turn on search by meaning and it also finds pages that say the same thing in other words, worked out on your own computer. <a href="/manual/files/#searching-every-document">Search in the manual</a></dd>
+        </div>
+        <div>
+          <dt>Transcripts of what OCR cannot read</dt>
+          <dd>Have a model write out a handwritten page, a form or a table as a transcript that keeps the layout and marks what it could not read. Speech in a recording or a video is written out on your computer, with the time of each line. Each transcript is a document of its own, and you read it beside its original. <a href="/manual/file-types/#formatted-transcripts">Transcripts in the manual</a></dd>
+        </div>
+        <div>
+          <dt>A second check on a finding</dt>
+          <dd>That the quoted words are on the page does not show they bear the finding out. A second check asks a model you choose that question, and it answers with a verdict and its reasons. <a href="/manual/findings/#a-second-check-on-a-finding">Second check in the manual</a></dd>
+        </div>
+        <div>
+          <dt>Checks that use no AI</dt>
+          <dd>Automated checks read every file in the project and compare them with each other, on your computer, without sending anything to a model. <a href="/manual/automated-checks/">Automated checks in the manual</a></dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+
   <section class="section on-night">
     <div class="wrap">
       <h2>An audit trail you can check yourself</h2>
@@ -176,7 +223,7 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
             <tr><td>WhatsApp chat exports (.txt, or the ZIP an iPhone makes)</td><td>Each message with its sender, date and time as the file writes them. The photos and files it names open when they are in the project.</td><td>Yes</td></tr>
             <tr><td>PowerPoint presentations (.pptx, .ppt)</td><td>Each slide's text in the order of the slide show, with speaker notes, comments and hidden slides marked.</td><td>Yes, cited by slide</td></tr>
             <tr><td>ZIP archives</td><td>Each file inside is unpacked as a document of its own, with its own fingerprint, and read as what it is.</td><td>Each file, as its own document</td></tr>
-            <tr><td>Spreadsheets: Excel (.xlsx, .xlsm, .xls) and OpenDocument (.ods)</td><td>Each sheet's cells, row by row, with its formulas, comments and whatever it keeps hidden. Numbers are read as the file stores them, not as they are formatted. An older .xls (Excel 5.0 to 2003) also gives its hyperlinks, validation rules, text boxes, headers and footers, defined names and links to other workbooks, and says when it holds macros, which are never run.</td><td>Yes, cited by sheet and cells</td></tr>
+            <tr><td>Spreadsheets: Excel (.xlsx, .xlsm, .xls) and OpenDocument (.ods)</td><td>Each sheet's cells, row by row, with its formulas, comments and whatever it keeps hidden. Numbers are read as the file stores them, not as they are formatted. An older .xls also gives its hyperlinks, validation rules and links to other workbooks, and says when it holds macros, which are never run.</td><td>Yes, cited by sheet and cells</td></tr>
             <tr><td>Scanned PDF, photograph (including iPhone HEIC) or screenshot of a document</td><td>The app recognizes the printed text in the picture (known as OCR), on your computer, in English only. A screenshot of a text-message thread is written with the side of the screen each message is on.</td><td>Yes, labeled “read by OCR”</td></tr>
             <tr><td>Video (MP4, MOV, WebM)</td><td>Frames sampled about once a second; on-screen writing read by OCR. You can also play it yourself and capture frames.</td><td>On-screen writing only, cited by frame and time</td></tr>
             <tr><td>Handwriting, forms and tables in scans</td><td>The model looks at the picture, or writes a transcript that keeps the layout and marks what it cannot read.</td><td>Yes, from a transcript. It is the model's reading, so check it against the original.</td></tr>
