@@ -6,8 +6,8 @@ than one file, and single files worth a second look. Press **Download and check 
 when every folder of the project is on this computer; **Check again** once there are results). For each file that is
 new, or has changed since it was last read, the check:
 
-1. **downloads it** from Dropbox or OneDrive; a file in a folder on this computer is read where it is, and
-   nothing in the folder is changed;
+1. **downloads it** from Dropbox or OneDrive, a piece at a time, so the download never fills this computer's
+   memory; a file in a folder on this computer is read where it is, and nothing in the folder is changed;
 2. **fingerprints it and records it as evidence**, as when the assistant opens a document, with the access in the
    audit log. The log names **The app** as the one who read it, for the person who ran the check or added the folder,
    for example: "The app opened “51-Affidavit.pdf” for Rey Rodrigues (to check it against the other files) on
@@ -60,10 +60,10 @@ Long lists show their first entries and a **Show all** button. The lists, strong
   Word file it was printed from, for example), ignoring spacing, capitals and quote styles.
 - **Versions of one another:** files sharing most of their wording, such as drafts and redlines, oldest first where the
   file records a date, each with how alike it is to its closest version. Ask the assistant to compare two of them to see
-  what changed. A plain-text file listed here with the file of its name, such as someone else's OCR text of a scan,
-  is also shown as that file's text copy on the Files tab (see
-  [chapter 3](03-files.md#text-copies-in-your-folders)), which takes two readings of one scan for a copy even when they
-  share fewer runs of words than this list asks for.
+  what changed. A plain-text file that is someone else's reading of another file, such as an OCR text of a scan kept
+  beside it under the same name, is not listed here: it is a copy of that document, not a version of it, and is shown
+  as its text copy on the Files tab (see [chapter 3](03-files.md#text-copies-in-your-folders)), which takes two readings
+  of one scan for a copy even when they share fewer runs of words than this list asks for.
 - **In more than one file:** values found in two or more files: numbers next to a label such as "Invoice No.", "PO",
   "Case No." or "Account", IBANs, sums of 1,000 or more, and email addresses. Open one to see the words around it in
   each file, and click a file to open it at that page. Values found in almost every file, such as a letterhead's

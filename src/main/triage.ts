@@ -1,9 +1,11 @@
 import { errorText } from '../shared/text';
 import type { EvidenceRecord } from '../shared/types';
 import type { AccessInfo, EvidenceStore } from './evidence';
+import { fileKey } from './fileindex';
 import { inspectMetadata } from './forensics/metadata';
 import { docFeatures, type DocFeatures, triage, type TriageDoc, type TriageReport } from './forensics/triage';
 import type { Store } from './store';
+import { textCopiesIn } from './textCopies';
 
 const FEATURES_KEY = 'triage.v1.json';
 
@@ -43,10 +45,25 @@ export async function runTriage(
   },
 ): Promise<TriageReport> {
   const records = triageRecords(store, projectId);
+  // A plain-text copy of another file on record is someone else's reading of it, not a version of it. The pairing
+  // the Files tab marks (textCopies.ts) decides which, so the two lists agree on what is a copy.
+  const byKey = new Map(records.map((r) => [fileKey(r.sourceId, r.fileRef), r]));
+  const copyOf = new Map<string, string>();
+  for (const c of textCopiesIn(store.db, evidence, projectId)) {
+    const original = byKey.get(c.of);
+    if (original) copyOf.set(c.copy, original.id);
+  }
   const docs: TriageDoc[] = [];
   for (const [i, rec] of records.entries()) {
     onProgress?.(i, records.length, rec.name);
-    const base = { evidenceId: rec.id, name: rec.name, path: rec.path, sha256: rec.sha256 };
+    const original = copyOf.get(fileKey(rec.sourceId, rec.fileRef));
+    const base = {
+      evidenceId: rec.id,
+      name: rec.name,
+      path: rec.path,
+      sha256: rec.sha256,
+      ...(original ? { textCopyOf: original } : {}),
+    };
     try {
       evidence.open(rec.id, projectId, access);
       const known = kept?.get(projectId, rec.sha256);

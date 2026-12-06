@@ -324,7 +324,7 @@ describe('a folder on this computer holding a file too large for memory', () => 
 });
 
 describe('a file within the in-memory limit', () => {
-  it('is downloaded whole as before, never streamed', async () => {
+  it('is downloaded whole as before, never streamed, from a folder on this computer', async () => {
     const f = localFixture({ 'note.big': 'sixteen bytes ok' });
     const streamed = vi.fn(() => {
       throw new Error('streamed');
@@ -332,5 +332,64 @@ describe('a file within the in-memory limit', () => {
     const rec = await f.acquire('/note.big', around(f.drive, { downloadStream: streamed }));
     expect(streamed).not.toHaveBeenCalled();
     expect(f.evidence.readVerified(rec).toString()).toBe('sixteen bytes ok');
+  });
+});
+
+describe('a cloud file within the in-memory limit', () => {
+  /** A Dropbox source and connector holding one small file, with `download` forbidden: only streaming may fetch it. */
+  function cloudFixture(content: string) {
+    const f = fixture();
+    const { connector } = fakeDropbox({ mount: '/Case', ids: 'a', files: { '/note.txt': content } });
+    const source: Source = {
+      ...f.source,
+      provider: 'dropbox',
+      root: { ref: 'id:a/', kind: 'folder', name: 'Case', path: '/Case' },
+    };
+    const whole = vi.fn(() => Promise.reject(new Error('asked for the whole file')));
+    const acquire = (over: Partial<Connector> = {}) =>
+      f.evidence.acquire({
+        projectId: f.project.id,
+        source,
+        connector: around(connector, { download: whole, ...over }),
+        fileRef: 'id:a/note.txt',
+        actor: 'mem_1',
+      });
+    return { ...f, connector, source, whole, acquire };
+  }
+
+  it('is streamed to disk as it is downloaded, never asked for whole', async () => {
+    const f = cloudFixture('sixteen bytes ok');
+    const rec = await f.acquire();
+    expect(f.whole).not.toHaveBeenCalled();
+    expect(rec.sha256).toBe(sha256Hex(Buffer.from('sixteen bytes ok')));
+    expect(rec.providerHash?.algo).toBe('dropbox-content-hash');
+    expect(rec.providerHashVerified).toBe(true);
+    expect(f.evidence.readVerified(rec).toString()).toBe('sixteen bytes ok');
+    const incoming = path.join(f.dir, 'evidence-incoming');
+    expect(fs.existsSync(incoming) ? fs.readdirSync(incoming) : []).toEqual([]);
+  });
+
+  it('is fetched again by streaming when no sealed copy is kept, and only if it is the same file', async () => {
+    const f = cloudFixture('sixteen bytes ok');
+    f.evidence.keepCopies = () => false;
+    f.evidence.resolve = () => ({ connector: f.connector, source: f.source });
+    const rec = await f.acquire();
+    f.evidence.releaseWorkingCopies();
+    expect(f.evidence.hasCopy(rec)).toBe(false);
+    await f.evidence.ensure(rec);
+    expect(f.evidence.readVerified(rec).toString()).toBe('sixteen bytes ok');
+    expect(f.whole).not.toHaveBeenCalled();
+  });
+
+  it('does not let a stream past the in-memory limit when the source said a smaller size', async () => {
+    const f = cloudFixture('x'.repeat(17));
+    f.evidence.limits = TINY;
+    const small = vi.fn(async (ref: string) => ({ ...(await f.connector.stat(ref)), size: 10 }));
+    await expect(f.acquire({ stat: small })).rejects.toThrow(
+      '"note.txt" is 17 bytes, larger than the 16 bytes the app can acquire for this kind of file.',
+    );
+    expect(fs.readdirSync(path.join(f.dir, 'evidence'))).toEqual([]);
+    const incoming = path.join(f.dir, 'evidence-incoming');
+    expect(fs.existsSync(incoming) ? fs.readdirSync(incoming) : []).toEqual([]);
   });
 });

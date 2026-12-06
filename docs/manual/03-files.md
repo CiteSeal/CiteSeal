@@ -761,6 +761,8 @@ What the app does with a text copy:
   original with its copy, and the assistant is told to quote and cite the original and read the copy only to compare.
   A text copy can differ from the original: it is someone else's reading, often with misread digits in dates and
   numbers.
+- **Automated checks:** a text copy is not listed under **Versions of one another** beside its original: it is a
+  reading of the same document, not a draft of it (see [chapter 11](11-automated-checks.md)).
 
 The pairing is worked out from the files each time. It is not written to the audit log, and it goes on its own if
 either file changes so that their words no longer agree.

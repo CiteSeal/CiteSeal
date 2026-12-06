@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { fileKey } from '../src/main/fileindex';
+import { textCopiesIn } from '../src/main/textCopies';
 import { fixture, freshStore, LAPTOP, testApi } from './helpers';
 
 describe('the automated checks', () => {
@@ -14,7 +16,7 @@ describe('the automated checks', () => {
     store.db.connections.push({ id: 'conn_1', provider: 'box', label: 'x', addedBy: 'x', addedAt: '' });
     const project = await api.createProject({ name: 'Acme', description: '' });
     await api.addSource(project.id, 'conn_1', { ref: '/Case', kind: 'folder', name: 'Case', path: '/Case' });
-    return { api, store, audit, project, fx };
+    return { api, store, audit, evidence, project, fx };
   };
 
   it('download every file in a cloud folder, record each, keep its text for search, and then compare them', async () => {
@@ -39,5 +41,24 @@ describe('the automated checks', () => {
     const before = fx.drive.downloads;
     expect((await api.crossCheckFiles(project.id, { download: true })).fetched).toMatchObject({ read: 0 });
     expect(fx.drive.downloads).toBe(before);
+  });
+
+  it("does not list a folder's own text copy of a document as a version of it", async () => {
+    const { api, store, evidence, project, fx } = await setup();
+    const words =
+      'The complaint alleges that the defendant entered the premises on the night in question and removed the items listed in the schedule below. '.repeat(
+        2,
+      );
+    fx.drive.put('/Case/complaint.md', words);
+    fx.drive.put('/Case/complaint.txt', words.replace('defendant', 'defendent'));
+    const report = await api.crossCheckFiles(project.id, { download: true });
+    // The two share most of their wording, but the .txt is someone else's reading of the .md, not a draft of it.
+    expect(report.versions).toEqual([]);
+    // The Files tab's pairing is what kept it out.
+    const copies = textCopiesIn(store.db, evidence, project.id);
+    expect(copies).toHaveLength(1);
+    const nameOf = (key: string) => store.db.evidence.find((e) => fileKey(e.sourceId, e.fileRef) === key)?.name;
+    expect(nameOf(copies[0].copy)).toBe('complaint.txt');
+    expect(nameOf(copies[0].of)).toBe('complaint.md');
   });
 });

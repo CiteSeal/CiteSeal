@@ -28,8 +28,9 @@ export interface Connector {
   search(query: string, root: CloudEntry | null, limit?: number): Promise<CloudEntry[]>;
   download(entry: CloudEntry): Promise<Buffer>;
   /**
-   * The same bytes as `download`, as pieces in order, for a file too large to hold in memory (see
-   * `acquisitionRoute`). A connector without it can acquire only files up to the in-memory limit. The pieces end with
+   * The same bytes as `download`, as pieces in order: how a cloud file is acquired at any size, so the download is
+   * never held whole in memory, and the only way a file too large to hold in memory is acquired (see
+   * `acquisitionRoute`). A connector without it acquires files up to the in-memory limit whole. The pieces end with
    * an error, never short, when the download breaks off.
    */
   downloadStream?(entry: CloudEntry): AsyncIterable<Uint8Array>;
@@ -161,7 +162,8 @@ export function incrementalDigest(algo: 'sha1' | 'sha256'): IncrementalHash {
 
 /**
  * The largest file read whole into memory: everything the app reads as a Buffer (every reader today) is limited to
- * this, and a file of any kind up to this size is acquired exactly as it always was, downloaded whole and hashed.
+ * this. A cloud file up to this size is streamed to disk as it is downloaded when the connector reads a piece at a
+ * time (`downloadStream`); a file in a folder on this computer is read whole and hashed, as always.
  */
 export const IN_MEMORY_LIMIT = 200 * 1024 * 1024;
 
@@ -198,10 +200,11 @@ export const DEFAULT_LIMITS: AcquisitionLimits = {
 };
 
 /**
- * Whether a file may be acquired, and how: `memory` downloads it whole and hashes the Buffer (every file up to the
- * in-memory limit, whatever its kind); `stream` copies it to disk a piece at a time, hashing as it goes (a file over
- * that limit of a kind with a reader that works from disk, up to the large limit); `refuse` is anything else.
- * A size the source does not give counts as 0, as it always has: the download then says how large it is.
+ * Whether a file may be acquired, and how it may be read: `memory` is a file small enough to hold whole as a Buffer
+ * (every file up to the in-memory limit, whatever its kind; a cloud file is still streamed to disk as it is acquired
+ * when the connector reads a piece at a time); `stream` copies it to disk a piece at a time, hashing as it goes (a
+ * file over that limit of a kind with a reader that works from disk, up to the large limit); `refuse` is anything
+ * else. A size the source does not give counts as 0, as it always has: the download then says how large it is.
  */
 export function acquisitionRoute(
   name: string,

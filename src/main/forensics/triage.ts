@@ -43,6 +43,11 @@ export interface TriageDoc {
   path: string;
   sha256: string;
   features: DocFeatures | null;
+  /**
+   * The file this one is a plain-text copy of (see `textCopies.ts`): someone else's reading of the same document,
+   * not a version of it, so it is left out of the versions list. The Files tab marks it as that file's text copy.
+   */
+  textCopyOf?: string;
   /** Why a document could not be checked. */
   skipped?: string;
 }
@@ -250,10 +255,11 @@ export function triage(docs: TriageDoc[], checkedAt = new Date().toISOString()):
     if (d.features!.textHash) byText.set(d.features!.textHash, [...(byText.get(d.features!.textHash) ?? []), d]);
   for (const list of byText.values()) if (list.length > 1) report.sameText.push({ files: list.map(ref) });
 
-  // Versions: files that share most runs of words, joined into groups; files already listed as holding the same text are left out.
+  // Versions: files that share most runs of words, joined into groups; files already listed as holding the same text
+  // are left out, and so is a plain-text copy of another file: it is a reading of that document, not a draft of it.
   const textRep = new Map<string, TriageDoc>();
   for (const list of byText.values()) textRep.set(list[0].evidenceId, list[0]);
-  const candidates = unique.filter((d) => d.features!.minhash && textRep.has(d.evidenceId));
+  const candidates = unique.filter((d) => d.features!.minhash && textRep.has(d.evidenceId) && !d.textCopyOf);
   const parent = candidates.map((_, i) => i);
   const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i])));
   const best = new Map<number, number>();

@@ -10,9 +10,10 @@ The limits are grouped by subject. Each item names something the app does not do
   or picture is genuine.
 - **Acquire files over 200 MB, other than Outlook data files.** The limit is 200 MB for every other kind of file, a
   video or a recording included. An Outlook data file (.pst, .ost) is acquired up to 50 GB, copied in a piece at a time,
-  and read from that copy (see [chapter 14](14-file-types.md#outlook-data-files-pst-and-ost)); the app needs that much
-  free space where it keeps its copies, and 512 MB more. The automated checks list a file over its limit as larger than
-  the limit, and opening one says so (see the table below).
+  and read from that copy (see [chapter 14](14-file-types.md#outlook-data-files-pst-and-ost)). Every file downloaded
+  from Dropbox, OneDrive or Box is copied in a piece at a time too, whatever its size. For any file copied that way,
+  the app needs its size in free space where it keeps its copies, and 512 MB more. The automated checks list a file
+  over its limit as larger than the limit, and opening one says so (see the table below).
 - **Change your files.** In cloud storage the app adds only its own copies, in its `_CiteSeal` folder, including
   documents the assistant was asked to save (see
   [chapter 9](09-sources-and-cloud-storage.md#what-the-app-adds-to-your-storage)). It never replaces, moves or
@@ -193,7 +194,7 @@ The limits are grouped by subject. Each item names something the app does not do
 | The browser sign-in to a storage service ends with an error | The settings your organization registered with Dropbox or Microsoft for the app (the redirect address or permissions) do not match [chapter 9](09-sources-and-cloud-storage.md). |
 | "… is 350 MB, larger than the 200 MB the app can acquire for this kind of file" | The file is over the 200 MB limit and cannot be opened in the app. If only part of it matters (one chapter of a long video, say), save that part as a file of its own in the project's folder and open that. |
 | "… is 60 GB, larger than the 50 GB the app can acquire for this kind of file" | An Outlook data file is over the 50 GB limit. In Outlook, export the folders you need to smaller data files, add those to the project's folder and open them. |
-| "There is not enough free space on this computer to acquire … : the app needs … where it keeps its copies, and … is free there. Free some space, then try again." | An Outlook data file over 200 MB is copied into the app before it is read, and the disk the app keeps its copies on has too little room for it and 512 MB more. Nothing was kept from the attempt. Free the space it names (or less, if the message says the disk filled up while copying), then open the file again. |
+| "There is not enough free space on this computer to acquire … : the app needs … where it keeps its copies, and … is free there. Free some space, then try again." | A file from Dropbox, OneDrive or Box (or an Outlook data file over 200 MB) is copied into the app a piece at a time before it is read, and the disk the app keeps its copies on has too little room for it and 512 MB more. Nothing was kept from the attempt. Free the space it names (or less, if the message says the disk filled up while copying), then open the file again. |
 | "… is not an Outlook data file: it does not begin as a .pst or .ost file does" | The file is named .pst or .ost but is something else, or is damaged at its start. It stays acquired and fingerprinted. |
 | "… is protected with Outlook's "high" encryption, which the app cannot read" | Open the file in Outlook and export the folders you need to a new .pst file, which Outlook saves without that encryption, then add that file. |
 | A page headed "About this mailbox (written by the app, not part of the file)" at the end of an Outlook data file | The app says there what it did not read: messages after a limit, items an offline file (.ost) lists but does not hold, items that could not be read. See [chapter 14](14-file-types.md#outlook-data-files-pst-and-ost). |

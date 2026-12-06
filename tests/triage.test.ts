@@ -70,6 +70,18 @@ describe('cross-file checks', () => {
     expect(r.shared.find((s) => s.kind === 'amount')).toMatchObject({ value: '12500.00' });
   });
 
+  it('leaves a plain-text copy of a file out of the versions list: a reading of it, not a draft', () => {
+    const original = doc('complaint', 'h1', [CONTRACT]);
+    const reading = {
+      ...doc('complaint-text', 'h2', [CONTRACT.replace('thirty days', 'sixty days')]),
+      name: 'complaint.txt',
+      path: '/case/complaint.txt',
+    };
+    // Without the mark the two are listed as versions of one another.
+    expect(triage([original, reading]).versions).toHaveLength(1);
+    expect(triage([original, { ...reading, textCopyOf: 'complaint' }]).versions).toEqual([]);
+  });
+
   it('lists files holding the same words', () => {
     const r = triage([
       doc('pdf', 'h1', [CONTRACT]),
