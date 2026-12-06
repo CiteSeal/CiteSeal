@@ -55,7 +55,7 @@ import { ExportChoices } from './ProjectMenu';
 import { ConfirmButton, count, errorText, Icon, Loading, SealCheck, shortHash, warnFailed } from './ui';
 import { loadPdfjs } from './pdfjs';
 import { pdfAsset, type Pdf, type Tool, placesOf, PdfPage, TextSection, PictureAreas } from './ViewerPages';
-import { type PickedCell, type Seek, SheetSection } from './ViewerSheet';
+import { SheetBar, SheetPages, useWorkbook } from './ViewerWorkbook';
 import { EmailSection, MAILBOX_WINDOW, MailboxWindow, ThreadBar } from './ViewerEmail';
 import { CHAT_WINDOW, ChatBar, ChatSection, ChatWindow } from './ViewerChat';
 import { stretchAt } from '../../shared/mailbox';
@@ -264,17 +264,7 @@ function DocumentPane(
   /** The first page's width at actual size, which the pages not yet drawn are held open at. */
   const [firstWidth, setFirstWidth] = useState(PAGE_WIDTH);
   const [active, setActive] = useState<string | null>(null);
-  /** On a workbook: the cell chosen on a sheet, named in the bar above it. */
-  const [cell, setCell] = useState<(PickedCell & { evidenceId: string }) | null>(null);
-  /** On a workbook: the highlight or citation to bring into view on its sheet. */
-  const [sought, setSought] = useState<Seek | null>(null);
-  /** On a workbook: cells shown in full, on as many lines as they take. Remembered on this computer. */
-  const [wrap, setWrap] = useState(() => recall('citeseal:sheet-wrap') === 'on');
-  const toggleWrap = () =>
-    setWrap((on) => {
-      remember('citeseal:sheet-wrap', on ? 'off' : 'on');
-      return !on;
-    });
+  const { cell, setCell, sought, wrap, toggleWrap, seekMark } = useWorkbook();
   const [pending, setPending] = useState<{
     page: number;
     quote: string;
@@ -1202,8 +1192,7 @@ function DocumentPane(
       return;
     }
     if (!sheets) return goTo(page);
-    setCell(null);
-    setSought((s) => ({ id, n: (s?.n ?? 0) + 1 }));
+    seekMark(id);
   };
   /** Another stretch of a long mailbox's messages, shown from its first. */
   const showMessages = (from: number) => {
@@ -1540,23 +1529,7 @@ function DocumentPane(
               </button>
             </>
           )}
-          {sheets && (
-            <>
-              {named && (
-                <output className="name-box" aria-label="Cells" title={chosen?.formula ?? named}>
-                  <span>{named}</span>
-                  {chosen?.formula !== undefined && <code>{chosen.formula}</code>}
-                </output>
-              )}
-              <button
-                aria-pressed={wrap}
-                title={wrap ? 'Show each cell on one line' : 'Show each cell in full, on as many lines as it takes'}
-                onClick={toggleWrap}
-              >
-                Wrap text
-              </button>
-            </>
-          )}
+          {sheets && <SheetBar named={named} chosen={chosen} wrap={wrap} onWrap={toggleWrap} />}
           {zoomBox}
           <button title={EXPORT_HINT} onClick={() => setExporting(true)}>
             Export…
@@ -1618,23 +1591,20 @@ function DocumentPane(
               />
             ))}
           {doc.kind === 'pdf' && !pdf && <Loading label="Drawing the pages…" />}
-          {doc.kind === 'text' &&
-            sheets &&
-            (doc.sections ?? []).map((text, i) => (
-              <SheetSection
-                key={i + 1}
-                n={i + 1}
-                text={text}
-                marks={marksByPage.get(i + 1) ?? NO_MARKS}
-                active={active}
-                wrap={wrap}
-                current={chosen?.page === i + 1 ? chosen.ref : null}
-                seek={sought}
-                onPick={pickOnPage}
-                onCell={(picked) => setCell({ ...picked, evidenceId: record.id })}
-                onSelect={(page, quote, at) => !readOnly && setPending({ page, quote, ...at })}
-              />
-            ))}
+          {doc.kind === 'text' && sheets && (
+            <SheetPages
+              sections={doc.sections ?? []}
+              marksFor={(page) => marksByPage.get(page) ?? NO_MARKS}
+              active={active}
+              wrap={wrap}
+              chosen={chosen}
+              sought={sought}
+              evidenceId={record.id}
+              onPick={pickOnPage}
+              onCell={setCell}
+              onSelect={(page, quote, at) => !readOnly && setPending({ page, quote, ...at })}
+            />
+          )}
           {windowed > 0 && !longChat && <MailboxWindow from={shownFrom} total={windowed} onShow={showMessages} />}
           {windowed > 0 && stretchHere !== shownFrom && (
             <Loading
