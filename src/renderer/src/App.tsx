@@ -6,14 +6,18 @@ import { api, onInviteLink, onStateChanged, windowReady } from './api';
 import { type Destination, MOD, Palette } from './Palette';
 import { type Jump, ProjectView } from './Project';
 import { ProjectMenu } from './ProjectMenu';
-import { type Section, SettingsModal } from './Settings';
-import { Home, ProjectCreator } from './Setup';
-import { Welcome } from './Welcome';
-import { DocumentViewer } from './Viewer';
+import type { Section } from './Settings';
+import { Home } from './Setup';
+import { lazyScreen, Soon } from './lazy';
 import { OcrTray } from './OcrTray';
 import { SpeechTray } from './Speech';
 import { UserMenu } from './UserMenu';
 import { count, errorText, Icon, Loading, Logo, Modal, type Notice, Toast, warnFailed } from './ui';
+
+const Welcome = lazyScreen(() => import('./Welcome'), 'Welcome');
+const SettingsModal = lazyScreen(() => import('./Settings'), 'SettingsModal');
+const ProjectCreator = lazyScreen(() => import('./Setup'), 'ProjectCreator');
+const DocumentViewer = lazyScreen(() => import('./Viewer'), 'DocumentViewer');
 
 export interface Ctx {
   state: AppState;
@@ -294,7 +298,9 @@ export function App() {
   if (state.firstRun) {
     return (
       <>
-        <Welcome ctx={ctx} invite={invite ?? undefined} />
+        <Soon label="Opening CiteSeal…">
+          <Welcome ctx={ctx} invite={invite ?? undefined} />
+        </Soon>
         {toast && <Toast notice={toast} onDismiss={dismiss} />}
       </>
     );
@@ -409,26 +415,30 @@ export function App() {
       </main>
 
       {settingsAt && (
-        <SettingsModal
-          ctx={ctx}
-          initial={settingsAt}
-          invite={invite ?? undefined}
-          onClose={() => {
-            setSettingsAt(null);
-            setInvite(null);
-          }}
-        />
+        <Soon>
+          <SettingsModal
+            ctx={ctx}
+            initial={settingsAt}
+            invite={invite ?? undefined}
+            onClose={() => {
+              setSettingsAt(null);
+              setInvite(null);
+            }}
+          />
+        </Soon>
       )}
       {showNew && (
         <Modal title="New project" onClose={() => setShowNew(false)} wide>
-          <ProjectCreator
-            ctx={ctx}
-            onCancel={() => setShowNew(false)}
-            onCreated={(id) => {
-              setProjectId(id);
-              setShowNew(false);
-            }}
-          />
+          <Soon label="Opening…">
+            <ProjectCreator
+              ctx={ctx}
+              onCancel={() => setShowNew(false)}
+              onCreated={(id) => {
+                setProjectId(id);
+                setShowNew(false);
+              }}
+            />
+          </Soon>
         </Modal>
       )}
       {searching && (
@@ -453,17 +463,19 @@ function SoloDocument({ ctx, toast, onDismiss }: { ctx: Ctx; toast: Notice | nul
   return (
     <div className="app solo">
       {project ? (
-        <DocumentViewer
-          key={at.evidenceId}
-          ctx={ctx}
-          project={project}
-          evidenceId={at.evidenceId}
-          page={at.page}
-          readOnly={me?.role === 'viewer'}
-          standalone
-          onClose={() => window.close()}
-          onOpen={(evidenceId, page) => setAt({ evidenceId, page })}
-        />
+        <Soon label="Opening…">
+          <DocumentViewer
+            key={at.evidenceId}
+            ctx={ctx}
+            project={project}
+            evidenceId={at.evidenceId}
+            page={at.page}
+            readOnly={me?.role === 'viewer'}
+            standalone
+            onClose={() => window.close()}
+            onOpen={(evidenceId, page) => setAt({ evidenceId, page })}
+          />
+        </Soon>
       ) : (
         <div className="viewer-empty muted">This project is no longer available.</div>
       )}

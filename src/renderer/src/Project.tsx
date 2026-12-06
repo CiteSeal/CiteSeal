@@ -3,20 +3,23 @@ import { currentMember } from './derived';
 import { type Project } from '../../shared/types';
 import type { Ctx } from './App';
 import { ReviewTab } from './Chat';
-import { FilesTab } from './Files';
-import { DocumentViewer } from './Viewer';
 import type { Section } from './Settings';
 import { fmtDate, TabList } from './ui';
-import { CrossChecksTab } from './ProjectCrossChecks';
-import { FindingsTab } from './ProjectFindings';
-import { ChronologyTab } from './ProjectChronology';
-import { PeopleViews } from './Communications';
-import { ReviewTablesTab } from './ProjectReviewTables';
-import { HighlightsTab } from './ProjectHighlights';
-import { BoardTab } from './ProjectBoard';
+import { lazyScreen, Soon } from './lazy';
 import { ProjectMenu } from './ProjectMenu';
 import { SourcesTab } from './ProjectSources';
 import { useProjectWork } from './useSessions';
+
+// Read the first time each is opened, so the app starts on what the first screen needs.
+const CrossChecksTab = lazyScreen(() => import('./ProjectCrossChecks'), 'CrossChecksTab');
+const FindingsTab = lazyScreen(() => import('./ProjectFindings'), 'FindingsTab');
+const ChronologyTab = lazyScreen(() => import('./ProjectChronology'), 'ChronologyTab');
+const PeopleViews = lazyScreen(() => import('./Communications'), 'PeopleViews');
+const ReviewTablesTab = lazyScreen(() => import('./ProjectReviewTables'), 'ReviewTablesTab');
+const HighlightsTab = lazyScreen(() => import('./ProjectHighlights'), 'HighlightsTab');
+const BoardTab = lazyScreen(() => import('./ProjectBoard'), 'BoardTab');
+const FilesTab = lazyScreen(() => import('./Files'), 'FilesTab');
+const DocumentViewer = lazyScreen(() => import('./Viewer'), 'DocumentViewer');
 
 // The Evidence tab is set aside for now: its transcribe button is in the document viewer, its batch list on the
 // Files tab, its fingerprint check in the project menu and its sealed-copy setting under Settings › Cloud storage.
@@ -118,19 +121,21 @@ export function ProjectView({
   return (
     <div className="project">
       {viewing && (
-        <DocumentViewer
-          ctx={ctx}
-          project={project}
-          evidenceId={viewing.evidenceId}
-          page={viewing.page}
-          quote={viewing.quote}
-          readOnly={readOnly}
-          onClose={() => {
-            setViewing(null);
-            setClosedViewer((n) => n + 1);
-          }}
-          onOpen={openDocument}
-        />
+        <Soon>
+          <DocumentViewer
+            ctx={ctx}
+            project={project}
+            evidenceId={viewing.evidenceId}
+            page={viewing.page}
+            quote={viewing.quote}
+            readOnly={readOnly}
+            onClose={() => {
+              setViewing(null);
+              setClosedViewer((n) => n + 1);
+            }}
+            onOpen={openDocument}
+          />
+        </Soon>
       )}
       {/* While a document is open over the project, the project underneath is out of reach of the keyboard and screen readers. */}
       <div className="project-under" inert={viewing !== null}>
@@ -175,104 +180,106 @@ export function ProjectView({
           }}
         />
         <div className="tab-body">
-          {tab === 'Sessions' && (
-            <ReviewTab
-              ctx={ctx}
-              project={project}
-              readOnly={readOnly}
-              openSettings={openSettings}
-              goSources={() => setTab('Sources')}
-              open={pending?.chatId || pending?.draft ? pending : null}
-              openDocument={openDocument}
-            />
-          )}
-          {tab === 'Automated checks' && <CrossChecksTab ctx={ctx} project={project} openDocument={openDocument} />}
-          {tab === 'Highlights' && (
-            <HighlightsTab
-              ctx={ctx}
-              project={project}
-              openDocument={openDocument}
-              changed={closedViewer}
-              goFiles={() => setTab('Files')}
-            />
-          )}
-          {tab === 'Board' && (
-            <BoardTab
-              ctx={ctx}
-              project={project}
-              readOnly={readOnly}
-              openDocument={openDocument}
-              changed={closedViewer}
-              goHighlights={() => setTab('Highlights')}
-            />
-          )}
-          {tab === 'Findings' && (
-            <FindingsTab
-              ctx={ctx}
-              project={project}
-              readOnly={readOnly}
-              openDocument={openDocument}
-              openSession={openSession}
-              changed={work.saved}
-              focus={pending?.findingId ? pending : null}
-            />
-          )}
-          {tab === 'Review' && (
-            <ReviewTablesTab
-              ctx={ctx}
-              project={project}
-              readOnly={readOnly}
-              openDocument={openDocument}
-              ask={ask}
-              focus={pending?.tableId ? pending : null}
-            />
-          )}
-          {tab === 'Chronology' && (
-            <ChronologyTab
-              ctx={ctx}
-              project={project}
-              readOnly={readOnly}
-              openDocument={openDocument}
-              focus={pending?.factId || pending?.person ? pending : null}
-              changed={closedViewer + work.saved}
-              ask={ask}
-              working={working}
-              openSession={openSession}
-            />
-          )}
-          {tab === 'People' && (
-            <PeopleViews
-              ctx={ctx}
-              project={project}
-              readOnly={readOnly}
-              openDocument={openDocument}
-              focus={pending?.personId ? pending : null}
-              goChronology={(where) => {
-                setTab('Chronology');
-                setPending({ ...where, n: Date.now() });
-              }}
-              ask={ask}
-              changed={work.saved}
-              working={working}
-            />
-          )}
-          {tab === 'Files' && (
-            <FilesTab
-              ctx={ctx}
-              project={project}
-              readOnly={readOnly}
-              openDocument={openDocument}
-              search={pending?.query ? pending : null}
-              ask={ask}
-              goReview={(where) => {
-                setTab('Review');
-                setPending({ ...where, n: Date.now() });
-              }}
-            />
-          )}
-          {tab === 'Sources' && (
-            <SourcesTab ctx={ctx} project={project} readOnly={readOnly} openDocument={openDocument} />
-          )}
+          <Soon label="Opening…">
+            {tab === 'Sessions' && (
+              <ReviewTab
+                ctx={ctx}
+                project={project}
+                readOnly={readOnly}
+                openSettings={openSettings}
+                goSources={() => setTab('Sources')}
+                open={pending?.chatId || pending?.draft ? pending : null}
+                openDocument={openDocument}
+              />
+            )}
+            {tab === 'Automated checks' && <CrossChecksTab ctx={ctx} project={project} openDocument={openDocument} />}
+            {tab === 'Highlights' && (
+              <HighlightsTab
+                ctx={ctx}
+                project={project}
+                openDocument={openDocument}
+                changed={closedViewer}
+                goFiles={() => setTab('Files')}
+              />
+            )}
+            {tab === 'Board' && (
+              <BoardTab
+                ctx={ctx}
+                project={project}
+                readOnly={readOnly}
+                openDocument={openDocument}
+                changed={closedViewer}
+                goHighlights={() => setTab('Highlights')}
+              />
+            )}
+            {tab === 'Findings' && (
+              <FindingsTab
+                ctx={ctx}
+                project={project}
+                readOnly={readOnly}
+                openDocument={openDocument}
+                openSession={openSession}
+                changed={work.saved}
+                focus={pending?.findingId ? pending : null}
+              />
+            )}
+            {tab === 'Review' && (
+              <ReviewTablesTab
+                ctx={ctx}
+                project={project}
+                readOnly={readOnly}
+                openDocument={openDocument}
+                ask={ask}
+                focus={pending?.tableId ? pending : null}
+              />
+            )}
+            {tab === 'Chronology' && (
+              <ChronologyTab
+                ctx={ctx}
+                project={project}
+                readOnly={readOnly}
+                openDocument={openDocument}
+                focus={pending?.factId || pending?.person ? pending : null}
+                changed={closedViewer + work.saved}
+                ask={ask}
+                working={working}
+                openSession={openSession}
+              />
+            )}
+            {tab === 'People' && (
+              <PeopleViews
+                ctx={ctx}
+                project={project}
+                readOnly={readOnly}
+                openDocument={openDocument}
+                focus={pending?.personId ? pending : null}
+                goChronology={(where) => {
+                  setTab('Chronology');
+                  setPending({ ...where, n: Date.now() });
+                }}
+                ask={ask}
+                changed={work.saved}
+                working={working}
+              />
+            )}
+            {tab === 'Files' && (
+              <FilesTab
+                ctx={ctx}
+                project={project}
+                readOnly={readOnly}
+                openDocument={openDocument}
+                search={pending?.query ? pending : null}
+                ask={ask}
+                goReview={(where) => {
+                  setTab('Review');
+                  setPending({ ...where, n: Date.now() });
+                }}
+              />
+            )}
+            {tab === 'Sources' && (
+              <SourcesTab ctx={ctx} project={project} readOnly={readOnly} openDocument={openDocument} />
+            )}
+          </Soon>
         </div>
       </div>
     </div>
