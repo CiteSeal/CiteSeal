@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
+import type { BarSlots } from './TabBar';
 import { count, Empty, Icon } from './ui';
 import { sayDate, type FilesProps, FileName } from './filesShared';
 
 // The Files tab's timeline: files by the date they were written, drawn as the chronology is, on one line of time
 // with each year a heading that stays at the top while its documents scroll under it.
 
-export function FileTimeline({ files, tallySlot }: { files: FilesProps; tallySlot?: HTMLElement | null }) {
+export function FileTimeline({ files, slots }: { files: FilesProps; slots?: BarSlots }) {
   const { index } = files;
   const [words, setWords] = useState('');
   const dated = index.files.filter((f) => f.authoredAt).sort((a, b) => a.authoredAt!.localeCompare(b.authoredAt!));
@@ -27,7 +28,7 @@ export function FileTimeline({ files, tallySlot }: { files: FilesProps; tallySlo
   return (
     <>
       {/* The filter and the count sit on the Files tab's one bar, beside the view buttons, as the list's do. */}
-      {tallySlot &&
+      {slots?.search &&
         createPortal(
           <>
             <div className="filter-search">
@@ -40,8 +41,13 @@ export function FileTimeline({ files, tallySlot }: { files: FilesProps; tallySlo
                 onChange={(e) => setWords(e.target.value)}
               />
             </div>
+          </>,
+          slots.search,
+        )}
+      {slots?.count &&
+        createPortal(
+          <>
             <span
-              className="filter-tally muted small"
               aria-live="polite"
               title="Ordered by when each document was written, taken from the document itself. Hover a date for where it came from."
             >
@@ -50,13 +56,13 @@ export function FileTimeline({ files, tallySlot }: { files: FilesProps; tallySlo
               {undated > 0 && ` · ${undated} without a date`}
             </span>
           </>,
-          tallySlot,
+          slots.count,
         )}
       {shown.length === 0 && (
         <div className="filter-none">
-          No file name matches this filter.{' '}
+          No file matches these filters.{' '}
           <button className="link" onClick={() => setWords('')}>
-            Clear filter
+            Clear filters
           </button>
         </div>
       )}

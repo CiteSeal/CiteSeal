@@ -1,3 +1,4 @@
+import { TabBar } from './TabBar';
 import { useState } from 'react';
 import { CLOUD_LABEL, type EvidenceRecord, type Project, type Source } from '../../shared/types';
 import { KeepCopies } from './KeepCopies';
@@ -50,14 +51,17 @@ export function SourcesTab({
   const conn = (id: string) => ctx.state.connections.find((c) => c.id === id);
   return (
     <div className="tab-frame">
-      {!readOnly && project.sources.length > 0 && (
-        <div className="tab-bar">
-          <div className="row end">
-            <button className="primary" onClick={() => setAdding(true)}>
-              Add a folder
-            </button>
-          </div>
-        </div>
+      {project.sources.length > 0 && (
+        <TabBar
+          action={
+            !readOnly && (
+              <button onClick={() => setAdding(true)}>
+                <Icon name="plus" size={14} /> Add a folder
+              </button>
+            )
+          }
+          count={`${count(project.sources.length, 'folder', 'folders')}${records ? ` · ${count(records.length, 'document', 'documents')} on record` : ''}`}
+        />
       )}
       <div className="scroll tab-scroll stack">
         {project.sources.length === 0 && (

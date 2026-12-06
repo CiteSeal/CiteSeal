@@ -39,9 +39,9 @@ and on whose behalf. The assistant does not change a table's questions afterward
 
 ## Filling a table
 
-A table with no answers yet shows the next step above it. With more than three documents it offers
-**Try on the first 3…**, to test the questions on a few documents before running them all, and **Fill all…**. Once
-there are answers, **Fill with the assistant…** above the table fills every open cell. Each opens a new session with
+A table with no answers yet offers the next step where **Fill with the assistant…** will be. With more than three
+documents that is **Try on the first 3…**, to test the questions on a few documents before running them all, beside
+**Fill all…**. Once there are answers, **Fill with the assistant…** fills every open cell. Each opens a new session with
 the request written in, for you to change or send.
 
 The assistant opens each file and answers each open cell from that file alone, quoting the passage that gives the
@@ -61,8 +61,10 @@ the question, the answer, the passage it quotes and who gave it. There you can *
 which puts it back to proposed; Escape closes the cell. After a decision the next proposed answer opens, reading
 across and then down.
 
-**Confirm all proposed…** confirms every proposed answer the table shows (with a filter on, only those), and **Undo**,
-on the line above the table, puts that batch back right afterward; it works as it does for
+**Confirm 12 proposed answers…**, in the **⋯** menu beside **Fill with the assistant…**, confirms every proposed answer
+the table shows (the number is how many that is; with a filter on, only those), and **Undo**, on the line above the
+table, puts that batch back right afterward. The marks the table uses (proposed, confirmed, rejected) are explained at
+the right of that line; it works as it does for
 [the chronology](06-chronology.md#checking-the-facts).
 
 The assistant never changes a confirmed answer. A rejected or proposed answer can be answered again, and the new answer

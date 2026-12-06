@@ -32,10 +32,10 @@ const files = {
   showInList: () => {},
 } as never;
 
-// The Files tab gives the timeline the slot on its bar where the filter and the count go.
+// The Files tab gives the timeline the places on its bar where the filter and the count go.
 const draw = () => {
-  const slot = document.body.appendChild(document.createElement('div'));
-  render(<FileTimeline files={files} tallySlot={slot} />);
+  const place = () => document.body.appendChild(document.createElement('div'));
+  render(<FileTimeline files={files} slots={{ search: place(), count: place() }} />);
 };
 
 const rows = () => [...document.querySelectorAll('.chron-row:not(.chron-year-row)')].map((li) => li.textContent ?? '');
@@ -61,7 +61,7 @@ describe("the files' timeline", () => {
 
     fireEvent.change(filter, { target: { value: 'zzzz' } });
     expect(rows()).toHaveLength(0);
-    fireEvent.click(screen.getByText('Clear filter'));
+    fireEvent.click(screen.getByText('Clear filters'));
     expect(rows()).toHaveLength(4);
   });
 });

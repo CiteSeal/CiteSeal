@@ -1,39 +1,31 @@
 /* tabs/files-bar.css: The Files tab bar, tabular checks, segmented and search additions. */
-.files-tab {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-}
-.files-bar {
-  gap: 8px;
-  flex: none;
-  flex-wrap: nowrap;
-  padding: 20px 24px 12px;
-}
-.files-body {
-  flex: 1;
-  min-height: 0;
-  height: auto;
-  padding: 0 24px 20px;
-}
-/* This scroller has no padding at its top, so what sticks there sticks at 0, not up into a padding. */
-.files-body .chron-year-row {
-  top: 0;
-}
-.files-bar-slot {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 1;
-  min-width: 0;
-}
-.files-bar-slot .filter-search {
-  flex: 1;
-  min-width: 160px;
-}
-.files-bar .icon-btn.active {
+.tab-bar .icon-btn.active {
   background: var(--accent-soft);
   color: var(--accent);
+}
+/* The list's table scrolls in a box of its own, both ways, as a review table does: the header stays at the top of the
+   box, and columns too wide for the window scroll sideways inside it rather than past the tab's edge. */
+.files-body:has(> .files-table-box) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.files-body:has(> .files-table-box) > * {
+  flex: none;
+}
+.scroll .table-scroll.files-table-box {
+  flex: 0 1 auto;
+  min-height: 0;
+  width: auto;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  overscroll-behavior: contain;
+}
+.files-table-box .files-table {
+  border: none;
+  border-radius: 0;
 }
 .segmented.icons button {
   padding: 0 9px;

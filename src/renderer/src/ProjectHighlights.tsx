@@ -3,6 +3,7 @@ import { type Project, type HighlightEntry, type HighlightColor, HIGHLIGHT_COLOR
 import { openLink, openLinks } from '../../shared/brand';
 import { api } from './api';
 import { termPattern } from '../../shared/searchTerms';
+import { FilterBox, TabBar } from './TabBar';
 import { FileFilter } from './FileFilter';
 import { Marked } from './filesShared';
 import { useDrawMore, useLoader } from './useLoader';
@@ -449,116 +450,119 @@ export function HighlightsTab({
     .join(' ');
   return (
     <div className="tab-frame">
-      <div className="tab-bar">
-        <div className="filter-bar hl-bar">
-          <div className="filter-search">
-            <Icon name="search" />
-            <input
-              ref={wordsBox}
-              type="search"
-              aria-label="Filter the highlights by their words"
-              placeholder="Filter by words in a quote, comment or tag"
-              value={words}
-              onChange={(e) => narrow({ words: e.target.value })}
-            />
-          </div>
-          <FileFilter
-            files={fileChoices}
-            value={file}
-            onChange={(id) => narrow({ file: id })}
-            unit={['highlight', 'highlights']}
-            listLabel="Files with highlights"
-            noMatch="No file with highlights has that in its name."
+      <TabBar
+        search={
+          <FilterBox
+            inputRef={wordsBox}
+            label="Filter the highlights by their words"
+            placeholder="Filter by words in a quote, comment or tag"
+            value={words}
+            onChange={(v) => narrow({ words: v })}
           />
-          {(anyByAi || markers.length > 1) && (
-            <Picker
-              className={`fit${who ? ' set' : ''}`}
-              aria-label="Marked by"
-              value={who}
-              onChange={(v) => narrow({ who: v })}
-              options={[
-                { value: '', label: 'Marked by anyone', quiet: true },
-                ...(anyByAi
-                  ? [
-                      { value: 'people', label: 'People' },
-                      { value: 'ai', label: 'The AI assistant' },
-                    ]
-                  : []),
-                ...(markers.length > 1 ? markers.map((m) => ({ value: m.id, label: m.name })) : []),
-              ]}
+        }
+        facets={
+          <div className="hl-bar tab-bar-facets-inner">
+            <FileFilter
+              files={fileChoices}
+              value={file}
+              onChange={(id) => narrow({ file: id })}
+              unit={['highlight', 'highlights']}
+              listLabel="Files with highlights"
+              noMatch="No file with highlights has that in its name."
             />
-          )}
-          {tagChoices.length > 0 && (
-            <Picker
-              className={`fit${tag ? ' set' : ''}`}
-              aria-label="Tag"
-              value={tag}
-              onChange={(v) => narrow({ tag: v })}
-              options={[
-                { value: '', label: 'Any tag', quiet: true },
-                ...tagChoices.map(([t, n]) => ({ value: t, label: `${t} (${n})` })),
-              ]}
-            />
-          )}
-          <div className="row hl-colors" role="group" aria-label="Show highlights of one color">
-            <button
-              className={color === null ? 'on' : ''}
-              aria-pressed={color === null}
-              onClick={() => narrow({ color: null })}
-            >
-              All <span className="hl-n">{scoped.length}</span>
-            </button>
-            {HIGHLIGHT_COLORS.filter((c) => colorsUsed.has(c)).map((c) => (
+            {(anyByAi || markers.length > 1) && (
+              <Picker
+                className={`fit${who ? ' set' : ''}`}
+                aria-label="Marked by"
+                value={who}
+                onChange={(v) => narrow({ who: v })}
+                options={[
+                  { value: '', label: 'Marked by anyone', quiet: true },
+                  ...(anyByAi
+                    ? [
+                        { value: 'people', label: 'People' },
+                        { value: 'ai', label: 'The AI assistant' },
+                      ]
+                    : []),
+                  ...(markers.length > 1 ? markers.map((m) => ({ value: m.id, label: m.name })) : []),
+                ]}
+              />
+            )}
+            {tagChoices.length > 0 && (
+              <Picker
+                className={`fit${tag ? ' set' : ''}`}
+                aria-label="Tag"
+                value={tag}
+                onChange={(v) => narrow({ tag: v })}
+                options={[
+                  { value: '', label: 'Any tag', quiet: true },
+                  ...tagChoices.map(([t, n]) => ({ value: t, label: `${t} (${n})` })),
+                ]}
+              />
+            )}
+            <div className="row hl-colors" role="group" aria-label="Show highlights of one color">
               <button
-                key={c}
-                className={`hl-color${color === c ? ' on' : ''}`}
-                aria-pressed={color === c}
-                disabled={!colorCounts.has(c) && color !== c}
-                aria-label={`${c}, ${count(colorCounts.get(c) ?? 0, 'highlight', 'highlights')}`}
-                title={`${c[0].toUpperCase()}${c.slice(1)}`}
-                onClick={() => narrow({ color: color === c ? null : c })}
+                className={color === null ? 'on' : ''}
+                aria-pressed={color === null}
+                onClick={() => narrow({ color: null })}
               >
-                <span className={`swatch mark-${c}`} aria-hidden="true" />
-                <span className="hl-n" aria-hidden="true">
-                  {colorCounts.get(c) ?? 0}
-                </span>
+                All <span className="hl-n">{scoped.length}</span>
               </button>
-            ))}
+              {HIGHLIGHT_COLORS.filter((c) => colorsUsed.has(c)).map((c) => (
+                <button
+                  key={c}
+                  className={`hl-color${color === c ? ' on' : ''}`}
+                  aria-pressed={color === c}
+                  disabled={!colorCounts.has(c) && color !== c}
+                  aria-label={`${c}, ${count(colorCounts.get(c) ?? 0, 'highlight', 'highlights')}`}
+                  title={`${c[0].toUpperCase()}${c.slice(1)}`}
+                  onClick={() => narrow({ color: color === c ? null : c })}
+                >
+                  <span className={`swatch mark-${c}`} aria-hidden="true" />
+                  <span className="hl-n" aria-hidden="true">
+                    {colorCounts.get(c) ?? 0}
+                  </span>
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
-        <div className="hl-arrange">
-          <span className="filter-tally muted small" aria-live="polite">
+        }
+        count={
+          <>
             {narrowed
               ? `${shown} of ${count(all.length, 'highlight', 'highlights')}${shown ? ` in ${count(groups.length, 'file', 'files')}` : ''}`
               : `${count(all.length, 'highlight', 'highlights')} in ${count(fileCount, 'file', 'files')}`}
             {narrowed && (
               <>
-                {' '}
-                ·{' '}
+                {' · '}
                 <button className="link" onClick={clear}>
                   Clear filters
                 </button>
               </>
             )}
-          </span>
-          <label className="row small hl-pick">
-            <span className="muted">Order</span>
-            <Picker aria-label="Order" value={order} onChange={(v) => setOrder(v as Order)}>
-              <option value="found">Newest highlight</option>
-              <option value="name">File name</option>
-              <option value="most">Most highlights</option>
-              {manual && <option value="manual">My order</option>}
-            </Picker>
-          </label>
-          <button
-            className="hl-fold-all"
-            disabled={ids.length === 0}
-            onClick={() => setFolded(allFolded ? new Set() : new Set([...folded, ...ids]))}
-          >
-            {allFolded ? 'Expand all' : 'Collapse all'}
-          </button>
-        </div>
-      </div>
+          </>
+        }
+        arrange={
+          <>
+            <label className="row small hl-pick">
+              <span className="muted">Order</span>
+              <Picker aria-label="Order" value={order} onChange={(v) => setOrder(v as Order)}>
+                <option value="found">Newest highlight</option>
+                <option value="name">File name</option>
+                <option value="most">Most highlights</option>
+                {manual && <option value="manual">My order</option>}
+              </Picker>
+            </label>
+            <button
+              className="hl-fold-all"
+              disabled={ids.length === 0}
+              onClick={() => setFolded(allFolded ? new Set() : new Set([...folded, ...ids]))}
+            >
+              {allFolded ? 'Expand all' : 'Collapse all'}
+            </button>
+          </>
+        }
+      />
       <div className="scroll tab-scroll stack" ref={scroller}>
         {nothing && (
           <div className="hl-none" role="status">
@@ -574,7 +578,7 @@ export function HighlightsTab({
             </p>
             {ways.length > 0 && (
               <div className="row hl-ways">
-                <span className="muted small">There {ways[0].n === 1 ? 'is' : 'are'}</span>
+                <span className="muted small">Show instead</span>
                 {ways.map((w) => (
                   <button key={w.label} className="small" onClick={w.go}>
                     {w.n} {w.label}

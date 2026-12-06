@@ -9,32 +9,31 @@
 .xc-when .seal-check {
   color: var(--good);
 }
+/* What the check found, as one line of the tab's bar: each pile its count and name, pressed to go to it. */
 .xc-piles {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .xc-pile {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  padding: 12px 14px;
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  min-height: var(--control);
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: var(--r-md);
   background: var(--panel);
-  text-align: left;
-  white-space: normal;
+  white-space: nowrap;
 }
 .xc-pile:hover:not(:disabled) {
   border-color: var(--accent);
 }
 .xc-pile-n {
-  font-size: 22px;
+  font-size: 14px;
   font-weight: 650;
-  line-height: 1.1;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
   color: var(--text);
 }
@@ -66,11 +65,6 @@
   .xc-piles.fresh .xc-pile,
   .xc-fresh > section.card {
     animation: none;
-  }
-}
-@media (max-width: 760px) {
-  .xc-piles {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 .xc-more {
@@ -169,4 +163,16 @@ section[id^='xc-'] {
   .xc-flag {
     animation: none;
   }
+}
+/* Each section's title stays at the top of its card while its rows scroll under it: "Versions of one another" is
+   still in view three screens down. It covers the card's top padding as it goes. */
+section.card[id^='xc-'] > h2:first-child {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: -14px -16px 0;
+  padding: 14px 16px 10px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  border-radius: var(--radius) var(--radius) 0 0;
 }

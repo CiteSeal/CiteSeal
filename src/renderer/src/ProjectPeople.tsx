@@ -12,6 +12,7 @@ import { useDrawMore, useLoader } from './useLoader';
 import { memberName } from './derived';
 import { enterSaves, Busy, count, Empty, errorText, Field, Icon, Loading, StatusBadge } from './ui';
 import { Picker } from './Picker';
+import { FilterBox, TabBar } from './TabBar';
 
 // The People tab: who's who in the documents, each entry with the chronology's facts that name them.
 
@@ -31,7 +32,12 @@ export function PeopleTab({
   changed = 0,
   working,
   lead,
+  words: sharedWords,
+  onWords,
 }: {
+  /** The filter's words, kept by the People tab so they stay when its view changes. */
+  words?: string;
+  onWords?(words: string): void;
   /** Drawn first in the row of filters: the People tab's choice of view. */
   lead?: ReactNode;
   ctx: Ctx;
@@ -57,7 +63,9 @@ export function PeopleTab({
       void reloadFacts();
     }
   }, [changed, reload, reloadFacts]);
-  const [words, setWords] = useState('');
+  const [ownWords, setOwnWords] = useState('');
+  const words = sharedWords ?? ownWords;
+  const setWords = onWords ?? setOwnWords;
   const [kind, setKind] = useState<'' | Person['kind']>('');
   const [status, setStatus] = useState<'open' | Person['status'] | 'all'>('open');
   const [advanced, setAdvanced] = useState(false);
@@ -296,19 +304,17 @@ export function PeopleTab({
 
   return (
     <div className="tab-frame people">
-      <div className="tab-bar">
-        <div className="filter-bar">
-          {lead}
-          <div className="filter-search">
-            <Icon name="search" />
-            <input
-              type="search"
-              aria-label="Filter who's who"
-              placeholder="Filter by name, role or other names"
-              value={words}
-              onChange={(e) => setWords(e.target.value)}
-            />
-          </div>
+      <TabBar
+        lead={lead}
+        search={
+          <FilterBox
+            label="Filter who's who"
+            placeholder="Filter by name, role or other names"
+            value={words}
+            onChange={setWords}
+          />
+        }
+        facets={
           <button
             className={`filter-toggle${advanced ? ' open' : ''}${narrowed ? ' set' : ''}`}
             aria-expanded={advanced}
@@ -317,65 +323,79 @@ export function PeopleTab({
           >
             <Icon name="sliders" /> Filters{narrowed > 0 && <span className="filter-count">{narrowed}</span>}
           </button>
-          <span className="grow" />
-          <div className="row-actions">{!adding && addButton}</div>
-        </div>
-        {advanced && (
-          <div className="filter-panel two" id="people-filters" role="group" aria-label="More filters">
-            <fieldset>
-              <legend>Kind</legend>
-              <Picker className="fit" aria-label="Kind" value={kind} onChange={(v) => setKind(v as typeof kind)}>
-                <option value="">People and organizations</option>
-                <option value="person">Only people</option>
-                <option value="organization">Only organizations</option>
-              </Picker>
-            </fieldset>
-            <fieldset>
-              <legend>Status</legend>
-              <Picker
-                className="fit"
-                aria-label="Status"
-                value={status}
-                onChange={(v) => setStatus(v as typeof status)}
-              >
-                <option value="open">Proposed and confirmed</option>
-                <option value="proposed">Only proposed ({proposed})</option>
-                <option value="confirmed">Only confirmed</option>
-                <option value="rejected">Only rejected ({rejected})</option>
-                <option value="all">Everyone</option>
-              </Picker>
-            </fieldset>
-          </div>
-        )}
-        <p className={shown.length === 0 ? 'filter-none' : 'chron-span'} aria-live="polite">
-          {shown.length === 0
-            ? !filtered
-              ? 'No one is listed yet. '
-              : unlistedShown.length > 0
-                ? `No one listed matches these filters; ${count(unlistedShown.length, 'name', 'names')} not listed yet ${unlistedShown.length === 1 ? 'does' : 'do'}. `
-                : 'No one matches these filters. '
-            : `${filtered ? `${shown.length} of ${people.length}: ` : ''}${count(persons, 'person', 'people')} and ${count(orgs, 'organization', 'organizations')}${waiting > 0 && status === 'open' ? `, ${waiting} of them proposed` : ''}. `}
-          {filtered ? (
-            <button className="link" onClick={clearFilters}>
-              Clear filters
-            </button>
-          ) : (
-            unlisted.length > 0 && (
-              <button
-                className="link"
-                onClick={() => {
-                  setLimit(Infinity);
-                  setToUnlisted((n) => n + 1);
-                }}
-              >
-                {count(unlisted.length, 'name', 'names')} in the chronology {unlisted.length === 1 ? 'is' : 'are'} not
-                listed yet
-              </button>
-            )
-          )}
-        </p>
-      </div>
+        }
+        action={!adding && addButton}
+        count={
+          <>
+            {filtered
+              ? `${shown.length} of ${count(people.length, 'entry', 'entries')}`
+              : people.length === 0
+                ? 'No one in the who’s who yet'
+                : `${count(persons, 'person', 'people')} · ${count(orgs, 'organization', 'organizations')}${waiting > 0 && status === 'open' ? ` · ${waiting} proposed` : ''}`}
+            {unlisted.length > 0 && (
+              <>
+                {' · '}
+                {filtered ? (
+                  `${unlistedShown.length} of ${count(unlisted.length, 'name', 'names')} from the chronology`
+                ) : (
+                  <button
+                    className="link"
+                    onClick={() => {
+                      setLimit(Infinity);
+                      setToUnlisted((n) => n + 1);
+                    }}
+                  >
+                    {count(unlisted.length, 'name', 'names')} from the chronology to add
+                  </button>
+                )}
+              </>
+            )}
+            {filtered && (
+              <>
+                {' · '}
+                <button className="link" onClick={clearFilters}>
+                  Clear filters
+                </button>
+              </>
+            )}
+          </>
+        }
+        panel={
+          <>
+            {advanced && (
+              <div className="filter-panel two" id="people-filters" role="group" aria-label="More filters">
+                <fieldset>
+                  <legend>Kind</legend>
+                  <Picker className="fit" aria-label="Kind" value={kind} onChange={(v) => setKind(v as typeof kind)}>
+                    <option value="">People and organizations</option>
+                    <option value="person">Only people</option>
+                    <option value="organization">Only organizations</option>
+                  </Picker>
+                </fieldset>
+                <fieldset>
+                  <legend>Status</legend>
+                  <Picker
+                    className="fit"
+                    aria-label="Status"
+                    value={status}
+                    onChange={(v) => setStatus(v as typeof status)}
+                  >
+                    <option value="open">Proposed and confirmed</option>
+                    <option value="proposed">Only proposed ({proposed})</option>
+                    <option value="confirmed">Only confirmed</option>
+                    <option value="rejected">Only rejected ({rejected})</option>
+                    <option value="all">Everyone</option>
+                  </Picker>
+                </fieldset>
+              </div>
+            )}
+          </>
+        }
+      />
       <div ref={scroller} className="scroll tab-scroll stack">
+        {filtered && shown.length === 0 && unlistedShown.length === 0 && (
+          <div className="filter-none">No one matches these filters.</div>
+        )}
         {form}
         {groups.map((g) => (
           <section key={g.kind} className="chron-section" aria-label={g.kind === 'person' ? 'People' : 'Organizations'}>
@@ -466,9 +486,7 @@ export function Led({ lead, children }: { lead?: ReactNode; children: ReactNode 
   if (!lead) return <>{children}</>;
   return (
     <div className="tab-frame">
-      <div className="tab-bar">
-        <div className="filter-bar">{lead}</div>
-      </div>
+      <TabBar lead={lead} />
       <div className="scroll tab-scroll">{children}</div>
     </div>
   );

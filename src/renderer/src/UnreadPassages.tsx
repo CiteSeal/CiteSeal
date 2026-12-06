@@ -37,7 +37,10 @@ export function UnreadPassages({
   openDocument,
   openSession,
   changed,
+  pendingOnly,
 }: {
+  /** Shown only while passages wait to be read: the word that all were read since is said on one tab, not two. */
+  pendingOnly?: boolean;
   ctx: Ctx;
   project: Project;
   readOnly: boolean;
@@ -93,6 +96,7 @@ export function UnreadPassages({
     .join(',');
   // Put away once all was read: shown again only when a provider has refused something since.
   if (pending.length === 0 && dismissed !== null && dismissed === seen) return null;
+  if (pendingOnly && pending.length === 0) return null;
   const dismiss = () => {
     remember(dismissKey, seen);
     setDismissed(seen);

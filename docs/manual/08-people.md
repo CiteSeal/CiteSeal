@@ -14,7 +14,9 @@ things are done here:
   who wrote to whom in the project's email and WhatsApp chats.
 
 That row, with **Who's who** and **Who wrote to whom**, the filter and **Add someone**, stays at the top while the list
-scrolls.
+scrolls, and the words in the filter stay when you switch between the two views. The line under it counts the people
+and organizations listed and links to the names the chronology uses that are not listed yet ("401 names from the
+chronology to add").
 
 ![Who's who: each person with their role, other names and quote, and beside them the facts of the chronology that name them](../screens/people.png)
 

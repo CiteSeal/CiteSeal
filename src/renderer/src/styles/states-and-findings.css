@@ -341,3 +341,8 @@ tr.bad-row td {
   grid-template-columns: 240px 1fr;
   height: 100%;
 }
+
+/* A long finding title wraps into lines of even length, not a full line and a stray word. */
+.finding h2 {
+  text-wrap: balance;
+}

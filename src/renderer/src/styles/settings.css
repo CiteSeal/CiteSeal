@@ -321,13 +321,20 @@
    when they are few; in a window too short for the box, the whole tab scrolls instead. */
 .rt-main {
   min-width: 0;
+}
+.rt-body {
+  flex: 1;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 24px 20px;
   overflow-y: auto;
 }
-.rt-main > * {
+.rt-body > * {
   flex: none;
 }
-.rt-main > .rt-scroll {
+.rt-body > .rt-scroll {
   flex: 0 1 auto;
   min-height: 0;
   overflow: auto;
@@ -336,7 +343,7 @@
   overscroll-behavior: contain;
 }
 /* A table of more than a few rows keeps room for some of them however much is above it. */
-.rt-main > .rt-scroll:has(tbody > tr:nth-child(4)) {
+.rt-body > .rt-scroll:has(tbody > tr:nth-child(4)) {
   min-height: min(260px, 50vh);
 }
 .rt-scroll .rt-grid {
@@ -734,21 +741,6 @@
 }
 .rt-starters p.muted {
   margin: 0;
-}
-/* A table with no answers yet: the next step, in the accent's paper, above the table it is about. */
-.rt-next {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px 16px;
-  padding: 12px 14px;
-  border: 1px solid var(--quote-line);
-  border-radius: var(--r-md);
-  background: var(--quote);
-}
-.rt-next > div:first-child {
-  flex: 1 1 360px;
 }
 .xc-unread summary {
   cursor: pointer;

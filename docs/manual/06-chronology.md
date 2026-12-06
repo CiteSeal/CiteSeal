@@ -47,8 +47,9 @@ missing.
 ## Checking the facts
 
 Each fact has **Confirm**, **Reject** and **Reopen**, as a finding has, and who decided and when is
-recorded. **Confirm all proposed…** confirms every proposed fact the list shows (with a filter on, it says how many,
-and confirms only those). It asks first: each fact is recorded as confirmed by you, and the audit log names each one
+recorded. **Confirm 685 proposed facts…**, in the **⋯** menu beside **Add a fact**, confirms every proposed fact the
+list shows (the number is how many that is; with a filter on, only those). It is kept in the menu, apart from the
+everyday buttons, because it decides many facts at once. It asks first: each fact is recorded as confirmed by you, and the audit log names each one
 and notes they were confirmed together, so use it only for facts whose passages you have read. **Undo**, on the line
 under the filters, puts that batch back to proposed right afterward. Click a document's name under a quote to open
 it at that page. Rejected facts are hidden. The status menu under **Filters** shows only the proposed facts (those
@@ -97,7 +98,7 @@ look, for a person to read and decide.
   the same, leaving dates and numbers aside) but whose dates do not overlap ("Dated apart"), or whose dates overlap but
   whose amounts differ ("Different figures: 4500 and 5000"). They may be two events, or the documents may disagree.
   Press the line to list the pairs; **Show** scrolls to each fact. Rejected facts are left out.
-- **Documents referred to but not in the project.** Press **Look for documents referred to but not in the project**
+- **Documents referred to but not in the project.** Press **Find documents referred to but missing**
   and the app reads the documents the project has read so far for file names ("Invoice 2023-114.pdf") and for
   exhibits, annexes, appendices, schedules and attachments by their number or letter ("Exhibit 12", "Annex B"), and
   lists those no file in the project's folders is named for, opened or not, with where each is mentioned. An email's
@@ -142,7 +143,7 @@ proposed, so that someone confirms it as it now reads; one you wrote yourself st
 
 ## Exporting the chronology
 
-Press **Export…** on the Chronology tab and choose:
+Choose **Export…** from the **⋯** menu beside **Add a fact** and choose:
 
 - **PDF**, to read and hand over: each fact in date order with its quotes, their documents and fingerprints, who
   recorded it and who confirmed it, the lines marking long stretches with nothing on record, and the rejected facts at

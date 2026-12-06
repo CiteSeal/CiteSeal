@@ -49,17 +49,17 @@ describe('the findings filter', () => {
       ],
     });
     render(<FindingsTab ctx={ctx} project={project} readOnly={false} openDocument={() => {}} focus={null} />);
-    await screen.findByText('2 findings wait for a decision');
+    await screen.findByText(/2 findings · 2 wait for a decision/);
     const box = screen.getByRole('searchbox', { name: 'Filter the findings by their words' });
 
     fireEvent.change(box, { target: { value: 'appointed police' } });
     await waitFor(() => expect(screen.queryByText('The golf cart was supplied by the investigators')).toBeNull());
     expect(screen.getByText('Miranda warning given late')).toBeTruthy();
-    expect(screen.getByText(/1 of 2 findings/)).toBeTruthy();
+    expect(screen.getByText(/1 of 2 findings · 2 wait for a decision/)).toBeTruthy();
 
     fireEvent.change(box, { target: { value: 'nowhere' } });
-    await screen.findByText(/No finding has all of those words/);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Clear filter' })[0]);
+    await screen.findByText(/No finding matches these filters/);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Clear filters' })[0]);
     await screen.findByText('The golf cart was supplied by the investigators');
     expect(screen.getByText('Miranda warning given late')).toBeTruthy();
   });
@@ -102,11 +102,11 @@ describe('the who’s who filter', () => {
     const names = () => [...document.querySelectorAll('.unlisted-name')].map((el) => el.textContent);
     await waitFor(() => expect(names()).toHaveLength(4));
     // The People tab's choice of view sits in the row of filters.
-    expect(document.querySelector('.tab-bar .filter-bar')?.textContent).toContain('the view switch');
+    expect(document.querySelector('.tab-bar-lead')?.textContent).toContain('the view switch');
 
     fireEvent.change(screen.getByRole('searchbox', { name: "Filter who's who" }), { target: { value: 'steven' } });
     await waitFor(() => expect(names()).toEqual(['Steven Avery', 'Steven Schmitz']));
     expect(screen.getByText('2 of 4')).toBeTruthy();
-    expect(screen.getByText(/No one listed matches these filters; 2 names not listed yet do/)).toBeTruthy();
+    expect(screen.getByText(/0 of 0 entries · 2 of 4 names from the chronology/)).toBeTruthy();
   });
 });

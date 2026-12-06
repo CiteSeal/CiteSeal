@@ -18,10 +18,11 @@
 .segmented button + button {
   border-left: 1px solid var(--line);
 }
+/* The choice is marked by its fill and ink, not by weight: a bolder word is wider, and the control would shift under
+   the pointer as the choice moves. */
 .segmented button.active {
   background: var(--accent-soft);
   color: var(--accent);
-  font-weight: 600;
 }
 .row.wrap {
   flex-wrap: wrap;

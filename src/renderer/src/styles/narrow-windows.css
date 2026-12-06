@@ -79,9 +79,6 @@
   .chat-head {
     padding-block: 8px;
   }
-  .files-bar {
-    flex-wrap: wrap;
-  }
   /* A document: its details open over the page rather than beside it. */
   .viewer-title {
     flex-basis: calc(100% - 56px);

@@ -82,7 +82,7 @@ export function ChronologyLeads(props: {
                   'documents referred to are not in the project',
                 )
               : 'Every document referred to is in the project'
-            : 'Look for documents referred to but not in the project'}{' '}
+            : 'Find documents referred to but missing'}{' '}
           <FoldMark open={open === 'missing'} />
         </button>
       </div>

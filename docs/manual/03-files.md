@@ -55,8 +55,10 @@ example "136 files · 100 text copies" (see [Text copies in your folders](#text-
   twice.
 - **Narrowing:** use the filter box (it matches name, title, category or tag), the **Tags** menu (files with any, or
   all, of the chosen tags), or **Filters** (categories, a range of dates written, and whether a file is labeled, has a
-  date or has tags). A date range leaves out files with no date. The filters share a line with the view buttons and a
-  count of files shown; **Clear filters** shows them all.
+  date or has tags). A date range leaves out files with no date. The filters share a line with the view buttons; the
+  count of files shown is on the line under them, with **Clear filters** to show them all.
+- **Scrolling:** the table scrolls in a box of its own, with its column names kept at the top of the box. In a narrow
+  window its columns scroll sideways inside the box.
 - A note above the list names any folder this computer cannot read (no account connected for it). Very large projects
   list the first 5,000 files.
 
@@ -88,7 +90,7 @@ The **Timeline** view shows documents in the order they were **written**, by the
 the file was created or copied. Each date says where it came from. It is drawn as the chronology is: one line of time,
 each year a heading with how many documents it has, kept at the top while its documents scroll under it, and a day
 said once for the documents that share it. **Filter by file name**, on the bar beside the view buttons, keeps only the
-documents whose file name has every word you type, in any order and without regard to capitals; beside it is how many
+documents whose file name has every word you type, in any order and without regard to capitals; under it is how many
 of the dated documents are shown, and how many labeled files have no date yet. The events the documents describe go in
 the [chronology](06-chronology.md).
 

@@ -223,6 +223,10 @@ h2.display {
      there reads as continuing, not as its whole name. A bar that fits has no scroll timeline and no fade. */
   mask-image: linear-gradient(to right, #000 calc(100% - var(--tabs-fade, 0px)), transparent);
   animation: tabs-fade linear both;
+}
+/* In a rule of its own, so the build's minifier cannot fold it into the shorthand above (which the browser would
+   then refuse whole, leaving no fade). */
+.tabs[role='tablist'] {
   animation-timeline: scroll(self x);
 }
 @property --tabs-fade {

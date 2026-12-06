@@ -1,3 +1,4 @@
+import { TabBar } from './TabBar';
 import { useCallback, useEffect, useState } from 'react';
 import { type EvidenceRecord, type Project, type TriageReport } from '../../shared/types';
 import { api, onAgentEvent, onProjectChanged } from './api';
@@ -236,13 +237,19 @@ export function CrossChecksTab({
       </Empty>
     );
   }
-  const head = (
-    <div className="row between">
-      <span className={`xc-when${justRan && !busy ? ' fresh' : ''}`}>
-        {report && !busy && (
-          <>
-            <SealCheck size={16} pressed={justRan} />
-            {justRan ? 'Checked just now' : `Checked ${fmtDate(report.checkedAt)}`}
+  const status = (
+    <span className={`xc-when${justRan && !busy ? ' fresh' : ''}`}>
+      {report && !busy && (
+        <>
+          <SealCheck size={16} pressed={justRan} />
+          <span>
+            {justRan ? (
+              'Checked just now'
+            ) : (
+              <>
+                Checked <span className="nowrap">{fmtDate(report.checkedAt)}</span>
+              </>
+            )}
             {report.checkedBy && report.checkedBy !== ctx.state.workspace.currentMemberId
               ? ` by ${ctx.state.workspace.members.find((m) => m.id === report.checkedBy)?.name ?? 'a teammate'}`
               : ''}
@@ -254,24 +261,25 @@ export function CrossChecksTab({
                 ? `, ${report.skipped.length + (report.fetched?.failed.length ?? 0)} could not be read`
                 : ''}
             </span>
-          </>
-        )}
-      </span>
-      <button
-        className="primary"
-        disabled={busy}
-        onClick={() => void run()}
-        title={
-          cloud
-            ? 'Downloads and reads the files that are new or changed, then checks them all again'
-            : 'Reads the files that are new or changed, then checks them all again'
-        }
-      >
-        <Busy on={busy} label="Checking…">
-          Check again
-        </Busy>
-      </button>
-    </div>
+          </span>
+        </>
+      )}
+    </span>
+  );
+  const again = (
+    <button
+      disabled={busy}
+      onClick={() => void run()}
+      title={
+        cloud
+          ? 'Downloads and reads the files that are new or changed, then checks them all again'
+          : 'Reads the files that are new or changed, then checks them all again'
+      }
+    >
+      <Busy on={busy} label="Checking…">
+        Check again
+      </Busy>
+    </button>
   );
   /** Files the check could not download or read, and folders it could not reach: said, not left out silently. */
   const unread = report?.fetched &&
@@ -327,25 +335,30 @@ export function CrossChecksTab({
   const flags = allFlags ? report.flags : report.flags.slice(0, FLAGS_SHOWN);
   return (
     <div className="tab-frame">
-      <div className="tab-bar">
-        {head}
-        {!nothing && !busy && (
-          <nav className={`xc-piles${justRan ? ' fresh' : ''}`} aria-label="What the check found">
-            {piles.map((p, i) => (
-              <button
-                key={p.id}
-                className={`xc-pile ${p.id}${p.n ? '' : ' empty'}`}
-                disabled={!p.n}
-                style={{ ['--i' as string]: i }}
-                onClick={() => go(p.id)}
-              >
-                <span className="xc-pile-n">{p.n}</span>
-                <span className="xc-pile-label">{p.label}</span>
-              </button>
-            ))}
-          </nav>
-        )}
-      </div>
+      <TabBar
+        lead={status}
+        action={again}
+        panel={
+          <>
+            {!nothing && !busy && (
+              <nav className={`xc-piles${justRan ? ' fresh' : ''}`} aria-label="What the check found">
+                {piles.map((p, i) => (
+                  <button
+                    key={p.id}
+                    className={`xc-pile ${p.id}${p.n ? '' : ' empty'}`}
+                    disabled={!p.n}
+                    style={{ ['--i' as string]: i }}
+                    onClick={() => go(p.id)}
+                  >
+                    <span className="xc-pile-n">{p.n}</span>
+                    <span className="xc-pile-label">{p.label}</span>
+                  </button>
+                ))}
+              </nav>
+            )}
+          </>
+        }
+      />
       <div className={`scroll tab-scroll stack${justRan ? ' xc-fresh' : ''}`}>
         {checking}
         {unread}

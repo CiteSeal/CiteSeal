@@ -197,6 +197,15 @@
   align-items: center;
   gap: 6px;
   min-width: 0;
+  /* The file's name stays at the top of its card while its highlights scroll under it, so a quote never loses where
+     it is from. It covers the card's top padding as it goes. */
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: -14px -16px 0;
+  padding: 14px 16px 8px;
+  background: var(--panel);
+  border-radius: var(--radius) var(--radius) 0 0;
 }
 .hl-doc-name {
   min-width: 0;

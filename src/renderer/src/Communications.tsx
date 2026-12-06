@@ -3,6 +3,7 @@ import type { Communications, MailMessage, MailParty, Person, Project } from '..
 import { api } from './api';
 import type { Ctx } from './App';
 import { Led, PeopleTab } from './ProjectPeople';
+import { FilterBox, Tally, TabBar } from './TabBar';
 import { Picker } from './Picker';
 import { FoldMark, count, Empty, Icon, Loading, Segmented } from './ui';
 import { useLoader } from './useLoader';
@@ -14,6 +15,7 @@ import { initials } from './ViewerEmail';
  */
 export function PeopleViews(props: ComponentProps<typeof PeopleTab>) {
   const [view, setView] = useState<'who' | 'mail'>('who');
+  const [words, setWords] = useState('');
   // The choice of view leads the row of filters of whichever view is shown, so the two share one line at the top.
   const lead = (
     <Segmented
@@ -27,7 +29,7 @@ export function PeopleViews(props: ComponentProps<typeof PeopleTab>) {
     />
   );
   return view === 'who' ? (
-    <PeopleTab {...props} lead={lead} />
+    <PeopleTab {...props} lead={lead} words={words} onWords={setWords} />
   ) : (
     <CommunicationsView
       ctx={props.ctx}
@@ -35,6 +37,8 @@ export function PeopleViews(props: ComponentProps<typeof PeopleTab>) {
       readOnly={props.readOnly}
       openDocument={props.openDocument}
       lead={lead}
+      words={words}
+      onWords={setWords}
     />
   );
 }
@@ -251,7 +255,12 @@ export function CommunicationsView({
   readOnly,
   openDocument,
   lead,
+  words: sharedWords,
+  onWords,
 }: {
+  /** The filter's words, kept by the People tab so they stay when its view changes. */
+  words?: string;
+  onWords?(words: string): void;
   ctx: Ctx;
   project: Project;
   readOnly: boolean;
@@ -275,7 +284,9 @@ export function CommunicationsView({
     return n;
   }, [data]);
   const [by, setBy] = useState<'people' | 'conversations'>('people');
-  const [words, setWords] = useState('');
+  const [ownWords, setOwnWords] = useState('');
+  const words = sharedWords ?? ownWords;
+  const setWords = onWords ?? setOwnWords;
   const [open, setOpen] = useState<string | null>(null);
 
   const index = useMemo(() => {
@@ -380,9 +391,17 @@ export function CommunicationsView({
 
   return (
     <div className="tab-frame mail-view">
-      <div className="tab-bar">
-        <div className="filter-bar">
-          {lead}
+      <TabBar
+        lead={lead}
+        search={
+          <FilterBox
+            label={by === 'people' ? 'Filter the people' : 'Filter the conversations'}
+            placeholder={by === 'people' ? 'Filter by name or address' : 'Filter by subject, name or address'}
+            value={words}
+            onChange={setWords}
+          />
+        }
+        facets={
           <Segmented
             label="Group by"
             options={[
@@ -392,26 +411,27 @@ export function CommunicationsView({
             value={by}
             onChange={setBy}
           />
-          <div className="filter-search">
-            <Icon name="search" />
-            <input
-              type="search"
-              aria-label={by === 'people' ? 'Filter the people' : 'Filter the conversations'}
-              placeholder={by === 'people' ? 'Filter by name or address' : 'Filter by subject, name or address'}
-              value={words}
-              onChange={(e) => setWords(e.target.value)}
+        }
+        count={
+          q ? (
+            <Tally
+              shown={by === 'people' ? links.length : conversations.length}
+              total={by === 'people' ? data.links.length : data.conversations.length}
+              unit={by === 'people' ? ['pair', 'pairs'] : ['conversation', 'conversations']}
+              filtered
+              onClear={() => setWords('')}
             />
-          </div>
-        </div>
-        <p className="muted small">
-          {count(data.messages.length, 'message', 'messages')} in {count(data.documents, 'document', 'documents')},
-          between {data.parties.length} people and addresses, in{' '}
-          {count(data.conversations.length, 'conversation', 'conversations')}
-          {repeated > 0 && `; ${repeated} found in more than one place, counted once`}. A message quoted or forwarded in
-          another is counted as that email gives it.
-        </p>
-      </div>
+          ) : (
+            `${count(data.messages.length, 'message', 'messages')} · ${count(data.documents, 'document', 'documents')} · ${count(data.parties.length, 'person or address', 'people and addresses')} · ${count(data.conversations.length, 'conversation', 'conversations')}`
+          )
+        }
+      />
       <div className="scroll tab-scroll stack">
+        <p className="muted small mail-note">
+          {repeated > 0 &&
+            `${count(repeated, 'message was', 'messages were')} found in more than one place and counted once. `}
+          A message quoted or forwarded in another is counted as that email gives it.
+        </p>
         {by === 'people' && (unmatched.length > 0 || matched) && (
           <section className="card mail-unmatched" aria-label="Not in the who's who">
             <button
@@ -514,9 +534,9 @@ export function CommunicationsView({
             })}
             {links.length === 0 && (
               <li className="filter-none">
-                No one matches this filter.{' '}
+                No one matches these filters.{' '}
                 <button className="link" onClick={() => setWords('')}>
-                  Clear filter
+                  Clear filters
                 </button>
               </li>
             )}
@@ -571,9 +591,9 @@ export function CommunicationsView({
             })}
             {conversations.length === 0 && (
               <li className="filter-none">
-                No conversation matches this filter.{' '}
+                No conversation matches these filters.{' '}
                 <button className="link" onClick={() => setWords('')}>
-                  Clear filter
+                  Clear filters
                 </button>
               </li>
             )}

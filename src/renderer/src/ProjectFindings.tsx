@@ -13,7 +13,6 @@ import {
   enterSaves,
   Busy,
   CopyLink,
-  count,
   Empty,
   errorText,
   Field,
@@ -30,6 +29,7 @@ import { SecondCheckDialog, SecondCheckResult } from './SecondCheck';
 import { Picker } from './Picker';
 import { Overflow } from './Overflow';
 import { FindingBox } from './ViewerPanel';
+import { FilterBox, Tally, TabBar } from './TabBar';
 
 // The Findings tab, and the form a person writes a finding in.
 
@@ -139,32 +139,26 @@ export function FindingsTab({
   return (
     <div className="tab-frame">
       {!adding && (
-        <div className="tab-bar">
-          <div className="filter-bar findings-bar">
-            <div className="filter-search">
-              <Icon name="search" />
-              <input
-                type="search"
-                aria-label="Filter the findings by their words"
-                placeholder="Filter by words in a finding or its quotes"
-                value={words}
-                onChange={(e) => setWords(e.target.value)}
-              />
-            </div>
-            <span className="grow" />
-            {addButton}
-          </div>
-          {tests.length > 0 ? (
-            <p className="filter-tally muted small findings-tally" aria-live="polite">
-              {shown.length} of {count(findings.length, 'finding', 'findings')} ·{' '}
-              <button className="link" onClick={() => setWords('')}>
-                Clear filter
-              </button>
-            </p>
-          ) : (
-            <FindingsLedger findings={findings} justSealed={sealed !== null} />
-          )}
-        </div>
+        <TabBar
+          search={
+            <FilterBox
+              label="Filter the findings by their words"
+              placeholder="Filter by words in a finding or its quotes"
+              value={words}
+              onChange={setWords}
+            />
+          }
+          action={addButton}
+          count={
+            <FindingsLedger
+              findings={findings}
+              shown={shown.length}
+              filtered={tests.length > 0}
+              onClear={() => setWords('')}
+              justSealed={sealed !== null}
+            />
+          }
+        />
       )}
       <div className="scroll tab-scroll stack">
         {openSession && (
@@ -226,9 +220,9 @@ export function FindingsTab({
         ) : (
           shown.length === 0 && (
             <div className="filter-none">
-              No finding has all of those words.{' '}
+              No finding matches these filters.{' '}
               <button className="link" onClick={() => setWords('')}>
-                Clear filter
+                Clear filters
               </button>
             </div>
           )
@@ -354,19 +348,36 @@ export function FindingsTab({
  * Where the review stands: how many findings still wait for a person, or, once none do, the
  * seal on the whole list. It is pressed only when the last decision is made here, not on every visit.
  */
-function FindingsLedger({ findings, justSealed }: { findings: Finding[]; justSealed: boolean }) {
+function FindingsLedger({
+  findings,
+  shown,
+  filtered,
+  onClear,
+  justSealed,
+}: {
+  findings: Finding[];
+  shown: number;
+  filtered: boolean;
+  onClear(): void;
+  justSealed: boolean;
+}) {
   const of = (s: Finding['status']) => findings.filter((f) => f.status === s).length;
   const proposed = of('proposed');
-  if (proposed > 0)
+  if (proposed > 0 || filtered)
     return (
-      <p className="findings-ledger muted" aria-live="polite">
-        {count(proposed, 'finding waits', 'findings wait')} for a decision
-      </p>
+      <Tally
+        shown={shown}
+        total={findings.length}
+        unit={['finding', 'findings']}
+        filtered={filtered}
+        onClear={onClear}
+        more={proposed > 0 ? `${proposed} ${proposed === 1 ? 'waits' : 'wait'} for a decision` : undefined}
+      />
     );
   const confirmed = of('confirmed');
   const rejected = of('rejected');
   return (
-    <p className={`findings-ledger done${justSealed ? ' fresh' : ''}`} aria-live="polite">
+    <span className={`findings-ledger done${justSealed ? ' fresh' : ''}`}>
       <SealCheck size={18} pressed={justSealed} />
       <span>
         Every finding has a decision
@@ -375,7 +386,7 @@ function FindingsLedger({ findings, justSealed }: { findings: Finding[]; justSea
           · {confirmed} confirmed{rejected > 0 && `, ${rejected} rejected`}
         </span>
       </span>
-    </p>
+    </span>
   );
 }
 

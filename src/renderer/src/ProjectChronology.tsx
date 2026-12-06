@@ -3,6 +3,7 @@ import { Fragment, useDeferredValue, useEffect, useMemo, useRef, useState } from
 import { withdrawnByAssistant } from '../../shared/assistantChanges';
 import { ChronologyLeads } from './ChronologyLeads';
 import { UnreadPassages } from './UnreadPassages';
+import { FilterBox, TabBar } from './TabBar';
 import { chronologyGaps, factDateBounds, factDateLabel, factWhenAfter, gapLength } from '../../shared/chronology';
 import { nameIndex, nameKey } from '../../shared/people';
 import type { EvidenceRecord, Fact, Person, Project } from '../../shared/types';
@@ -343,18 +344,16 @@ export function ChronologyTab({
 
   return (
     <div className="tab-frame chronology">
-      <div className="tab-bar">
-        <div className="filter-bar">
-          <div className="filter-search">
-            <Icon name="search" />
-            <input
-              type="search"
-              aria-label="Filter the chronology"
-              placeholder="Filter by words, people or issues"
-              value={words}
-              onChange={(e) => setWords(e.target.value)}
-            />
-          </div>
+      <TabBar
+        search={
+          <FilterBox
+            label="Filter the chronology"
+            placeholder="Filter by words, people or issues"
+            value={words}
+            onChange={setWords}
+          />
+        }
+        facets={
           <button
             className={`filter-toggle${advanced ? ' open' : ''}${narrowed ? ' set' : ''}`}
             aria-expanded={advanced}
@@ -363,90 +362,32 @@ export function ChronologyTab({
           >
             <Icon name="sliders" /> Filters{narrowed > 0 && <span className="filter-count">{narrowed}</span>}
           </button>
-          <span className="grow" />
-          <div className="row-actions">
-            {!readOnly && waiting > 0 && (
-              <button onClick={() => setConfirmingAll(true)}>
-                <Icon name="check" size={14} /> {filtered ? `Confirm ${waiting} proposed…` : 'Confirm all proposed…'}
-              </button>
-            )}
-            <button onClick={() => setExporting(true)}>Export…</button>
-            {!adding && addButton}
-          </div>
-        </div>
-        {advanced && (
-          <div className="filter-panel" id="chron-filters" role="group" aria-label="More filters">
-            <fieldset>
-              <legend>Who and what</legend>
-              <Picker className="fit" aria-label="Person" value={person} onChange={(v) => setPerson(v)}>
-                <option value="">All people</option>
-                {people.map((p) => (
-                  <option key={p} value={p}>
-                    {p}
-                  </option>
-                ))}
-              </Picker>
-              <Picker className="fit" aria-label="Issue" value={issue} onChange={(v) => setIssue(v)}>
-                <option value="">All issues</option>
-                {issues.map((i) => (
-                  <option key={i} value={i}>
-                    {i}
-                  </option>
-                ))}
-              </Picker>
-            </fieldset>
-            <fieldset>
-              <legend>When</legend>
-              <div className="row date-range">
-                <label>
-                  <span className="muted small">From</span>
-                  <input type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} />
-                </label>
-                <label>
-                  <span className="muted small">To</span>
-                  <input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />
-                </label>
-              </div>
-              <span className="muted small">A fact counts when any part of its date falls in the range.</span>
-            </fieldset>
-            <fieldset>
-              <legend>Status</legend>
-              <Picker
-                className="fit"
-                aria-label="Status"
-                value={status}
-                onChange={(v) => setStatus(v as typeof status)}
-              >
-                <option value="open">Proposed and confirmed</option>
-                <option value="proposed">Only proposed ({proposed})</option>
-                <option value="confirmed">Only confirmed</option>
-                <option value="rejected">Only rejected ({rejected})</option>
-                <option value="all">Every fact</option>
-              </Picker>
-            </fieldset>
-          </div>
-        )}
-        {shown.length === 0 && (
-          <div className="filter-none">
-            No fact matches these filters.{' '}
-            <button className="link" onClick={clearFilters}>
-              Clear filters
-            </button>
-          </div>
-        )}
-        {shown.length > 0 && (
-          // How much is shown, or, filtered to a person or an issue, the span of time their facts run over.
-          <p className="chron-span" aria-live="polite">
+        }
+        action={!adding && addButton}
+        menuLabel="More for the chronology"
+        menu={[
+          { label: 'Export…', icon: 'file', onSelect: () => setExporting(true) },
+          !readOnly &&
+            waiting > 0 && {
+              label: `Confirm ${count(waiting, 'proposed fact', 'proposed facts')}…`,
+              icon: 'check',
+              apart: true,
+              hint: filtered ? 'The proposed facts the filters show' : 'Every proposed fact in the chronology',
+              onSelect: () => setConfirmingAll(true),
+            },
+        ]}
+        // How much is shown, or, filtered to a person or an issue, the span of time their facts run over.
+        count={
+          <>
             {span ??
               `${
                 filtered
-                  ? `${shown.length} of ${count(facts.length, 'fact', 'facts')}`
+                  ? `${shown.length.toLocaleString()} of ${count(facts.length, 'fact', 'facts')}`
                   : count(facts.length - rejected, 'fact', 'facts')
-              }${waiting > 0 && status === 'open' ? `, ${waiting} of them proposed` : ''}.`}
-
+              }${waiting > 0 && status === 'open' ? ` · ${waiting.toLocaleString()} proposed` : ''}`}
             {batch.length > 0 && (
               <>
-                {' '}
+                {' · '}
                 {count(batch.length, 'fact', 'facts')} confirmed just now.{' '}
                 <button
                   className="link"
@@ -464,16 +405,73 @@ export function ChronologyTab({
             )}
             {filtered && (
               <>
-                {' '}
+                {' · '}
                 <button className="link" onClick={clearFilters}>
                   Clear filters
                 </button>
               </>
             )}
-          </p>
-        )}
-      </div>
+          </>
+        }
+        panel={
+          <>
+            {advanced && (
+              <div className="filter-panel" id="chron-filters" role="group" aria-label="More filters">
+                <fieldset>
+                  <legend>Who and what</legend>
+                  <Picker className="fit" aria-label="Person" value={person} onChange={(v) => setPerson(v)}>
+                    <option value="">All people</option>
+                    {people.map((p) => (
+                      <option key={p} value={p}>
+                        {p}
+                      </option>
+                    ))}
+                  </Picker>
+                  <Picker className="fit" aria-label="Issue" value={issue} onChange={(v) => setIssue(v)}>
+                    <option value="">All issues</option>
+                    {issues.map((i) => (
+                      <option key={i} value={i}>
+                        {i}
+                      </option>
+                    ))}
+                  </Picker>
+                </fieldset>
+                <fieldset>
+                  <legend>When</legend>
+                  <div className="row date-range">
+                    <label>
+                      <span className="muted small">From</span>
+                      <input type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} />
+                    </label>
+                    <label>
+                      <span className="muted small">To</span>
+                      <input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />
+                    </label>
+                  </div>
+                  <span className="muted small">A fact counts when any part of its date falls in the range.</span>
+                </fieldset>
+                <fieldset>
+                  <legend>Status</legend>
+                  <Picker
+                    className="fit"
+                    aria-label="Status"
+                    value={status}
+                    onChange={(v) => setStatus(v as typeof status)}
+                  >
+                    <option value="open">Proposed and confirmed</option>
+                    <option value="proposed">Only proposed ({proposed})</option>
+                    <option value="confirmed">Only confirmed</option>
+                    <option value="rejected">Only rejected ({rejected})</option>
+                    <option value="all">Every fact</option>
+                  </Picker>
+                </fieldset>
+              </div>
+            )}
+          </>
+        }
+      />
       <div ref={scroller} className="scroll tab-scroll stack">
+        {shown.length === 0 && <div className="filter-none">No fact matches these filters.</div>}
         {form}
         {exporting && <ExportChronology ctx={ctx} project={project} onClose={() => setExporting(false)} />}
         {confirmingAll && (
@@ -493,6 +491,7 @@ export function ChronologyTab({
         )}
         {openSession && (
           <UnreadPassages
+            pendingOnly
             ctx={ctx}
             project={project}
             readOnly={readOnly}

@@ -1,4 +1,5 @@
 import { createPortal } from 'react-dom';
+import type { BarSlots } from './TabBar';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { FileIndex, FileNote, Project } from '../../shared/types';
 import { api } from './api';
@@ -176,14 +177,15 @@ export function FileList({
   files,
   readOnly,
   reload,
-  tallySlot,
+  slots,
 }: {
   ctx: Ctx;
   project: Project;
   files: FilesProps;
   readOnly: boolean;
   reload(): void;
-  tallySlot: HTMLElement | null;
+  /** The places on the Files tab's bar where the list's filter, count and filter panel go. */
+  slots: BarSlots;
 }) {
   const { index } = files;
   const [filter, setFilter] = useState('');
@@ -479,7 +481,7 @@ export function FileList({
           {index.truncated && 'Only the first 5,000 files are listed. Use the filter, or Search, to find others.'}
         </div>
       )}
-      {tallySlot &&
+      {slots.search &&
         createPortal(
           <>
             <div className="filter-search">
@@ -492,6 +494,12 @@ export function FileList({
                 aria-label="Filter files"
               />
             </div>
+          </>,
+          slots.search,
+        )}
+      {slots.facets &&
+        createPortal(
+          <>
             <TagPicker
               tags={tags}
               chosen={more.tags}
@@ -506,115 +514,122 @@ export function FileList({
             >
               <Icon name="sliders" /> Filters{advancedOn > 0 && <span className="filter-count">{advancedOn}</span>}
             </button>
-            <span className="filter-tally muted small" aria-live="polite">
-              {needle || narrowed
-                ? `${shown.length.toLocaleString()} of ${count(all.length, 'file', 'files')}`
-                : tallied}
-              {(needle || narrowed) && (
-                <>
-                  {' '}
-                  ·{' '}
-                  <button className="link" onClick={clearAll}>
-                    Clear filters
-                  </button>
-                </>
-              )}
-            </span>
           </>,
-          tallySlot,
+          slots.facets,
         )}
-      {advanced && (
-        <div className="filter-panel" id="file-filters" role="group" aria-label="More filters">
-          <fieldset>
-            <legend>Category</legend>
-            {categoryCounts.length === 0 ? (
-              <span className="muted small">No file has a category yet.</span>
-            ) : (
-              <div className="check-grid">
-                {categoryCounts.map(([c, n]) => (
-                  <label key={c} className="check">
-                    <input
-                      type="checkbox"
-                      checked={more.categories.includes(c)}
-                      onChange={() => setMore((m) => ({ ...m, categories: toggle(m.categories, c) }))}
-                    />
-                    <span title={c}>{c}</span>
-                    <span className="check-n">{n}</span>
-                  </label>
-                ))}
+      {slots.count &&
+        createPortal(
+          <>
+            {needle || narrowed ? `${shown.length.toLocaleString()} of ${count(all.length, 'file', 'files')}` : tallied}
+            {(needle || narrowed) && (
+              <>
+                {' · '}
+                <button className="link" onClick={clearAll}>
+                  Clear filters
+                </button>
+              </>
+            )}
+          </>,
+          slots.count,
+        )}
+      {slots.panel &&
+        createPortal(
+          <>
+            {advanced && (
+              <div className="filter-panel" id="file-filters" role="group" aria-label="More filters">
+                <fieldset>
+                  <legend>Category</legend>
+                  {categoryCounts.length === 0 ? (
+                    <span className="muted small">No file has a category yet.</span>
+                  ) : (
+                    <div className="check-grid">
+                      {categoryCounts.map(([c, n]) => (
+                        <label key={c} className="check">
+                          <input
+                            type="checkbox"
+                            checked={more.categories.includes(c)}
+                            onChange={() => setMore((m) => ({ ...m, categories: toggle(m.categories, c) }))}
+                          />
+                          <span title={c}>{c}</span>
+                          <span className="check-n">{n}</span>
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                </fieldset>
+                <fieldset>
+                  <legend>Written</legend>
+                  <div className="row date-range">
+                    <label>
+                      <span className="muted small">From</span>
+                      <input
+                        type="date"
+                        value={more.from}
+                        max={more.to || undefined}
+                        onChange={(e) => setMore((m) => ({ ...m, from: e.target.value }))}
+                      />
+                    </label>
+                    <label>
+                      <span className="muted small">To</span>
+                      <input
+                        type="date"
+                        value={more.to}
+                        min={more.from || undefined}
+                        onChange={(e) => setMore((m) => ({ ...m, to: e.target.value }))}
+                      />
+                    </label>
+                  </div>
+                  <Choice
+                    name="dated"
+                    value={more.dated}
+                    onChange={(dated) => setMore((m) => ({ ...m, dated }))}
+                    options={[
+                      ['any', 'Any'],
+                      ['yes', 'Has a date'],
+                      ['no', 'No date'],
+                    ]}
+                  />
+                  {(more.from || more.to) && (
+                    <span className="muted small">Files with no date are left out while a range is set.</span>
+                  )}
+                </fieldset>
+                <fieldset>
+                  <legend>Labels</legend>
+                  <Choice
+                    name="labeled"
+                    value={more.labeled}
+                    onChange={(labeled) => setMore((m) => ({ ...m, labeled }))}
+                    options={[
+                      ['any', 'Any'],
+                      ['yes', 'Labeled'],
+                      ['no', 'Not labeled yet'],
+                    ]}
+                  />
+                  <Choice
+                    name="tagged"
+                    value={more.tagged}
+                    onChange={(tagged) => setMore((m) => ({ ...m, tagged }))}
+                    options={[
+                      ['any', 'Any'],
+                      ['yes', 'Has tags'],
+                      ['no', 'No tags'],
+                    ]}
+                  />
+                </fieldset>
+                {advancedOn > 0 && (
+                  <button
+                    className="small filter-reset"
+                    onClick={() => setMore((m) => ({ ...NO_FILTERS, tags: m.tags, everyTag: m.everyTag }))}
+                  >
+                    Reset these filters
+                  </button>
+                )}
               </div>
             )}
-          </fieldset>
-          <fieldset>
-            <legend>Written</legend>
-            <div className="row date-range">
-              <label>
-                <span className="muted small">From</span>
-                <input
-                  type="date"
-                  value={more.from}
-                  max={more.to || undefined}
-                  onChange={(e) => setMore((m) => ({ ...m, from: e.target.value }))}
-                />
-              </label>
-              <label>
-                <span className="muted small">To</span>
-                <input
-                  type="date"
-                  value={more.to}
-                  min={more.from || undefined}
-                  onChange={(e) => setMore((m) => ({ ...m, to: e.target.value }))}
-                />
-              </label>
-            </div>
-            <Choice
-              name="dated"
-              value={more.dated}
-              onChange={(dated) => setMore((m) => ({ ...m, dated }))}
-              options={[
-                ['any', 'Any'],
-                ['yes', 'Has a date'],
-                ['no', 'No date'],
-              ]}
-            />
-            {(more.from || more.to) && (
-              <span className="muted small">Files with no date are left out while a range is set.</span>
-            )}
-          </fieldset>
-          <fieldset>
-            <legend>Labels</legend>
-            <Choice
-              name="labeled"
-              value={more.labeled}
-              onChange={(labeled) => setMore((m) => ({ ...m, labeled }))}
-              options={[
-                ['any', 'Any'],
-                ['yes', 'Labeled'],
-                ['no', 'Not labeled yet'],
-              ]}
-            />
-            <Choice
-              name="tagged"
-              value={more.tagged}
-              onChange={(tagged) => setMore((m) => ({ ...m, tagged }))}
-              options={[
-                ['any', 'Any'],
-                ['yes', 'Has tags'],
-                ['no', 'No tags'],
-              ]}
-            />
-          </fieldset>
-          {advancedOn > 0 && (
-            <button
-              className="small filter-reset"
-              onClick={() => setMore((m) => ({ ...NO_FILTERS, tags: m.tags, everyTag: m.everyTag }))}
-            >
-              Reset these filters
-            </button>
-          )}
-        </div>
-      )}
-      <div className="table-scroll">
+          </>,
+          slots.panel,
+        )}
+      <div className="table-scroll files-table-box">
         <table className="files-table" ref={sort.table}>
           <thead>
             <tr>

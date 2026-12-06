@@ -1,3 +1,4 @@
+import { FilterBox, TabBar } from './TabBar';
 import { type CSSProperties, memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { FACT_DATE_HINT } from '../../shared/chronology';
 import {
@@ -25,7 +26,6 @@ import type {
 } from '../../shared/types';
 import { api, onProjectChanged } from './api';
 import type { Ctx } from './App';
-import { Overflow } from './Overflow';
 import { CitationQuote } from './ProjectFindings';
 import { ExportChoices } from './ProjectMenu';
 import { useDrawMore, useLiveEffect, useLoader } from './useLoader';
@@ -406,342 +406,361 @@ export function ReviewTablesTab({
     <div className={`rt${open ? ' with-panel' : ''}`}>
       {form}
       {exporting && <ExportTable ctx={ctx} table={table} onClose={() => setExporting(false)} />}
-      <div className="pad-lg stack rt-main">
-        <div className="rt-head">
-          <div className="rt-title">
-            {tables.length > 1 ? (
-              <Picker className="fit rt-pick" aria-label="Review table" value={table.id} onChange={(v) => setChosen(v)}>
-                {tables.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
-                  </option>
-                ))}
-              </Picker>
+      <div className="tab-frame rt-main">
+        <TabBar
+          lead={
+            <>
+              <div className="rt-title">
+                {tables.length > 1 ? (
+                  <Picker
+                    className="fit rt-pick"
+                    aria-label="Review table"
+                    value={table.id}
+                    onChange={(v) => setChosen(v)}
+                  >
+                    {tables.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name}
+                      </option>
+                    ))}
+                  </Picker>
+                ) : (
+                  <h2 className="rt-name">{table.name}</h2>
+                )}
+                {!readOnly && (
+                  <button onClick={() => setSetup('edit')}>
+                    <Icon name="pencil" size={14} /> Edit…
+                  </button>
+                )}
+              </div>
+            </>
+          }
+          search={
+            <FilterBox
+              label="Filter the documents"
+              placeholder="Filter by document name"
+              value={words}
+              onChange={setWords}
+            />
+          }
+          facets={
+            <>
+              <label className="row rt-open-only">
+                <input type="checkbox" checked={openOnly} onChange={(e) => setOpenOnly(e.target.checked)} />
+                <span>Only rows not yet confirmed</span>
+              </label>
+              {(team.length > 1 || Object.keys(table.assignments ?? {}).length > 0) && (
+                <label className="row rt-who">
+                  <span className="muted small">Rows</span>
+                  <Picker aria-label="Whose rows to show" value={who} onChange={(v) => setWho(v)}>
+                    <option value="">Everyone&rsquo;s</option>
+                    <option value="me">Given to me</option>
+                    <option value="none">Given to nobody</option>
+                    {team
+                      .filter((m) => m.id !== meId)
+                      .map((m) => (
+                        <option key={m.id} value={m.id}>
+                          Given to {m.name}
+                        </option>
+                      ))}
+                  </Picker>
+                </label>
+              )}
+            </>
+          }
+          action={
+            !readOnly &&
+            ask &&
+            (firstRun ? (
+              // Nothing answered yet: the next step is to try the questions on a few documents before running them all.
+              <>
+                {table.rows.length > 3 && (
+                  <button
+                    className="primary"
+                    onClick={() => fill(table.rows.slice(0, 3))}
+                    title="Try the questions on a few documents first. Check those answers, change a question if it misses, then fill the rest."
+                  >
+                    <Icon name="ai" size={14} /> Try on the first 3…
+                  </button>
+                )}
+                <button className={table.rows.length > 3 ? undefined : 'primary'} onClick={() => fill([])}>
+                  {table.rows.length > 3 ? `Fill all ${table.rows.length}…` : 'Fill the table…'}
+                </button>
+              </>
             ) : (
-              <h2 className="rt-name">{table.name}</h2>
-            )}
-            {!readOnly && (
-              <button onClick={() => setSetup('edit')}>
-                <Icon name="pencil" size={14} /> Edit…
-              </button>
-            )}
-          </div>
-          <div className="row-actions">
-            {!readOnly && ask && (
-              <button
-                className={firstRun ? undefined : 'primary'}
-                onClick={() => fill()}
-                title="Opens a new session with the request written in, for you to send"
-              >
+              <button onClick={() => fill()} title="Opens a new session with the request written in, for you to send">
                 <Icon name="ai" size={14} />{' '}
                 {picked.size > 0 ? `Fill ${count(picked.size, 'row', 'rows')}…` : 'Fill with the assistant…'}
               </button>
-            )}
-            {!readOnly && proposedShown.length > 0 && (
-              <button onClick={() => setConfirming(true)}>
-                <Icon name="check" size={14} />{' '}
-                {filtered ? `Confirm ${proposedShown.length} proposed…` : 'Confirm all proposed…'}
-              </button>
-            )}
-            <Overflow
-              label="More for this table"
-              items={[
-                ...(readOnly
-                  ? []
-                  : [
-                      {
-                        label: 'New table…',
-                        icon: 'plus' as const,
-                        onSelect: () => {
-                          setStarter(null);
-                          setSetup('new');
-                        },
-                      },
-                    ]),
-                { label: 'Export…', icon: 'file' as const, onSelect: () => setExporting(true) },
-              ]}
-            />
-          </div>
-        </div>
-        <div className="filter-bar">
-          <div className="filter-search">
-            <Icon name="search" />
-            <input
-              type="search"
-              aria-label="Filter the documents"
-              placeholder="Filter by document name"
-              value={words}
-              onChange={(e) => setWords(e.target.value)}
-            />
-          </div>
-          <label className="row rt-open-only">
-            <input type="checkbox" checked={openOnly} onChange={(e) => setOpenOnly(e.target.checked)} />
-            <span>Only rows not yet confirmed</span>
-          </label>
-          {(team.length > 1 || Object.keys(table.assignments ?? {}).length > 0) && (
-            <label className="row rt-who">
-              <span className="muted small">Rows</span>
-              <Picker aria-label="Whose rows to show" value={who} onChange={(v) => setWho(v)}>
-                <option value="">Everyone&rsquo;s</option>
-                <option value="me">Given to me</option>
-                <option value="none">Given to nobody</option>
-                {team
-                  .filter((m) => m.id !== meId)
-                  .map((m) => (
-                    <option key={m.id} value={m.id}>
-                      Given to {m.name}
-                    </option>
-                  ))}
-              </Picker>
-            </label>
-          )}
-        </div>
-        {confirming && (
-          <ConfirmDialog
-            tone="go"
-            title={`Confirm ${count(proposedShown.length, 'proposed answer', 'proposed answers')}?`}
-            confirm={`Confirm ${count(proposedShown.length, 'answer', 'answers')}`}
-            onConfirm={confirmShown}
-            onClose={() => setConfirming(false)}
-          >
-            <p>
-              {filtered
-                ? `Every proposed answer the filters show (${proposedShown.length})`
-                : `Every proposed answer in the table (${proposedShown.length})`}{' '}
-              will be recorded as confirmed by you, now. The audit log names each one and notes they were confirmed
-              together.
-            </p>
-            <p className="muted">
-              Confirm them only if you have read the passages they quote. You can undo this straight afterwards, or put
-              any answer back to proposed later on its own.
-            </p>
-          </ConfirmDialog>
-        )}
-        <p className={`chron-span${allSealed ? ' rt-all-sealed' : ''}`}>
-          {allSealed ? (
-            <>
-              <SealCheck size={16} pressed={sealed.length > 0} /> Every answer confirmed:{' '}
-              {count(table.rows.length, 'document', 'documents')},{' '}
-              {count(table.columns.length, 'question', 'questions')}
-            </>
-          ) : (
-            <>
-              {count(table.rows.length, 'document', 'documents')},{' '}
-              {count(table.columns.length, 'question', 'questions')}:{' '}
-              {[
-                progress.confirmed && `${progress.confirmed} confirmed`,
-                progress.proposed && `${progress.proposed} proposed`,
-                progress.rejected && `${progress.rejected} rejected`,
-                progress.changed && `${progress.changed} answering an earlier question`,
-                progress.empty && `${progress.empty} not answered`,
-              ]
-                .filter(Boolean)
-                .join(', ')}
-            </>
-          )}
-          .
-          {batch.length > 0 && (
-            <>
-              {' '}
-              {count(batch.length, 'answer', 'answers')} confirmed just now.{' '}
-              <button
-                className="link"
-                onClick={async () => {
-                  if (await ctx.act(() => api.setCellsStatus(table.id, batch, 'proposed'))) {
-                    setBatch([]);
-                    setSealed([]);
-                    void loadCells();
-                  }
-                }}
-              >
-                Undo
-              </button>
-            </>
-          )}
-          {picked.size > 0 && (
-            <>
-              {' '}
-              {count(picked.size, 'row', 'rows')} chosen.{' '}
-              {!readOnly && (
-                <label className="rt-assign">
-                  <span className="sr-only">Give the chosen rows to</span>
-                  <Picker
-                    value=""
-                    onChange={async (v) => {
-                      const to = v;
-                      if (!to) return;
-                      const ok = await ctx.act(() =>
-                        api.assignRows(table.id, [...picked], to === 'nobody' ? null : to),
-                      );
-                      if (ok) {
-                        ctx.notify(
-                          to === 'nobody'
-                            ? `${count(picked.size, 'row', 'rows')} given back to nobody.`
-                            : `${count(picked.size, 'row', 'rows')} given to ${memberLabel(to)}.`,
-                          'info',
-                        );
-                        setPicked(new Set());
-                        reloadTables();
+            ))
+          }
+          menuLabel="More for this table"
+          menu={[
+            !readOnly &&
+              proposedShown.length > 0 && {
+                label: `Confirm ${count(proposedShown.length, 'proposed answer', 'proposed answers')}…`,
+                icon: 'check',
+                hint: filtered ? 'The proposed answers the filters show' : 'Every proposed answer in the table',
+                onSelect: () => setConfirming(true),
+              },
+            !readOnly && {
+              label: 'New table…',
+              icon: 'plus',
+              apart: proposedShown.length > 0,
+              onSelect: () => {
+                setStarter(null);
+                setSetup('new');
+              },
+            },
+            { label: 'Export…', icon: 'file', onSelect: () => setExporting(true) },
+          ]}
+          count={
+            <span className={`rt-count${allSealed ? ' rt-all-sealed' : ''}`}>
+              {allSealed ? (
+                <>
+                  <SealCheck size={16} pressed={sealed.length > 0} /> Every answer confirmed:{' '}
+                  {count(table.rows.length, 'document', 'documents')},{' '}
+                  {count(table.columns.length, 'question', 'questions')}
+                </>
+              ) : (
+                <>
+                  {count(table.rows.length, 'document', 'documents')},{' '}
+                  {count(table.columns.length, 'question', 'questions')}:{' '}
+                  {[
+                    progress.confirmed && `${progress.confirmed} confirmed`,
+                    progress.proposed && `${progress.proposed} proposed`,
+                    progress.rejected && `${progress.rejected} rejected`,
+                    progress.changed && `${progress.changed} answering an earlier question`,
+                    progress.empty && `${progress.empty} not answered`,
+                  ]
+                    .filter(Boolean)
+                    .join(', ')}
+                </>
+              )}
+              {batch.length > 0 && (
+                <>
+                  {' '}
+                  {count(batch.length, 'answer', 'answers')} confirmed just now.{' '}
+                  <button
+                    className="link"
+                    onClick={async () => {
+                      if (await ctx.act(() => api.setCellsStatus(table.id, batch, 'proposed'))) {
+                        setBatch([]);
+                        setSealed([]);
+                        void loadCells();
                       }
                     }}
                   >
-                    <option value="">Give to…</option>
-                    {team.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.id === meId ? `Me (${m.name})` : m.name}
-                      </option>
-                    ))}
-                    <option value="nobody">Nobody</option>
-                  </Picker>
-                </label>
-              )}{' '}
-              <button className="link" onClick={() => setPicked(new Set())}>
-                Clear
-              </button>
-            </>
-          )}
-        </p>
-        {firstRun && (
-          // A table with no answers yet: what to do next, and the way to try the questions before running them all.
-          <div className="rt-next" role="note">
-            <div>
-              <strong>Next, fill it in.</strong>{' '}
-              {table.rows.length > 3
-                ? 'Try the questions on a few documents first. Check those answers, change a question if it misses, then fill the rest.'
-                : 'The assistant answers each cell from its document, with the passage that gives the answer, for you to check.'}
-            </div>
-            <div className="row">
-              {table.rows.length > 3 && (
-                <button className="primary" onClick={() => fill(table.rows.slice(0, 3))}>
-                  <Icon name="ai" size={14} /> Try on the first 3…
-                </button>
+                    Undo
+                  </button>
+                </>
               )}
-              <button className={table.rows.length > 3 ? undefined : 'primary'} onClick={() => fill([])}>
-                {table.rows.length > 3 ? `Fill all ${table.rows.length}…` : 'Fill the table…'}
+              {picked.size > 0 && (
+                <>
+                  {' '}
+                  {count(picked.size, 'row', 'rows')} chosen.{' '}
+                  {!readOnly && (
+                    <label className="rt-assign">
+                      <span className="sr-only">Give the chosen rows to</span>
+                      <Picker
+                        value=""
+                        onChange={async (v) => {
+                          const to = v;
+                          if (!to) return;
+                          const ok = await ctx.act(() =>
+                            api.assignRows(table.id, [...picked], to === 'nobody' ? null : to),
+                          );
+                          if (ok) {
+                            ctx.notify(
+                              to === 'nobody'
+                                ? `${count(picked.size, 'row', 'rows')} given back to nobody.`
+                                : `${count(picked.size, 'row', 'rows')} given to ${memberLabel(to)}.`,
+                              'info',
+                            );
+                            setPicked(new Set());
+                            reloadTables();
+                          }
+                        }}
+                      >
+                        <option value="">Give to…</option>
+                        {team.map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.id === meId ? `Me (${m.name})` : m.name}
+                          </option>
+                        ))}
+                        <option value="nobody">Nobody</option>
+                      </Picker>
+                    </label>
+                  )}{' '}
+                  <button className="link" onClick={() => setPicked(new Set())}>
+                    Clear
+                  </button>
+                </>
+              )}
+              {(words || openOnly) && (
+                <>
+                  {' · '}
+                  <button
+                    className="link"
+                    onClick={() => {
+                      setWords('');
+                      setOpenOnly(false);
+                    }}
+                  >
+                    Clear filters
+                  </button>
+                </>
+              )}
+            </span>
+          }
+          arrange={
+            <>
+              {progress.empty < progress.total && (
+                // Only the marks this table shows are explained.
+                <span className="rt-legends muted small">
+                  {progress.proposed > 0 && (
+                    <span className="rt-legend">
+                      <span className="rt-dot proposed" /> proposed
+                    </span>
+                  )}
+                  {progress.confirmed > 0 && (
+                    <span className="rt-legend">
+                      <SealCheck size={12} /> confirmed
+                    </span>
+                  )}
+                  {progress.rejected > 0 && (
+                    <span className="rt-legend">
+                      <span className="rt-dot rejected" /> rejected
+                    </span>
+                  )}
+                  {progress.changed > 0 && (
+                    <span className="rt-legend">
+                      <span className="rt-dot changed" /> answers an earlier wording of the question
+                    </span>
+                  )}
+                </span>
+              )}
+            </>
+          }
+        />
+        <div className="rt-body">
+          {confirming && (
+            <ConfirmDialog
+              tone="go"
+              title={`Confirm ${count(proposedShown.length, 'proposed answer', 'proposed answers')}?`}
+              confirm={`Confirm ${count(proposedShown.length, 'answer', 'answers')}`}
+              onConfirm={confirmShown}
+              onClose={() => setConfirming(false)}
+            >
+              <p>
+                {filtered
+                  ? `Every proposed answer the filters show (${proposedShown.length})`
+                  : `Every proposed answer in the table (${proposedShown.length})`}{' '}
+                will be recorded as confirmed by you, now. The audit log names each one and notes they were confirmed
+                together.
+              </p>
+              <p className="muted">
+                Confirm them only if you have read the passages they quote. You can undo this straight afterwards, or
+                put any answer back to proposed later on its own.
+              </p>
+            </ConfirmDialog>
+          )}
+          {table.rows.length === 0 ? (
+            <p className="muted">
+              This table has no documents yet. Use Edit… to choose them, or ask the assistant to open the documents and
+              add them.
+            </p>
+          ) : rows.length === 0 ? (
+            <div className="filter-none">
+              No document matches these filters.{' '}
+              <button
+                className="link"
+                onClick={() => {
+                  setWords('');
+                  setOpenOnly(false);
+                }}
+              >
+                Clear filters
               </button>
             </div>
-          </div>
-        )}
-        {table.rows.length === 0 ? (
-          <p className="muted">
-            This table has no documents yet. Use Edit… to choose them, or ask the assistant to open the documents and
-            add them.
-          </p>
-        ) : rows.length === 0 ? (
-          <div className="filter-none">
-            No document matches these filters.{' '}
-            <button
-              className="link"
-              onClick={() => {
-                setWords('');
-                setOpenOnly(false);
-              }}
-            >
-              Clear filters
-            </button>
-          </div>
-        ) : (
-          <div ref={scroller} className="table-scroll rt-scroll">
-            <table className="rt-grid">
-              <thead>
-                <tr>
-                  <th className="rt-doc-head" scope="col">
-                    {!readOnly && (
-                      <input
-                        type="checkbox"
-                        aria-label={allPicked ? 'Choose no rows' : 'Choose every row shown'}
-                        checked={allPicked}
-                        onChange={() => setPicked(allPicked ? new Set() : new Set(rows.map((r) => r.key)))}
-                      />
-                    )}
-                    Document
-                  </th>
-                  {table.columns.map((c) => (
-                    <th
-                      key={c.id}
-                      scope="col"
-                      title={c.question}
-                      className={sealedColumns.has(c.id) ? 'rt-col-sealed' : undefined}
-                    >
-                      <span className="rt-col-label">
-                        {sealedColumns.has(c.id) && <SealCheck size={13} pressed={pressedColumns.includes(c.id)} />}
-                        {c.label}
-                      </span>
-                      <span className="rt-col-meta">
-                        {KIND_LABEL[c.kind]}
-                        {sealedColumns.has(c.id)
-                          ? table.rows.length === 1
-                            ? ' · confirmed'
-                            : ` · all ${table.rows.length} confirmed`
-                          : (confirmedIn.get(c.id) ?? 0) > 0
-                            ? ` · ${confirmedIn.get(c.id)} of ${table.rows.length} confirmed`
-                            : ''}
-                      </span>
+          ) : (
+            <div ref={scroller} className="table-scroll rt-scroll">
+              <table className="rt-grid">
+                <thead>
+                  <tr>
+                    <th className="rt-doc-head" scope="col">
+                      {!readOnly && (
+                        <input
+                          type="checkbox"
+                          aria-label={allPicked ? 'Choose no rows' : 'Choose every row shown'}
+                          checked={allPicked}
+                          onChange={() => setPicked(allPicked ? new Set() : new Set(rows.map((r) => r.key)))}
+                        />
+                      )}
+                      Document
                     </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.slice(0, drawn).map((row) => {
-                  const rowCells = table.columns.map((c) => index.get(cellKey(c.id, row.key)));
-                  // Each cell just confirmed, by when its seal comes down: one after another, across and then down.
-                  const delays = rowCells.map((c) => {
-                    const at = c ? sealOrder.get(c.id) : undefined;
-                    return at === undefined ? null : Math.min(at, SEAL_CASCADE_MAX) * SEAL_STAGGER_MS;
-                  });
-                  return (
-                    <GridRow
-                      key={row.key}
-                      row={row}
-                      columns={table.columns}
-                      cells={rowCells}
-                      sig={rowSignature(rowCells)}
-                      delays={delays}
-                      sealKey={delays.join(',')}
-                      openColumnId={open?.rowKey === row.key ? open.columnId : null}
-                      picked={picked.has(row.key)}
-                      assignee={table.assignments?.[row.key] ? memberLabel(table.assignments[row.key]) : undefined}
-                      readOnly={readOnly}
-                      onOpen={toggleOpen}
-                      onPick={togglePick}
-                      openFile={openRow}
-                    />
-                  );
-                })}
-              </tbody>
-            </table>
-            {hasMore && (
-              <div ref={more} className="rt-more muted small">
-                {drawn} of {count(rows.length, 'document', 'documents')} shown; more appear as you scroll.
-              </div>
-            )}
-          </div>
-        )}
-        {progress.empty < progress.total && (
-          // Only the marks this table shows are explained.
-          <p className="muted small">
-            {progress.proposed > 0 && (
-              <span className="rt-legend">
-                <span className="rt-dot proposed" /> proposed
-              </span>
-            )}
-            {progress.confirmed > 0 && (
-              <span className="rt-legend">
-                <SealCheck size={12} /> confirmed
-              </span>
-            )}
-            {progress.rejected > 0 && (
-              <span className="rt-legend">
-                <span className="rt-dot rejected" /> rejected
-              </span>
-            )}
-            {progress.changed > 0 && (
-              <span className="rt-legend">
-                <span className="rt-dot changed" /> answers an earlier wording of the question
-              </span>
-            )}
-          </p>
-        )}
+                    {table.columns.map((c) => (
+                      <th
+                        key={c.id}
+                        scope="col"
+                        title={c.question}
+                        className={sealedColumns.has(c.id) ? 'rt-col-sealed' : undefined}
+                      >
+                        <span className="rt-col-label">
+                          {sealedColumns.has(c.id) && <SealCheck size={13} pressed={pressedColumns.includes(c.id)} />}
+                          {c.label}
+                        </span>
+                        <span className="rt-col-meta">
+                          {KIND_LABEL[c.kind]}
+                          {sealedColumns.has(c.id)
+                            ? table.rows.length === 1
+                              ? ' · confirmed'
+                              : ` · all ${table.rows.length} confirmed`
+                            : (confirmedIn.get(c.id) ?? 0) > 0
+                              ? ` · ${confirmedIn.get(c.id)} of ${table.rows.length} confirmed`
+                              : ''}
+                        </span>
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.slice(0, drawn).map((row) => {
+                    const rowCells = table.columns.map((c) => index.get(cellKey(c.id, row.key)));
+                    // Each cell just confirmed, by when its seal comes down: one after another, across and then down.
+                    const delays = rowCells.map((c) => {
+                      const at = c ? sealOrder.get(c.id) : undefined;
+                      return at === undefined ? null : Math.min(at, SEAL_CASCADE_MAX) * SEAL_STAGGER_MS;
+                    });
+                    return (
+                      <GridRow
+                        key={row.key}
+                        row={row}
+                        columns={table.columns}
+                        cells={rowCells}
+                        sig={rowSignature(rowCells)}
+                        delays={delays}
+                        sealKey={delays.join(',')}
+                        openColumnId={open?.rowKey === row.key ? open.columnId : null}
+                        picked={picked.has(row.key)}
+                        assignee={table.assignments?.[row.key] ? memberLabel(table.assignments[row.key]) : undefined}
+                        readOnly={readOnly}
+                        onOpen={toggleOpen}
+                        onPick={togglePick}
+                        openFile={openRow}
+                      />
+                    );
+                  })}
+                </tbody>
+              </table>
+              {hasMore && (
+                <div ref={more} className="rt-more muted small">
+                  {drawn} of {count(rows.length, 'document', 'documents')} shown; more appear as you scroll.
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       </div>
       {open && openColumn && (
         <CellPanel

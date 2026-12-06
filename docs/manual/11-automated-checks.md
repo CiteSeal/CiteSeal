@@ -47,7 +47,8 @@ latest check, whoever ran it, with that person's name beside the date.
 **A check runs by itself when you add a folder,** but only reads folders on this computer: for a Dropbox or OneDrive
 folder nothing is downloaded until you press the button. Open the Automated checks tab to watch it.
 
-The results open with four counts; click one to jump to its list:
+Under the date of the check, at the top of the tab, are four counts; click one to jump to its list. Each list's
+title stays at the top while you scroll through it.
 
 - **Copies** counts the entries listed under **Copies**.
 - **Versions** counts the entries listed under **Versions of one another**.

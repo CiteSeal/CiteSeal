@@ -42,6 +42,12 @@
       0 -2px 0 var(--panel);
   }
 }
+/* A table in a box of its own sticks under the box's border, which stays: no line of its own above it. */
+@container scroll-state(stuck: top) {
+  :is(.files-table-box, .rt-scroll) thead th {
+    box-shadow: inset 0 -1px 0 var(--line);
+  }
+}
 /* A tab whose top (its filters, its count, its actions) stays in place while what is under it scrolls: the bar is
    outside the box that scrolls, so nothing has to stick to stay in view, and what does stick in the list (a table's
    header, a year) sticks flush under the bar. Once the list has moved, a line under the bar marks where it goes. */
@@ -53,14 +59,142 @@
   timeline-scope: --tab-list;
 }
 .tab-bar {
+  container: tab-bar / inline-size;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
   flex: none;
   padding: 20px 24px 12px;
+  /* Above the list, so the line under the bar is never painted over by a heading stuck at the list's top. */
+  position: relative;
+  z-index: 3;
   animation: tab-bar-edge linear both;
+}
+/* The timeline is set in a rule of its own: the build's CSS minifier folds it into the shorthand above, which the
+   browser then refuses whole, and the bar would never draw its line. */
+.tab-frame > .tab-bar {
   animation-timeline: --tab-list;
   animation-range: 0 16px;
+}
+/* The bar's lines (TabBar.tsx). The first: what is shown, the filters, then the tools and the one action at the
+   right. Every control on it is the same height, so the line has one baseline. */
+.tab-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.tab-bar-lead,
+.tab-bar-facets,
+.tab-bar-tools,
+.tab-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  min-width: 0;
+}
+/* What is shown gives way before the actions do: a long status wraps rather than pushing them out. Neither it nor
+   the other filters shrink past their content, so a line too full is measured as too full and breaks. */
+.tab-bar-lead {
+  flex-shrink: 1;
+}
+.tab-bar-lead,
+.tab-bar-facets {
+  min-width: auto;
+}
+/* The other filters give way after the filter by words: a file picker narrows, a row of chips stays one row. */
+.tab-bar-facets {
+  flex: 0 1 auto;
+}
+.tab-bar-facets .file-combo {
+  flex: 0 1 220px;
+  min-width: 150px;
+}
+.tab-bar-facets .hl-colors {
+  flex-wrap: nowrap;
+}
+.tab-bar-search {
+  flex: 1 1 300px;
+  /* Narrower than this, its placeholder is cut mid-word: the bar breaks instead. */
+  min-width: 240px;
+  max-width: 440px;
+  display: flex;
+}
+.tab-bar-search .filter-search,
+.tab-bar-search .search-box {
+  flex: 1;
+  max-width: none;
+  min-width: 0;
+}
+/* A place a view under the bar fills with its own controls: its controls sit in the bar's line as if put there. */
+.tab-bar-portal,
+.tab-bar-facets-inner {
+  display: contents;
+}
+.tab-bar-gap {
+  flex: 1 0 0;
+}
+.tab-bar-row :is(button, select, input, .picker) {
+  min-height: var(--control);
+  box-sizing: border-box;
+}
+.tab-bar-actions > button,
+.tab-bar-tools > button {
+  white-space: nowrap;
+}
+/* The second: how much is listed, at the left, always here; what arranges the list at the right. */
+.tab-bar-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  min-height: 24px;
+}
+.tab-bar-count {
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.35em;
+}
+.tab-bar-count :is(.link, button.link) {
+  font-size: inherit;
+}
+.tab-bar-arrange {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tab-bar > .filter-panel {
+  margin-top: 4px;
+}
+/* A first line that does not fit (TabBar measures it): the other filters take a line of their own under the filter by
+   words, so the action never ends up alone. A bar led by a view switch keeps the switch and the action together on the
+   first line instead, with the filters under them. */
+.tab-bar-row.stacked {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+.tab-bar-row.stacked .tab-bar-facets {
+  order: 10;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+}
+.tab-bar-row.stacked.led::after {
+  content: '';
+  order: 8;
+  flex-basis: 100%;
+}
+.tab-bar-row.stacked.led .tab-bar-search {
+  order: 9;
+}
+.tab-bar-row.stacked.led .tab-bar-facets {
+  flex-basis: auto;
+  flex-grow: 1;
 }
 @keyframes tab-bar-edge {
   from {
@@ -91,6 +225,12 @@
 .tab-scroll .chron-year-row,
 .tab-scroll .chron-year {
   top: 0;
+}
+/* A section heading in a list under the bar (People, Organizations): close under the bar, and as wide as the list's
+   gutters, so once stuck it covers the shadow of the card scrolling under it rather than sitting in it as a box. */
+.tab-scroll .chron-year {
+  margin-inline: -24px;
+  padding: 12px 24px 8px;
 }
 .small {
   font-size: 12px;
