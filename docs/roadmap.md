@@ -286,9 +286,11 @@ documents at once.
 
 ## Later
 
-- **Phone and tablet companions** (iPhone and iPad first, then Android): deciding what the assistant proposed, threads,
-  reading and marking documents, and on the tablet the board beside the document with the Pencil. Set-up and admin
-  stay on the desktop. The plan is in [design/mobile-companion.md](design/mobile-companion.md).
+- **Phone and tablet companions** for iPhone, iPad and Android phones and tablets, together: deciding what the
+  assistant proposed, threads, reading and marking documents, and on the tablet the board beside the document with the
+  Pencil or the S Pen. Set-up and admin stay on the desktop. A separate, closed-source product in its own repository;
+  the server, desktop and shared-core changes it needs are built here. The plan is in
+  [design/mobile-companion.md](design/mobile-companion.md).
 - **A map** of the GPS positions in photographs. The app already reads them. Cellebrite, Belkasoft, Oxygen, Intella
   and i2 all show maps.
 - **Speech:** tell speakers apart (Cellebrite has speaker attribution), offer a larger local Whisper model, and

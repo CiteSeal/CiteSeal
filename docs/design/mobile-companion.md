@@ -1,7 +1,9 @@
 # CiteSeal for phone and tablet
 
-Status: plan, December 6, 2026. Nothing here is built. The website must not mention a mobile app until one ships and
-is in the manual (see `PRODUCT.md`).
+Status: plan, December 6, 2026. Nothing here is built. The apps will be a **separate, closed-source product** in a
+repository of their own; this plan lives here until that repository exists, and the parts of it that change this
+repository (the server, the desktop, the shared core) are built here. The website must not mention a mobile app until
+one ships and is in the manual (see `PRODUCT.md`).
 
 ## Decisions this plan starts from
 
@@ -17,8 +19,13 @@ is in the manual (see `PRODUCT.md`).
 - **Phones and tablets do different jobs.** A phone is for deciding, answering and reading on the move. A tablet is for
   reading closely, marking and laying out: LiquidText's ground, and where the roadmap's top open item (the board beside
   the document) is built first.
-- **iPhone and iPad first, Android phones and tablets next, from the same code.** Lawyers and investigators buy
-  iPads for reading; Android follows once the iOS apps hold up.
+- **iPhone, iPad, Android phones and Android tablets, from one code base, at the same time.** Each phase ships on
+  both platforms and is done only when it holds on both. Where a platform has its own way (the Pencil or the S Pen,
+  Live Activities or Live Updates, Stage Manager or desktop windowing), the app uses each platform's own, listed under
+  **Platform by platform**.
+- **A separate, closed-source product.** The desktop app and the server stay free software under the AGPL. The phone
+  and tablet apps are the publisher's own product, in their own repository, sold or licensed on its own terms (see
+  **A separate product**).
 
 ## What each device is for
 
@@ -50,9 +57,10 @@ device of the same member.
 **Pairing, from the desktop.** Settings › Workspace server › **Add a phone or tablet** shows a QR code holding the
 server's address, a one-time token that lets a device join as this member, and the desktop's public keys.
 
-1. The person opens the app on the phone and scans it with the system camera or the app's own scanner.
-2. The phone makes its keys in the Secure Enclave (iOS) or StrongBox / Keystore (Android), joins, and shows its
-   verification code. The desktop shows the code it received and asks **Is this the code on your phone?**
+1. The person opens the app on the phone and scans it with the app's scanner (VisionKit's data scanner on iOS, the
+   Google code scanner on Android) or the system camera, which opens the app.
+2. The phone makes its keys in the Secure Enclave (iOS) or in StrongBox, or the Keystore where a device has no StrongBox
+   (Android), joins, and shows its verification code. The desktop shows the code it received and asks **Is this the code on your phone?**
 3. One tap on the desktop verifies the phone, and the phone verified the desktop from the QR code: both directions at
    once, with both screens in front of the same person.
 4. The desktop wraps the keys of the member's projects for the phone. A teammate's desktop does the same the next time
@@ -71,8 +79,10 @@ server, is under **To decide**.
 - **The project logs and sessions** of the projects the person chooses to have on the device (all, by default, on a
   tablet; the latest five on a phone). They are fetched, checked (each entry's signature and its place in the hash
   chain, as `src/main/share/replica.ts` does) and decrypted on the device.
-- **A store** in SQLite, encrypted with a key held in the Keychain or Keystore, in the platform's strongest data
-  protection class (on iOS, readable only while the device is unlocked). Never in iCloud or Google backups.
+- **A store** in SQLite, encrypted (SQLCipher) with a key held in the Keychain or the Android Keystore, in the
+  platform's strongest protection (on iOS the Complete data protection class, readable only while the device is
+  unlocked; on Android credential-encrypted storage, with the key bound to the user's lock). Never in iCloud or Google
+  backups: excluded from backup on iOS, and on Android left out by the app's data extraction rules.
 - **Documents opened recently**, in a cache with a size limit the person sets (1 GB by default on a tablet, 300 MB on a
   phone), read-only, deleted oldest first. A document can be **kept for offline** until it is let go.
 
@@ -120,8 +130,9 @@ message has waited 30 seconds any writer's computer that has the session open ma
 - **Ask** opens a session of the project, or starts one, and sends the message to its queue, marked as sent from a
   device that cannot run it, so a desktop takes it at once instead of after 30 seconds.
 - While a desktop answers, the phone shows the steps live (the same live messages the desktop's watch view uses), and
-  on iOS a **Live Activity** on the Lock Screen: "Answering on Rey's MacBook Pro · reading 3 documents". Android shows
-  an ongoing notification.
+  on iOS a **Live Activity** on the Lock Screen and in the Dynamic Island: "Answering on Rey's MacBook Pro · reading 3
+  documents". Android shows the same as a **Live Update** (a progress notification promoted to the status bar and Lock
+  Screen) on Android 16 and later, and as an ongoing notification before that.
 - When no computer can answer, the phone says so: **Waiting for a computer with this project to answer. It will run
   when one opens.** The desktop gains a setting, **Answer questions sent from my phone**, that keeps it ready while it
   is on (it already stays in the menu bar when its window is closed).
@@ -138,7 +149,10 @@ project 7f3a…", which the server already knows.
   gateway** run by the publisher (Apple and Google deliver only to the publisher's app key). The gateway sees a
   device token and a time, nothing else, and keeps neither.
 - On iOS a Notification Service Extension wakes, fetches the new entries, decrypts them on the device and writes the
-  notification itself: "Dana confirmed 3 findings in Doe inquiry". Android does the same from a data message.
+  notification itself: "Dana confirmed 3 findings in Doe inquiry". On Android a high-priority FCM data message wakes
+  the app's messaging service, which does the same and posts the notification in its own channel (one channel each
+  for decisions, mentions and replies, and answers, so a person can silence one in the system settings). Android 13
+  and later asks for permission to notify the first time the app has something to say, not at first launch.
 - What the desktop notifies about (proposed findings, mentions, replies, being added to a project, a computer to
   verify) is what the phone notifies about, with per-project and quiet-hours settings.
 - **Lock Screen privacy:** by default a notification on a locked device says "CiteSeal: 3 new in a project" and names
@@ -162,9 +176,10 @@ shows what is waiting: **3 changes will be sent when you are back online.**
   devices. React Native runs it as it is.
 - Navigation, lists, gestures and haptics are native (react-native-screens, Gesture Handler, Reanimated), not drawn in
   a web view.
-- What only a platform does well is written natively and wrapped: PDFKit and PDFium page views with native selection,
-  PencilKit hover and Pencil Pro squeeze, Live Activities, the Notification Service Extension, widgets, Scribble, the
-  document scanner (later), Stage Manager multiple windows.
+- What only a platform does well is written natively and wrapped, in Swift on iOS and Kotlin on Android: the page
+  views with native selection, the Pencil and the stylus, Live Activities and Live Updates, the Notification Service
+  Extension and the FCM service, widgets, handwriting into text fields, the document scanner (later), multiple windows.
+  The full list is under **Platform by platform**.
 
 Rejected: fully native Swift and Kotlin apps (the best feel, but the evidence core written three times); wrapping the
 desktop's React screens in a web view (not native interactions, which is the point).
@@ -208,12 +223,13 @@ device).
 ### Reading and marking
 
 - The native page view: scroll, pinch to zoom, double-tap to fit the width, a page scrubber along the edge.
-- **Long-press to select** with the system's handles. The edit menu offers **Highlight**, **Comment**, **Tag**,
-  **Link to…**, **Add to chronology**, **Copy with citation**. Highlight opens a row of the seven colors.
+- **Long-press to select** with the system's handles. The edit menu (on iOS) or the floating text toolbar (on
+  Android) offers **Highlight**, **Comment**, **Tag**, **Link to…**, **Add to chronology**, **Copy with citation**.
+  Highlight opens a row of the seven colors.
 - **Areas and points:** a button in the bottom bar turns on area marking (drag a box) or points (tap a spot); the
   same as the desktop's two tools.
-- The highlight's card slides up as a sheet with its comment, tags, thread and links; a detent shows half the page
-  above it.
+- The highlight's card slides up as a sheet with its comment, tags, thread and links (a sheet with detents on iOS, a
+  Material bottom sheet on Android); halfway up, half the page shows above it.
 - **Find in document**, and next and previous hit.
 - **Compare two passages:** a linked passage opens in a second sheet; on a large phone held sideways the two sit side
   by side. Two whole documents side by side is for the tablet.
@@ -234,11 +250,17 @@ the outbox. Mentioning a document offers the project's documents by name.
 
 ### Phone touches that earn their place
 
-- A **widget** on the Home Screen: "4 to decide in Doe inquiry", counts only unless names are allowed.
-- **Siri and Shortcuts / App Actions:** "Ask CiteSeal about Doe inquiry…" opens Ask with the words dictated.
-- **Copy with citation** puts "“the words” (File.pdf, page 4)" on the clipboard, as the Highlights tab does.
-- **Universal links:** a CiteSeal link to a finding or a passage, sent by a teammate, opens it on the phone if the
-  person is on the project.
+- A **widget** on the Home Screen (WidgetKit on iOS, Glance on Android): "4 to decide in Doe inquiry", counts only
+  unless names are allowed.
+- **Asking by voice:** an App Intent on iOS ("Ask CiteSeal about Doe inquiry…" from Siri, Shortcuts and the Action
+  button) and an app shortcut on Android (long-press the icon, or pin **Ask** to the Home Screen) open Ask with the
+  words dictated.
+- **Copy with citation** puts "“the words” (File.pdf, page 4)" on the clipboard, as the Highlights tab does. Android 13
+  and later shows its own preview of what was copied; the app marks the clip as sensitive so the preview hides it.
+- **Links:** a CiteSeal link to a finding or a passage, sent by a teammate, opens it on the phone if the person is on
+  the project (universal links on iOS, verified App Links on Android).
+- **Navigation that follows the platform:** the swipe from the edge to go back on iOS, the predictive back gesture on
+  Android (the screen behind shows as the gesture starts); edge to edge on both, under the system bars.
 
 ## The tablet
 
@@ -246,7 +268,13 @@ the outbox. Mentioning a document offers the project's documents by name.
 
 A split view of three columns that collapse with the window: the project's documents and lists on the left, the
 document in the middle, and the details panel on the right (as on the desktop: findings, highlights, links, chronology
-beside the document). In Slide Over or a narrow Stage Manager window it falls back to the phone's layout.
+beside the document). The layout follows the window's width, not the device: on iPad a split view of columns, on
+Android Material's adaptive list-detail and supporting-pane layouts by window size class. In Slide Over, a narrow
+Stage Manager window, an Android split screen or a folded phone, it falls back to the phone's layout.
+
+**Foldables** (Galaxy Z Fold, Pixel Fold) open to the tablet layout when unfolded, and keep the document where it was
+as they fold and unfold. Half-folded like a book, side by side puts one document on each half; half-folded on a table
+(tabletop), the page sits on the upper half and the details panel on the lower.
 
 ### The board beside the document
 
@@ -260,40 +288,84 @@ The roadmap's first open item from LiquidText, built here first because a tablet
 - Cards are moved by dragging, sized by their edge, grouped by drawing a box around them with two fingers and choosing
   **Group**. Every change is a board change on the desktop too, with the same log entries.
 
-### The Pencil
+### The Pencil and the stylus
 
-The Pencil marks what the app can check; it does not draw ink that is stored, as the roadmap decides.
+The Apple Pencil on iPad, and the S Pen or any USI stylus on Android tablets, mark what the app can check; they do not
+draw ink that is stored, as the roadmap decides. Below, "the Pencil" means either.
 
 - **Highlight by stroking over words.** The stroke snaps to whole words as it goes, the snapped words lit under the
-  tip; lifting the Pencil makes the highlight. With hover (on iPads that have it) the words that would be taken are
-  shown before the tip touches.
+  tip; lifting the Pencil makes the highlight. The lit words follow the tip with no lag: PencilKit's prediction on
+  iPad, front-buffered drawing (androidx.graphics) on Android. Where the hardware tells the app the tip is hovering
+  (newer iPads, S Pen), the words that would be taken are shown before the tip touches.
 - **Draw a box** around a signature or a stamp for an area highlight; a tap marks a numbered point.
-- **Double-tap** (or squeeze, on the Pencil Pro) opens the seven colors at the tip.
+- **Double-tap** (or squeeze, on the Pencil Pro), or the **S Pen's side button**, opens the seven colors at the tip.
 - **Draw a line from one highlight to another**, on the board or across two documents side by side, to link them; a
   sheet asks why, with the common reasons as buttons.
-- **Scribble** writes into comments, tags and replies by hand, turned into text by the system.
+- **Handwriting into text:** comments, tags and replies are written by hand and turned into text by the system
+  (Scribble on iPad, stylus handwriting on Android 14 and later, and Samsung's handwriting on Galaxy tablets).
 - Fingers scroll and select; the Pencil marks. A setting lets a finger mark too, for people without a Pencil.
 
 ### Two documents, and more
 
 - **Side by side** as on the desktop: two panes, a document twice or two documents, each at its own place, with **Link
   scrolling**.
-- **Stage Manager and Split View:** each document can open in a window of its own (a scene per document), so three or
-  four can be on screen at once; dragging a passage from one window onto another links them.
+- **More than one window:** each document can open in a window of its own, so three or four can be on screen at once,
+  and dragging a passage from one window onto another links them. On iPad this is Stage Manager and Split View, a
+  scene per document. On Android it is split screen and, on Android 16 tablets and Samsung DeX, desktop windowing: a
+  document opens in a new window beside the current one, and a drag between windows carries the passage as global
+  drag and drop does.
 - **Drag and drop between apps** is limited to dropping out: a quotation dragged into Mail or Notes arrives as text
   with its citation, as Copy with citation makes it. Nothing dropped into the app becomes evidence (see To decide).
 
 ### Keyboard and trackpad
 
-The desktop's shortcuts where they make sense: ⌘F to find, arrow keys and page keys to move, ⌘[ and ⌘] between
-documents, ⌘↩ to confirm the card in view, Esc to close. Holding ⌘ shows them (the system's shortcuts sheet). The
-pointer changes over cards, grips and handles, as on the desktop.
+The desktop's shortcuts where they make sense: ⌘F (Ctrl+F on Android) to find, arrow keys and page keys to move, ⌘[
+and ⌘] between documents, ⌘↩ to confirm the card in view, Esc to close. Holding ⌘ on iPad, or pressing Meta+/ on
+Android, shows them in the system's shortcuts list. The pointer changes over cards, grips and handles, as on the
+desktop, and a right-click opens the same menu as a long-press.
 
 ### Review tables and the chronology
 
 - **Review tables:** the grid with its headings kept in view, a cell tapped or clicked for its quotation in a popover,
   confirmed or rejected there or with the keyboard.
 - **Chronology:** a timeline that pinches between years, months and days.
+
+## Platform by platform
+
+The same feature, each platform's own way of doing it.
+
+| | iPhone and iPad | Android phones and tablets |
+|---|---|---|
+| Device keys | Secure Enclave | StrongBox, or the Keystore where there is none |
+| App lock | Face ID, Touch ID, passcode (LocalAuthentication) | BiometricPrompt: fingerprint, face, or the device credential |
+| Store at rest | SQLCipher, key in the Keychain, Complete data protection | SQLCipher, key in the Keystore, credential-encrypted storage |
+| Out of backups | Excluded from iCloud backup | Data extraction rules leave it out of Google backup and device transfer |
+| Scanning the pairing QR | VisionKit data scanner | Google code scanner (ML Kit), no camera permission needed |
+| Push | APNs; Notification Service Extension writes the text | FCM high-priority data message; the messaging service writes the text |
+| Notification channels | Focus filters and the app's own settings | One channel each for decisions, mentions and replies, answers |
+| An answer being written | Live Activity, Dynamic Island | Live Update (Android 16+), ongoing notification before |
+| Page views | PDFKit | The Jetpack PDF viewer with selection (Android 15+, or the backport); PDFium below |
+| Text selection menu | Edit menu (UIEditMenuInteraction) | Floating text toolbar (ActionMode) |
+| Sheets | Sheets with detents | Material bottom sheets |
+| Haptics | UIFeedbackGenerator: success, warning, selection | HapticFeedbackConstants: CONFIRM, REJECT, SEGMENT_TICK |
+| Back | Edge swipe | Predictive back gesture |
+| Stylus | Apple Pencil: PencilKit prediction, hover, double-tap, squeeze | S Pen and USI: front-buffered drawing, hover, side button |
+| Handwriting into text | Scribble | Stylus handwriting (Android 14+), Samsung handwriting |
+| Several windows | Stage Manager, Split View, a scene per document | Split screen, desktop windowing (Android 16+), Samsung DeX |
+| Folding | | Book and tabletop postures (Jetpack WindowManager) |
+| Widgets | WidgetKit | Glance |
+| Voice and shortcuts | App Intents: Siri, Shortcuts, the Action button | App shortcuts and pinned shortcuts |
+| Links into the app | Universal links | Verified App Links |
+| Managed devices | Managed app configuration (Intune, Jamf, Workspace ONE) | Android Enterprise managed configurations, work profile |
+| Screen privacy | Blurred in the app switcher; pages blurred while recorded or mirrored | FLAG_SECURE on pages when the workspace asks; blurred in recents |
+| Copying out | Pasteboard, local only (no Handoff to other devices) | Clipboard marked sensitive (hidden in the copy preview) |
+
+**Android versions.** Android 10 (API 29) and later. Features that need a newer Android (Live Updates, desktop
+windowing, stylus handwriting, the PDF viewer's selection without the backport) fall back to the older way, never to
+nothing. **iOS versions:** iOS and iPadOS 17 and later.
+
+**Devices tested on every phase:** iPhone SE and a Pro Max; an iPad mini, an iPad Air and an iPad Pro with Pencil Pro;
+a Pixel and a Samsung Galaxy A-series phone; a Galaxy Tab S with S Pen and a Pixel Tablet; a Galaxy Z Fold.
 
 ## Feature by feature
 
@@ -320,19 +392,22 @@ pointer changes over cards, grips and handles, as on the desktop.
 
 ## Security and privacy
 
-- **App lock:** Face ID, Touch ID or the device passcode on opening and after five minutes away (a workspace policy
-  can shorten it). The app's picture in the app switcher is blurred.
+- **App lock:** Face ID, Touch ID or the passcode on iOS, a fingerprint, face or the device credential on Android
+  (BiometricPrompt), on opening and after five minutes away (a workspace policy can shorten it). The app's picture in
+  the app switcher or the recent apps is blurred.
 - **Screen capture:** Android blocks screenshots of document pages when the workspace asks it to (FLAG_SECURE); iOS
   cannot block them, so the app blurs pages while the screen is recorded or mirrored, when the workspace asks.
 - **At rest:** the store and the cache are encrypted, kept out of backups, and deleted on sign-out, on removal of the
   device or the member, and after 30 days without reaching the server (a policy can shorten it).
-- **Managed devices:** the app reads managed configuration (Intune, Jamf, Workspace ONE) for the server address, the
-  lock timeout, Lock Screen privacy and whether copying out is allowed, so a firm can deploy it without each person
-  typing anything.
+- **Managed devices:** the app reads managed configuration (Intune, Jamf, Workspace ONE on iOS; Android Enterprise
+  managed configurations on Android, including inside a work profile) for the server address, the lock timeout, Lock
+  Screen privacy and whether copying out is allowed, so a firm can deploy it without each person typing anything.
 - **The audit log names the device** on every entry it makes, as it names a computer today.
 - **What leaves the app:** only what the person copies or drags out, as on the desktop. No analytics on content, no
   crash report that carries document text.
-- **Export compliance:** the apps use standard encryption; the App Store and Play Console declarations say so.
+- **Store declarations:** the apps use standard encryption, which the App Store's export compliance and the Play
+  Console say; the App Store privacy labels and Google Play's data safety form say what the apps collect (nothing
+  about content).
 
 ## What changes elsewhere
 
@@ -347,7 +422,8 @@ pointer changes over cards, grips and handles, as on the desktop.
 
 ## Phases
 
-Each phase ships to a TestFlight and Play internal-testing group first, and is done when its last line holds.
+Each phase ships on iOS and Android together, to a TestFlight group and a Play internal-testing track first, and is
+done when its last line holds on both platforms and every device in the test list.
 
 1. **The core and pairing.** The engine split; the apps pair by QR, sync the chosen projects, and show findings, facts
    and threads read-only. Done when a phone shows the same findings, with the same checks passing, as the desktop it
@@ -359,17 +435,19 @@ Each phase ships to a TestFlight and Play internal-testing group first, and is d
    comments, tags, links, areas, points, facts from selected words; the tablet's three-column layout. Done when a
    highlight made on the tablet and one made on the desktop on the same words are the same record, and every document
    in the test data opens or says why not.
-4. **The tablet's depth.** The board beside the document, dragging words onto it, the Pencil (stroke to highlight,
-   boxes, drawn links, Scribble), side by side, multiple windows, keyboard shortcuts, review tables. Done when a
-   reader can build a board of twenty passages from three documents without touching the desktop.
-5. **Asking.** Questions queued to a desktop, live steps, the Live Activity, **Answer questions sent from my phone**.
-   Done when a question asked on a phone is answered by a desktop with the lid closed and the app in the menu bar.
-6. **Android phones and tablets**, with Material's adaptive layouts and stylus input, from the same code.
+4. **The tablet's depth.** The board beside the document, dragging words onto it, the Pencil and the S Pen (stroke to
+   highlight, boxes, drawn links, handwriting into text), side by side, multiple windows, foldable postures, keyboard
+   shortcuts, review tables. Done when a reader can build a board of twenty passages from three documents without
+   touching the desktop, on an iPad and on a Galaxy Tab.
+5. **Asking.** Questions queued to a desktop, live steps, the Live Activity and the Live Update, **Answer questions
+   sent from my phone**. Done when a question asked on a phone is answered by a desktop with the lid closed and the app
+   in the menu bar.
 
 ## To decide
 
 - **Pairing without a server:** a phone and a desktop on the same network, the desktop relaying its own projects,
   for people who work alone. It helps solo users; it is a second way for every feature to arrive.
+- **ChromeOS:** Android apps run on Chromebooks; the tablet layout would follow the window there, untested.
 - **Capturing evidence with the phone:** photographing paper documents at a site with the document scanner, hashed
   and signed on the device at the moment of capture, with its time and place. Valuable in the field; it is the one way
   the app would add a document rather than read one, so it needs its own design for where the file lives.
@@ -382,13 +460,57 @@ Each phase ships to a TestFlight and Play internal-testing group first, and is d
   runs the core's PDF reader on an iPhone against every PDF in the test data and compares the text byte for byte.
 - **Memory on a phone.** A 1,000-page exhibit volume must open without reading all of it: pages are read and drawn as
   they come into view, as the desktop's viewer does, and the core reads a page at a time.
-- **The App Store and the AGPL.** The desktop app is AGPL. Apple's terms have conflicted with GPL licenses before. The
-  publisher, as copyright holder, can release the store builds under its own terms, but contributions from others
-  would then need a contributor agreement. Decide before any outside contribution lands in shared code.
+- **The license line between the products.** The apps are closed; the core they share with the desktop comes from
+  this AGPL repository. That works only while every line of the core is the publisher's to license (see **A separate
+  product**). An outside contribution to the core under the AGPL alone would stop the closed apps from taking it.
+- **Android's range of devices.** Some manufacturers stop apps in the background aggressively, which delays pushes and
+  the outbox; the app uses high-priority FCM messages only for what a person must see, and says when the system is
+  holding it back (battery optimization). Page views, stylus input and windows differ between Android versions and
+  makers; each falls back to the older way, and the device list above is tested on every phase.
 - **A desktop to answer.** Asking from the phone depends on a desktop being on. The app must say so plainly, never
   look as if it is thinking when nothing is.
 - **Cloud provider approval.** Dropbox limits linked accounts until an app is approved for production, and some
   Microsoft tenants allow only verified publishers; the mobile redirect URIs go through the same reviews.
+
+## A separate product
+
+The phone and tablet apps are the publisher's own closed-source product, in a repository of their own. This
+repository stays AGPL and keeps what the apps depend on but the free desktop and server need too.
+
+**What stays in this repository (AGPL), and is built here:**
+
+- The server's changes: joining as a member's new device, push token registration and the content-free wake, the
+  "cannot run" flag on a queued message. A self-hosted server works with the apps with no extra license.
+- The desktop's changes: **Add a phone or tablet**, **Answer questions sent from my phone**, the OCR word positions in
+  `_CiteSeal`.
+- The wire protocol (`server/protocol/`): what the apps speak to a server. It gains a version number and a test suite
+  of recorded requests and answers that the apps' repository runs too, so a change here that would break the apps is
+  caught here.
+
+**What crosses to the apps:**
+
+- **The core** (the document readers, the quote check, the log replica and its checks, the encryption formats). It is
+  split out of the engine into a package of its own, published from this repository under a **permissive license
+  (Apache-2.0)**, which both the AGPL desktop and the closed apps may use. The publisher can do this because it holds
+  the copyright of every line: the history has no other author (apart from an automated formatting bot). From the
+  day the core is split out, a contribution to it is accepted only with a contributor license agreement, and the
+  repository's contributing notes say so.
+- Only the core crosses. The apps do not copy desktop screens, the engine's Node code or anything else AGPL.
+
+**What lives only in the apps' repository (closed):**
+
+- The iOS and Android apps, their native modules and their screens.
+- The push gateway, which holds the APNs and FCM credentials.
+- The store listings, signing keys and release pipeline.
+
+**Licensing the apps.** Pairing, deciding and reading could be free with any workspace, and the tablet's board, the
+Pencil and asking from the phone part of a paid plan, or the apps could come with CiteSeal Cloud. That is a business
+decision for the publisher, outside this plan; nothing in the design depends on it, except that the server must not
+check a license (a self-hosted server stays free and works with the apps).
+
+**Compatibility.** An app states the protocol versions it speaks; a server too old for it says so on joining (**This
+server is too old for the app. Ask whoever runs it to update.**), and a desktop too old to answer questions from a
+phone is shown as not answering, never left waiting.
 
 ## How we will know it works
 
