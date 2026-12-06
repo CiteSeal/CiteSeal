@@ -67,5 +67,7 @@ export default defineConfig({
     },
   },
   preload: {},
-  renderer: { plugins: [react(), devCsp, pdfAssets] },
+  // electron-vite leaves the screens' code unminified by default: minified, the renderer's JavaScript is about half the
+  // size and its CSS a third smaller, which the window parses at every start. Nothing reads a function's name at run time.
+  renderer: { build: { minify: true }, plugins: [react(), devCsp, pdfAssets] },
 });
