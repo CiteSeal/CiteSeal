@@ -15,6 +15,7 @@ import { createModelProvider, modelKeyName } from '../models';
 import { countRefusals } from '../models/refusal';
 import { CLAIM_CHECK_SYSTEM, claimCheckMessage, inContext, parseClaimCheck } from '../claimCheck';
 import { clientInfo, type ApiContext } from './context';
+import { releaseIfIdle } from './idle';
 
 /** Findings, cross-checks, highlights, the evidence list and the audit log. */
 export function findingMethods(
@@ -344,7 +345,7 @@ export function findingMethods(
         if (!rec) problems.push('The document this is about is not in this project.');
         else about = { evidenceId: rec.id, fileName: rec.name, filePath: rec.path, sha256: rec.sha256 };
       }
-      if (runs.size === 0) evidence.releaseWorkingCopies();
+      releaseIfIdle(runs, evidence);
       if (problems.length > 0) throw new Error(`Not saved. ${problems.join(' ')}`);
       // Writing it is putting your name to it, so it starts confirmed by its author. Anyone on the project can still reject it.
       const at = now();
@@ -454,7 +455,7 @@ export function findingMethods(
     async verifyEvidence(projectId) {
       const { member } = projectFor(projectId, false);
       const result = await evidence.verifyAll(projectId);
-      if (runs.size === 0) evidence.releaseWorkingCopies();
+      releaseIfIdle(runs, evidence);
       audit.append({ actor: member.id, projectId, action: 'evidence.verify', detail: { ...result } });
       return result;
     },

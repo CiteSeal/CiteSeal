@@ -4,6 +4,7 @@ import { NO_PICTURES } from '../../shared/vision';
 import { readPageLabels } from '../forensics/pageLabels';
 import { createModelProvider, describeModelError } from '../models';
 import { clientInfo, requireModelKey, type ApiContext } from './context';
+import { releaseIfIdle } from './idle';
 
 /**
  * Having a model read the exhibit label on pages of a file that holds several documents, for the review that splits it.
@@ -78,7 +79,7 @@ export function partLabelMethods(
         throw new Error(describeModelError(err), { cause: err });
       } finally {
         reading.delete(evidenceId);
-        if (runs.size === 0) evidence.releaseWorkingCopies();
+        releaseIfIdle(runs, evidence);
       }
     },
 

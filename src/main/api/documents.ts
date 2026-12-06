@@ -26,9 +26,11 @@ import { splitThread } from '../../shared/thread';
 import type { ChatView, EmailView, MailboxStretch } from '../../shared/types';
 import { chatSpan, chatTitle, recognizeChat } from '../../shared/whatsapp';
 import { MAILBOX_WINDOW, senderName, windowAt } from '../../shared/mailbox';
-import { csv, fileNameBase, newId, now, saveChosenFile, sha256Hex } from '../util';
+import { csv, fileNameBase, newId, now } from '../util';
 import { xlsxBytes } from '../xlsx';
 import { clientInfo, type ApiContext } from './context';
+import { releaseIfIdle } from './idle';
+import { saveExport } from './saveExport';
 
 /** Mailbox summaries kept in memory; all dropped past this, since each is made again from the stored mailbox. */
 const SUMMARY_CACHE_MAX = 200;
@@ -87,7 +89,7 @@ export function documentMethods(
   | 'unlockDocument'
   | 'openDocumentWindow'
 > {
-  const { deps, store, audit, evidence, db, runs, exported } = ctx;
+  const { deps, store, audit, evidence, db, runs } = ctx;
   const { projectFor } = ctx.access;
   const { fileOfDocument } = ctx.storage;
   const { freeze, scanLines } = ctx.transcripts;
@@ -269,25 +271,21 @@ export function documentMethods(
           widths: table.rows[0].map((_, c) => Math.min(60, Math.max(8, ...table.rows.map((r) => r[c].length + 2)))),
         },
       ]);
-      saveChosenFile(file, bytes);
-      const sha256 = sha256Hex(bytes);
-      audit.append({
-        actor: member.id,
-        projectId,
-        action: 'document.table_export',
-        detail: {
+      return saveExport(
+        ctx,
+        file,
+        bytes,
+        { actor: member.id, projectId, action: 'document.table_export' },
+        (saved) => ({
           evidenceId: record.id,
           name: record.name,
           page,
           table: index + 1,
           rows: table.rows.length,
           columns: table.rows[0].length,
-          sha256,
-          bytes: bytes.length,
-        },
-      });
-      exported.add(file);
-      return { file, sha256, bytes: bytes.length };
+          ...saved,
+        }),
+      );
     },
 
     async dismissedTables(projectId, evidenceId, page) {
@@ -376,7 +374,7 @@ export function documentMethods(
       try {
         await evidence.readAgain(record);
       } finally {
-        if (runs.size === 0) evidence.releaseWorkingCopies();
+        releaseIfIdle(runs, evidence);
       }
     },
 
@@ -447,7 +445,7 @@ export function documentMethods(
       try {
         return await proposeParts(evidence, record);
       } finally {
-        if (runs.size === 0) evidence.releaseWorkingCopies();
+        releaseIfIdle(runs, evidence);
       }
     },
 
@@ -466,7 +464,7 @@ export function documentMethods(
           member.id,
         );
       } finally {
-        if (runs.size === 0) evidence.releaseWorkingCopies();
+        releaseIfIdle(runs, evidence);
       }
     },
 
@@ -834,7 +832,7 @@ export function documentMethods(
         user: { id: member.id, name: member.name },
       });
       const frozen = await freeze(record, member.id);
-      if (runs.size === 0) evidence.releaseWorkingCopies();
+      releaseIfIdle(runs, evidence);
       return frozen.id;
     },
 
@@ -846,7 +844,7 @@ export function documentMethods(
         user: { id: member.id, name: member.name },
       });
       const attachment = await evidence.emailAttachment(record, part, member.id);
-      if (runs.size === 0) evidence.releaseWorkingCopies();
+      releaseIfIdle(runs, evidence);
       return attachment.id;
     },
 
@@ -857,7 +855,7 @@ export function documentMethods(
         via: 'annotate',
         user: { id: member.id, name: member.name },
       });
-      if (runs.size === 0) evidence.releaseWorkingCopies();
+      releaseIfIdle(runs, evidence);
       return saved;
     },
 

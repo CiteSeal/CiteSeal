@@ -8,6 +8,7 @@ import { formatFromOcr } from '../forensics/format';
 import { submitBatch } from '../forensics/pagejob';
 import { now } from '../util';
 import { clientInfo, requireModelKey, type ApiContext } from './context';
+import { releaseIfIdle } from './idle';
 
 /** Transcripts: by a model page by page, as a batch, and of speech in recordings. */
 export function transcriptionMethods(
@@ -105,7 +106,7 @@ export function transcriptionMethods(
         if (NO_PICTURES.test(text)) learnVision(profile, false);
         throw new Error(text, { cause: err });
       } finally {
-        if (runs.size === 0) evidence.releaseWorkingCopies();
+        releaseIfIdle(runs, evidence);
       }
     },
 
@@ -157,7 +158,7 @@ export function transcriptionMethods(
       } catch (err) {
         throw new Error(describeModelError(err), { cause: err });
       } finally {
-        if (runs.size === 0) evidence.releaseWorkingCopies();
+        releaseIfIdle(runs, evidence);
       }
     },
 

@@ -13,8 +13,10 @@ import { fetchPage, snapshotPage } from '../policyPages';
 import { chatHtml, modelsUsed, policyUrls, reportHtml, type ReportInput } from '../report';
 import { chronologyCsv, chronologyDocx, chronologyHtml } from '../chronologyReport';
 import { tableProgress } from '../../shared/reviewTable';
-import { fileNameBase, now, saveChosenFile, sha256Hex } from '../util';
+import { fileNameBase, now, saveChosenFile } from '../util';
 import { clientInfo, type ApiContext } from './context';
+import { releaseIfIdle } from './idle';
+import { saveExport } from './saveExport';
 
 /** Exports and reports, and showing saved files. */
 export function exportMethods(
@@ -121,25 +123,16 @@ export function exportMethods(
           `Comments and findings: ${title}`,
           `${title} · comments · exported ${exportedAt}`,
         );
-        saveChosenFile(file, bytes);
-        audit.append({
-          actor: member.id,
-          projectId,
-          action: 'document.export',
-          detail: {
-            evidenceId: found.id,
-            name: found.name,
-            format: 'docx',
-            originalSha256: found.sha256,
-            originalIncluded: false,
-            sha256: sha256Hex(bytes),
-            bytes: bytes.length,
-            highlights: annotations.length,
-            findings: findings.length,
-          },
-        });
-        exported.add(file);
-        return { file, sha256: sha256Hex(bytes), bytes: bytes.length };
+        return saveExport(ctx, file, bytes, { actor: member.id, projectId, action: 'document.export' }, (saved) => ({
+          evidenceId: found.id,
+          name: found.name,
+          format: 'docx',
+          originalSha256: found.sha256,
+          originalIncluded: false,
+          ...saved,
+          highlights: annotations.length,
+          findings: findings.length,
+        }));
       }
 
       const freeze = deps.freeze;
@@ -222,26 +215,17 @@ export function exportMethods(
       } else {
         bytes = await freeze(html(false), footer);
       }
-      if (runs.size === 0) evidence.releaseWorkingCopies();
-      saveChosenFile(file, bytes);
-      audit.append({
-        actor: member.id,
-        projectId,
-        action: 'document.export',
-        detail: {
-          evidenceId: record.id,
-          name: record.name,
-          originalSha256: record.sha256,
-          originalIncluded: included,
-          ...(included && layer ? { searchable: { engine: layer.engine, sha256: layer.sha256 } } : {}),
-          sha256: sha256Hex(bytes),
-          bytes: bytes.length,
-          highlights: annotations.length,
-          findings: findings.length,
-        },
-      });
-      exported.add(file);
-      return { file, sha256: sha256Hex(bytes), bytes: bytes.length };
+      releaseIfIdle(runs, evidence);
+      return saveExport(ctx, file, bytes, { actor: member.id, projectId, action: 'document.export' }, (saved) => ({
+        evidenceId: record.id,
+        name: record.name,
+        originalSha256: record.sha256,
+        originalIncluded: included,
+        ...(included && layer ? { searchable: { engine: layer.engine, sha256: layer.sha256 } } : {}),
+        ...saved,
+        highlights: annotations.length,
+        findings: findings.length,
+      }));
     },
 
     async exportProject(projectId, format = 'json') {
@@ -264,22 +248,12 @@ export function exportMethods(
         // The findings, and every quotation behind them, to sort and filter in a spreadsheet.
         const findings = await ctx.api.listFindings(projectId);
         const bytes = await xlsxBytes(findingsSheets({ findings, members: db.workspace.members }));
-        saveChosenFile(file, bytes);
-        const sha256 = sha256Hex(bytes);
-        audit.append({
-          actor: member.id,
-          projectId,
-          action: 'project.export',
-          detail: {
-            format: 'xlsx',
-            sha256,
-            bytes: bytes.length,
-            findings: findings.length,
-            quotations: findings.reduce((n, f) => n + f.citations.length, 0),
-          },
-        });
-        exported.add(file);
-        return { file, sha256, bytes: bytes.length };
+        return saveExport(ctx, file, bytes, { actor: member.id, projectId, action: 'project.export' }, (saved) => ({
+          format: 'xlsx',
+          ...saved,
+          findings: findings.length,
+          quotations: findings.reduce((n, f) => n + f.citations.length, 0),
+        }));
       }
       const memberName = (id: string | null) => db.workspace.members.find((m) => m.id === id)?.name ?? id;
       const shared = remote();
@@ -356,23 +330,13 @@ export function exportMethods(
           pages,
         });
         const bytes = await print(html, `${project.name} · CiteSeal review report · generated ${exportedAt}`);
-        saveChosenFile(file, bytes);
-        const sha256 = sha256Hex(bytes);
-        audit.append({
-          actor: member.id,
-          projectId,
-          action: 'project.export',
-          detail: {
-            format,
-            sha256,
-            bytes: bytes.length,
-            chats: chats.length,
-            policyPages: pages.filter((p) => p.ok).length,
-            policyPagesFailed: pages.filter((p) => !p.ok).length,
-          },
-        });
-        exported.add(file);
-        return { file, sha256, bytes: bytes.length };
+        return saveExport(ctx, file, bytes, { actor: member.id, projectId, action: 'project.export' }, (saved) => ({
+          format,
+          ...saved,
+          chats: chats.length,
+          policyPages: pages.filter((p) => p.ok).length,
+          policyPagesFailed: pages.filter((p) => !p.ok).length,
+        }));
       }
 
       const projectAudit = projectLog(projectId);
@@ -408,24 +372,15 @@ export function exportMethods(
         audit: projectAudit,
       };
       const json = JSON.stringify(bundle, null, 2);
-      saveChosenFile(file, json);
-      const sha256 = sha256Hex(json);
-      audit.append({
-        actor: member.id,
-        projectId,
-        action: 'project.export',
-        detail: {
-          format: 'json',
-          sha256,
-          findings: bundle.findings.length,
-          facts: bundle.facts.length,
-          people: bundle.people.length,
-          reviewTables: bundle.reviewTables.length,
-          evidence: bundle.evidence.length,
-        },
-      });
-      exported.add(file);
-      return { file, sha256, bytes: Buffer.byteLength(json) };
+      return saveExport(ctx, file, json, { actor: member.id, projectId, action: 'project.export' }, ({ sha256 }) => ({
+        format: 'json',
+        sha256,
+        findings: bundle.findings.length,
+        facts: bundle.facts.length,
+        people: bundle.people.length,
+        reviewTables: bundle.reviewTables.length,
+        evidence: bundle.evidence.length,
+      }));
     },
 
     async exportChat(chatId, format = 'pdf') {
@@ -450,24 +405,20 @@ export function exportMethods(
         format === 'docx'
           ? await htmlToDocx(html, `${chat.title} · session`, footer)
           : await deps.freeze!(html, footer);
-      saveChosenFile(file, bytes);
-      const sha256 = sha256Hex(bytes);
-      audit.append({
-        actor: member.id,
-        projectId: project.id,
-        action: 'chat.export',
-        detail: {
+      return saveExport(
+        ctx,
+        file,
+        bytes,
+        { actor: member.id, projectId: project.id, action: 'chat.export' },
+        (saved) => ({
           chatId,
           title: chat.title,
           format,
-          sha256,
-          bytes: bytes.length,
+          ...saved,
           turns: chat.turns.filter((t) => t.role !== 'tool' && t.role !== 'summary').length,
           steps: chat.turns.reduce((n, t) => n + (t.role === 'assistant' ? t.toolCalls.length : 0), 0),
-        },
-      });
-      exported.add(file);
-      return { file, sha256, bytes: bytes.length };
+        }),
+      );
     },
 
     async exportChronology(projectId, format) {
@@ -504,16 +455,11 @@ export function exportMethods(
                   `${project.name} · CiteSeal chronology · exported ${exportedAt}`,
                 ),
               );
-      saveChosenFile(file, bytes);
-      const sha256 = sha256Hex(bytes);
-      audit.append({
-        actor: member.id,
-        projectId,
-        action: 'chronology.export',
-        detail: { format, sha256, bytes: bytes.length, facts: facts.length },
-      });
-      exported.add(file);
-      return { file, sha256, bytes: bytes.length };
+      return saveExport(ctx, file, bytes, { actor: member.id, projectId, action: 'chronology.export' }, (saved) => ({
+        format,
+        ...saved,
+        facts: facts.length,
+      }));
     },
 
     async saveCopyOf(projectId, evidenceId) {
@@ -531,14 +477,11 @@ export function exportMethods(
       });
       await evidence.ensure(record);
       const bytes = evidence.readVerified(record);
-      saveChosenFile(file, bytes);
-      audit.append({
-        actor: member.id,
-        projectId,
-        action: 'evidence.save_copy',
-        detail: { evidenceId: record.id, name: record.name, sha256: sha256Hex(bytes), bytes: bytes.length },
-      });
-      exported.add(file);
+      saveExport(ctx, file, bytes, { actor: member.id, projectId, action: 'evidence.save_copy' }, (saved) => ({
+        evidenceId: record.id,
+        name: record.name,
+        ...saved,
+      }));
       return file;
     },
 
@@ -573,7 +516,7 @@ export function exportMethods(
         exported.add(file);
         return file;
       } finally {
-        if (runs.size === 0) evidence.releaseWorkingCopies();
+        releaseIfIdle(runs, evidence);
       }
     },
 

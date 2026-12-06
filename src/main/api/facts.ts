@@ -5,6 +5,7 @@ import { checkTypedQuotes } from '../quoteCheck';
 import { changedFields, newId, now, stampReview } from '../util';
 import type { ApiContext } from './context';
 import { missingDocuments } from '../missingDocuments';
+import { releaseIfIdle } from './idle';
 
 /** The chronology: dated facts with checked quotations, written by people or proposed by the assistant. */
 export function factMethods(
@@ -72,7 +73,7 @@ export function factMethods(
         'add_to_chronology',
         input.citations,
       );
-      if (runs.size === 0) evidence.releaseWorkingCopies();
+      releaseIfIdle(runs, evidence);
       if (problems.length > 0) throw new Error(`Not saved. ${problems.join(' ')}`);
       // Writing it is putting your name to it, so it starts confirmed by its author, as a finding does.
       const at = now();

@@ -57,6 +57,7 @@ import { createDerivedCopies } from './derivedCopies';
 import { createBatchJobs } from './batchJobs';
 import { createSpeechJobs } from './speechJobs';
 import { documentPasswords } from '../passwords';
+import { releaseIfIdle } from './idle';
 
 /** Once the app is up, the meaning index is looked at after this wait, so start-up is not slowed by it. */
 const MEANING_FIRST_KICK_MS = 20_000;
@@ -664,7 +665,7 @@ export function createContext(rawDeps: ApiDeps): ApiContext {
   // A document saved with a password to open is read with the passwords kept for its project, if one of them opens it.
   // A document closed on its last screen is let go a few seconds later, unless a review step is running.
   evidence.afterGrace = () => {
-    if (runs.size === 0) evidence.releaseWorkingCopies();
+    releaseIfIdle(runs, evidence);
   };
   evidence.onOcrJob = (job) => deps.emit({ chatId: job.id, type: 'ocr_job', job });
   evidence.passwords = (rec) => documentPasswords(deps.secrets, rec.projectId);
@@ -722,7 +723,7 @@ export function createContext(rawDeps: ApiDeps): ApiContext {
     connectorFor,
     // Downloaded copies go once read, unless a session is running: its steps may be holding them.
     releaseWhenIdle: () => {
-      if (runs.size === 0) evidence.releaseWorkingCopies();
+      releaseIfIdle(runs, evidence);
     },
   });
 

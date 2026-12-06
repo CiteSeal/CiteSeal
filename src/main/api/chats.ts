@@ -38,6 +38,7 @@ import { seesPictures } from '../../shared/vision';
 import { SyncOfflineError } from '../sync';
 import { newId, now } from '../util';
 import { clientInfo, tokenKey, type ApiContext } from './context';
+import { releaseIfIdle } from './idle';
 
 /** The longest name a session can be given. */
 const MAX_TITLE = 120;
@@ -372,7 +373,7 @@ export function chatMethods(
         runs.delete(chatId);
         for (const [id, q] of helperQuestions) if (q.chatId === chatId) helperQuestions.delete(id);
         // Nothing read for this step stays on disk once no review is running.
-        if (runs.size === 0) evidence.releaseWorkingCopies();
+        releaseIfIdle(runs, evidence);
         if (shared) {
           void shared.onEnd(controller.signal.aborted);
           return;

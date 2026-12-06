@@ -11,6 +11,7 @@ import type { SecretStore } from '../secrets';
 import type { Store } from '../store';
 import { now } from '../util';
 import type { ApiDeps } from '../api';
+import { releaseIfIdle } from './idle';
 
 /** Transcripts sent as a batch: submitted elsewhere, polled here, and finished when the batch ends. */
 export function createBatchJobs({
@@ -83,7 +84,7 @@ export function createBatchJobs({
       job.error = describeModelError(err);
     } finally {
       job.finishedAt = now();
-      if (runs.size === 0) evidence.releaseWorkingCopies();
+      releaseIfIdle(runs, evidence);
       publishBatch(job);
     }
   };

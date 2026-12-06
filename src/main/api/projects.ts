@@ -9,6 +9,7 @@ import { authorize, endpointsFor, resolveVia, TokenManager } from '../oauth';
 import { forgetDocumentPasswords } from '../passwords';
 import { newId, now, sha256Hex } from '../util';
 import { clientInfo, type ApiContext, tokenKey } from './context';
+import { releaseIfIdle } from './idle';
 
 /** Projects, cloud connections, their sources and files, search, and notes on files. */
 export function projectMethods(
@@ -378,7 +379,7 @@ export function projectMethods(
         user: { id: member.id, name: member.name },
         client: (deps.clientInfo ?? clientInfo)(),
       });
-      if (runs.size === 0) evidence.releaseWorkingCopies();
+      releaseIfIdle(runs, evidence);
       return result;
     },
 
@@ -395,7 +396,7 @@ export function projectMethods(
       });
       // It is opened on screen next: keep what was just fetched for that, rather than fetch it again.
       evidence.holdBriefly(rec);
-      if (runs.size === 0) evidence.releaseWorkingCopies();
+      releaseIfIdle(runs, evidence);
       return rec.id;
     },
 

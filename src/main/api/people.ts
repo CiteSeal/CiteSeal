@@ -6,6 +6,7 @@ import type { ApiContext } from './context';
 import path from 'node:path';
 import { communications, type MailSource, sourceMessages, type SourceMessage } from '../communications';
 import { EMAIL_EXT, isOutlookDataFile } from '../email/read';
+import { releaseIfIdle } from './idle';
 
 /** Who's who: the people and organizations in a project's documents, written by reviewers or proposed by the assistant. */
 export function peopleMethods(
@@ -156,7 +157,7 @@ export function peopleMethods(
         'add_person',
         input.citations,
       );
-      if (runs.size === 0) evidence.releaseWorkingCopies();
+      releaseIfIdle(runs, evidence);
       if (problems.length > 0) throw new Error(`Not saved. ${problems.join(' ')}`);
       const at = now();
       const person: Person = {

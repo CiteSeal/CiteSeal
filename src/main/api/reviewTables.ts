@@ -12,9 +12,11 @@ import {
   tableDetail,
   tableFields,
 } from '../reviewTables';
-import { fileNameBase, newId, now, saveChosenFile, sha256Hex, stampReview } from '../util';
+import { fileNameBase, newId, now, stampReview } from '../util';
 import { xlsxBytes } from '../xlsx';
 import type { ApiContext } from './context';
+import { releaseIfIdle } from './idle';
+import { saveExport } from './saveExport';
 
 /** Review tables: documents as rows, questions as columns, each cell an answer with a checked quotation. */
 export function reviewTableMethods(
@@ -35,7 +37,7 @@ export function reviewTableMethods(
   | 'answerCell'
   | 'exportReviewTable'
 > {
-  const { deps, store, audit, evidence, db, runs, exported } = ctx;
+  const { deps, store, audit, evidence, db, runs } = ctx;
   const { freshen } = ctx.team;
   const { projectFor } = ctx.access;
   const { folderContents, connectorFor } = ctx.storage;
@@ -254,7 +256,7 @@ export function reviewTableMethods(
           break;
         }
       }
-      if (runs.size === 0) evidence.releaseWorkingCopies();
+      releaseIfIdle(runs, evidence);
       if (problems.length > 0) throw new Error(`Not saved. ${problems.join(' ')}`);
       const evidenceId = citations[0]?.evidenceId ?? existing?.evidenceId ?? docs[0]?.id ?? '';
       // Quotations already checked stay with the cell, unless the person takes them out or the question changed.
@@ -325,16 +327,19 @@ export function reviewTableMethods(
       };
       const bytes =
         format === 'csv' ? Buffer.from(reviewTableCsv(input), 'utf8') : await xlsxBytes(reviewTableSheets(input));
-      saveChosenFile(file, bytes);
-      const sha256 = sha256Hex(bytes);
-      audit.append({
-        actor: member.id,
-        projectId: table.projectId,
-        action: 'table.export',
-        detail: { tableId, name: table.name, format, sha256, bytes: bytes.length, cells: cells.length },
-      });
-      exported.add(file);
-      return { file, sha256, bytes: bytes.length };
+      return saveExport(
+        ctx,
+        file,
+        bytes,
+        { actor: member.id, projectId: table.projectId, action: 'table.export' },
+        (saved) => ({
+          tableId,
+          name: table.name,
+          format,
+          ...saved,
+          cells: cells.length,
+        }),
+      );
     },
   };
 }
