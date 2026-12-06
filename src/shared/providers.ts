@@ -675,9 +675,18 @@ export function noThinkingParams(p: ProfileLike): Record<string, unknown> {
   return NO_THINKING[presetOf(p).id] ?? {};
 }
 
+/**
+ * Where a profile's calls go, as the audit log names it: its own address, or `unset` when it has none. Callers differ
+ * in what they write for no address ("api.anthropic.com" for a call, "default" for a setting change); the entries are
+ * hashed into the log, so each keeps its own word.
+ */
+export function endpointOf(p: ProfileLike, unset = 'api.anthropic.com'): string {
+  return p.baseUrl ?? unset;
+}
+
 /** The model a document is opened for, as its access record names it: the profile, the model, where it is sent, and how. */
 export function modelOf(p: ProfileLike & { name: string; model: string }) {
-  return { profile: p.name, model: p.model, endpoint: p.baseUrl ?? 'api.anthropic.com', access: accessOf(p) };
+  return { profile: p.name, model: p.model, endpoint: endpointOf(p), access: accessOf(p) };
 }
 
 /** Whether document text sent to this profile leaves hardware the user controls. */

@@ -8,7 +8,7 @@ import {
   type ProviderModels,
   WORKSPACE_PROFILE_ID,
 } from '../../shared/types';
-import { isPrivateAddress, missingKey, offeredModels } from '../../shared/providers';
+import { endpointOf, isPrivateAddress, missingKey, offeredModels } from '../../shared/providers';
 import { FIELDS, type ReviewerProfile } from '../../shared/personas';
 import { createModelProvider, describeModelError, isDroppedConnection, modelKeyName } from '../models';
 import { chatModels, listAnthropicModelInfo, listModels } from '../models/openaiCompat';
@@ -253,7 +253,7 @@ export function workspaceMethods(
         actor: actor.id,
         projectId: null,
         action: 'model_profile.save',
-        detail: { profileId: id, ...clean, endpoint: clean.baseUrl ?? 'default', keyChanged: Boolean(apiKey) },
+        detail: { profileId: id, ...clean, endpoint: endpointOf(clean, 'default'), keyChanged: Boolean(apiKey) },
       });
       return id;
     },
@@ -281,7 +281,7 @@ export function workspaceMethods(
         actor: actor.id,
         projectId: null,
         action: 'model_profile.test',
-        detail: { profileId: id, model: profile.model, endpoint: profile.baseUrl ?? 'default', ok: result.ok, ms },
+        detail: { profileId: id, model: profile.model, endpoint: endpointOf(profile, 'default'), ok: result.ok, ms },
       });
       return { ...result, ms };
     },
@@ -357,7 +357,7 @@ export function workspaceMethods(
         actor: actor.id,
         projectId: null,
         action: 'workspace_provider.save',
-        detail: { ...saved, endpoint: saved.baseUrl ?? 'default', keyChanged: Boolean(apiKey?.trim()) },
+        detail: { ...saved, endpoint: endpointOf(saved, 'default'), keyChanged: Boolean(apiKey?.trim()) },
       });
     },
 
@@ -382,7 +382,7 @@ export function workspaceMethods(
           offeredBy: offer?.createdBy ?? '',
           offeredAt: offer?.createdAt ?? '',
           ...setup.profile,
-          endpoint: setup.profile.baseUrl ?? 'default',
+          endpoint: endpointOf(setup.profile, 'default'),
         },
       });
     },

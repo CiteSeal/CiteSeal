@@ -58,3 +58,19 @@ export interface ModelProvider {
 /** Stands in for a picture that is no longer sent with the conversation. */
 export const IMAGE_DROPPED =
   '[A picture was shown here earlier. It is no longer attached, and what was noted about it stands; call view_image again only if you need to see it.]';
+
+/** Waits for `ms`, or until the call is stopped, whichever is first; a stopped call does not wait at all. */
+export function abortableSleep(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise<void>((resolve) => {
+    if (signal.aborted) return resolve();
+    const t = setTimeout(resolve, ms);
+    signal.addEventListener(
+      'abort',
+      () => {
+        clearTimeout(t);
+        resolve();
+      },
+      { once: true },
+    );
+  });
+}

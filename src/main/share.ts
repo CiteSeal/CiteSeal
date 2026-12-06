@@ -3,6 +3,7 @@ import type { CreateProjectBody, ProjectKeysBody, ProjectMembersBody } from '../
 import path from 'node:path';
 import type { RemoteMember, RemoteProject, SyncAnswer } from '../../server/protocol/wire.ts';
 import type { Project, Source } from '../shared/types';
+import { endpointOf } from '../shared/providers';
 import type { AuditLog } from './audit';
 import { newProjectKey, unwrapKey, verificationCode, verify, wrapSigningInput } from './e2e';
 import type { SecretStore } from './secrets';
@@ -73,7 +74,7 @@ export function createShare(deps: ShareDeps) {
           offeredAt: offer.createdAt,
           fromInviteLink: true,
           ...setup.profile,
-          endpoint: setup.profile.baseUrl ?? 'default',
+          endpoint: endpointOf(setup.profile, 'default'),
         },
       }),
   });

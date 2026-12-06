@@ -5,7 +5,7 @@ import type { SecretStore } from '../secrets';
 import { AnthropicProvider, describeAnthropicError } from './anthropic';
 import { OpenAICompatError, OpenAICompatProvider } from './openaiCompat';
 import { isInputRefused } from './refusal';
-import type { ModelProvider } from './types';
+import { abortableSleep, type ModelProvider } from './types';
 
 export const modelKeyName = (profileId: string) => `model:${profileId}:apiKey`;
 
@@ -73,19 +73,7 @@ export function isDroppedConnection(err: unknown): boolean {
  */
 export const DROP_RETRY = {
   waits: [3_000, 10_000],
-  sleep: (ms: number, signal: AbortSignal) =>
-    new Promise<void>((resolve) => {
-      if (signal.aborted) return resolve();
-      const t = setTimeout(resolve, ms);
-      signal.addEventListener(
-        'abort',
-        () => {
-          clearTimeout(t);
-          resolve();
-        },
-        { once: true },
-      );
-    }),
+  sleep: abortableSleep,
 };
 
 export const DROPPED_CONNECTION_MESSAGE =

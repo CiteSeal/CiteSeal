@@ -4,7 +4,14 @@ import { imageKey } from '../forensics/images';
 import { thinkingParams } from '../../shared/providers';
 import { sha256Hex } from '../util';
 import { InputRefusedError, inputRefusalOf } from './refusal';
-import { IMAGE_DROPPED, type ModelProvider, type ModelRequest, type ModelResponse, type ModelTurn } from './types';
+import {
+  abortableSleep,
+  IMAGE_DROPPED,
+  type ModelProvider,
+  type ModelRequest,
+  type ModelResponse,
+  type ModelTurn,
+} from './types';
 
 /**
  * Adapter for any endpoint that speaks the OpenAI Chat Completions wire format:
@@ -100,19 +107,7 @@ export const BUSY_RETRY = {
   waits: [4_000, 10_000, 20_000, 40_000, 60_000],
   /** Retry-After is followed up to this long; a provider asking for longer is not waited on. */
   longest: 120_000,
-  sleep: (ms: number, signal: AbortSignal) =>
-    new Promise<void>((resolve) => {
-      if (signal.aborted) return resolve();
-      const t = setTimeout(resolve, ms);
-      signal.addEventListener(
-        'abort',
-        () => {
-          clearTimeout(t);
-          resolve();
-        },
-        { once: true },
-      );
-    }),
+  sleep: abortableSleep,
 };
 
 /** The wait a Retry-After header asks for, in milliseconds: seconds, or an HTTP date. */
@@ -186,15 +181,7 @@ export class OpenAICompatProvider implements ModelProvider {
         ...privacyParams(this.profile),
         // The thinking level for this call, in the provider's own words. OpenRouter's privacy and reasoning settings do not overlap.
         ...extra,
-        // Several providers reject an empty tools list outright.
-        ...(req.tools.length > 0
-          ? {
-              tools: req.tools.map((t) => ({
-                type: 'function',
-                function: { name: t.name, description: t.description, parameters: t.inputSchema },
-              })),
-            }
-          : {}),
+        ...wireTools(req.tools),
       }),
     });
     if (!res.ok || !res.body) {
@@ -267,13 +254,7 @@ export class OpenAICompatProvider implements ModelProvider {
         return { id: c.id || `call_${index}`, name: c.name, input: parseToolArgs(c.args) };
       });
 
-    let stop: ModelResponse['stop'] = 'end';
-    let note: string | undefined;
-    if (finish === 'length') stop = 'max_tokens';
-    else if (finish === 'content_filter') {
-      stop = 'refusal';
-      note = "The provider's content filter stopped this response.";
-    } else if (toolCalls.length > 0) stop = 'tool_use';
+    const { stop, note } = stopFor(finish, toolCalls.length);
 
     const thought = !reasoning.trim()
       ? {}
@@ -282,6 +263,29 @@ export class OpenAICompatProvider implements ModelProvider {
         : { reasoning };
     return { text, toolCalls, stop, servedModel, note, usage, ...thought };
   }
+}
+
+/** The tools of a request in the chat-completions form, or nothing when there are none: several providers reject an empty list outright. */
+function wireTools(tools: ModelRequest['tools']): Record<string, unknown> {
+  return tools.length > 0
+    ? {
+        tools: tools.map((t) => ({
+          type: 'function',
+          function: { name: t.name, description: t.description, parameters: t.inputSchema },
+        })),
+      }
+    : {};
+}
+
+/** Why a chat-completions answer stopped, in the harness's terms, with the note a provider's content filter earns. */
+function stopFor(
+  finish: string | null | undefined,
+  toolCallCount: number,
+): { stop: ModelResponse['stop']; note?: string } {
+  if (finish === 'length') return { stop: 'max_tokens' };
+  if (finish === 'content_filter')
+    return { stop: 'refusal', note: "The provider's content filter stopped this response." };
+  return { stop: toolCallCount > 0 ? 'tool_use' : 'end' };
 }
 
 /**
@@ -293,14 +297,7 @@ export function chatBody(profile: ModelProfile, req: Omit<ModelRequest, 'signal'
     model: profile.model,
     messages: toWireMessages(req.system, req.turns, req.images),
     ...privacyParams(profile),
-    ...(req.tools.length > 0
-      ? {
-          tools: req.tools.map((t) => ({
-            type: 'function',
-            function: { name: t.name, description: t.description, parameters: t.inputSchema },
-          })),
-        }
-      : {}),
+    ...wireTools(req.tools),
   };
 }
 
@@ -330,13 +327,7 @@ export function fromCompletion(body: unknown, requested: string): ModelResponse 
       input: parseToolArgs(tc.function?.arguments ?? ''),
     };
   });
-  let stop: ModelResponse['stop'] = 'end';
-  let note: string | undefined;
-  if (choice?.finish_reason === 'length') stop = 'max_tokens';
-  else if (choice?.finish_reason === 'content_filter') {
-    stop = 'refusal';
-    note = "The provider's content filter stopped this response.";
-  } else if (toolCalls.length > 0) stop = 'tool_use';
+  const { stop, note } = stopFor(choice?.finish_reason, toolCalls.length);
   const reasoning = msg.reasoning_content ?? msg.reasoning ?? '';
   return {
     text: msg.content ?? '',

@@ -22,7 +22,7 @@ import { MemorySecretStore } from '../secrets';
 import type { SessionSettings } from '../sharedChats';
 import type { Store } from '../store';
 import { SyncHttpError } from '../sync';
-import { accessOf, fitThinking, missingKey, modelLabel, modelOf } from '../../shared/providers';
+import { accessOf, endpointOf, fitThinking, missingKey, modelLabel, modelOf } from '../../shared/providers';
 import { THINKING_ORDER } from '../../shared/types';
 import { contextUse, inProcessRunner } from '../agent/loop';
 import { sessionMarks, type SessionMarks, unreadFromMarks } from '../gaps';
@@ -215,7 +215,7 @@ export function chatMethods(
               purpose: 'look',
               profile: visionProfile.name,
               model: visionProfile.model,
-              endpoint: visionProfile.baseUrl ?? 'api.anthropic.com',
+              endpoint: endpointOf(visionProfile),
               access: accessOf(visionProfile),
               picturesSent: [ref.evidenceId],
               ...(ref.page ? { page: ref.page } : {}),
@@ -720,7 +720,7 @@ export function chatMethods(
           chatId,
           profile: profile.name,
           model: profile.model,
-          endpoint: profile.baseUrl ?? 'default',
+          endpoint: endpointOf(profile, 'default'),
           access: accessOf(profile),
         },
       });
@@ -770,7 +770,7 @@ export function chatMethods(
         projectId: project.id,
         action: 'project.backup_reader',
         detail: profile
-          ? { profile: profile.name, model: profile.model, endpoint: profile.baseUrl ?? 'api.anthropic.com' }
+          ? { profile: profile.name, model: profile.model, endpoint: endpointOf(profile) }
           : { profile: null },
       });
     },
@@ -802,7 +802,7 @@ export function chatMethods(
         else delete next[key];
         if (p && !own) next[modelKey[key]] = p.model;
         else delete next[modelKey[key]];
-        said[key] = p ? { profile: p.name, model: p.model, endpoint: p.baseUrl ?? 'api.anthropic.com' } : null;
+        said[key] = p ? { profile: p.name, model: p.model, endpoint: endpointOf(p) } : null;
       }
       if (patch.transcribeFrom !== undefined && (patch.transcribeFrom ?? 'ocr') !== (before.transcribeFrom ?? 'ocr')) {
         if (patch.transcribeFrom === 'pictures') next.transcribeFrom = 'pictures';
@@ -875,7 +875,7 @@ export function chatMethods(
           chatId: chat.id,
           profile: profile.name,
           model: profile.model,
-          endpoint: profile.baseUrl ?? 'default',
+          endpoint: endpointOf(profile, 'default'),
         },
       });
       return chat;
