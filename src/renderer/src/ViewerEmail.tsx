@@ -47,7 +47,7 @@ export function initials(from: string | undefined): string {
 }
 
 /** A steady color for a sender, so each person in a thread keeps theirs. */
-function hue(from: string | undefined): number {
+export function hue(from: string | undefined): number {
   const key = (from ?? '').toLowerCase().match(/<([^>]+)>/)?.[1] ?? (from ?? '').toLowerCase();
   let h = 0;
   for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) >>> 0;

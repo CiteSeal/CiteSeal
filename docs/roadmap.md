@@ -28,8 +28,8 @@ On December 3, 2026 the three items under **Now**, and cite-checking, the second
 wrote to whom, findings as Excel, and the gaps left in review tables and the chronology were built. Everything else
 below is tabled until it is taken up again:
 
-- reading chat exports (Slack, Teams, WhatsApp) (ZIP archives, and Outlook data files, PST and OST, were built on
-  December 5, 2026; PowerPoint, .pptx and .ppt, on December 6);
+- reading chat exports other than WhatsApp's (Slack, Teams) (ZIP archives, and Outlook data files, PST and OST, were
+  built on December 5, 2026; PowerPoint, .pptx and .ppt, and WhatsApp chat exports on December 6);
 - languages other than English; first-pass coding with measured accuracy; reusable instructions;
 - the assistant saving a document as Word, and captured frames in the exports;
 - a quality-check step and batches in review (rows can be given to teammates);
@@ -99,7 +99,7 @@ Read the file types that are acquired but not read today
 - older Office formats: .doc, .xls, .ppt (.doc and .xls read since December 3, 2026; .ppt, with .pptx, since
   December 6);
 - ZIP archives (read since December 5, 2026);
-- chat exports (Slack, Teams, WhatsApp).
+- chat exports (Slack, Teams, WhatsApp) (WhatsApp read since December 6, 2026).
 
 With email come threading, attachment families (an email and its attachments as one unit) and de-duplication.
 
@@ -126,10 +126,21 @@ own fingerprint and audit entry, searched, listed under the archive on the Files
 and opened by the assistant (`open_archive_entry`); taken from the archive again when its copy is missing, never saved a
 second time beside the originals. Limits: 200 MB a file, 5,000 files and 2 GB an archive, three archives deep; files
 protected by a password, the clutter a Mac adds and damaged files listed with the reason. Still open: other archive
-kinds (.rar, .7z, .tar), password-protected ZIPs and chat exports. **PowerPoint built on December 6, 2026** (manual,
+kinds (.rar, .7z, .tar), password-protected ZIPs and chat exports other than WhatsApp's. **PowerPoint built on December 6, 2026** (manual,
 [chapter 14](manual/14-file-types.md#powerpoint-presentations)): `.pptx` and `.ppt` read a slide to a unit in the
 order of the slide show, with speaker notes, and a `.pptx`'s tables, picture descriptions, hidden slides and comments;
 a `.pptx` with a password to open asks for it. Still open: a `.ppt`'s comments, and encrypted `.ppt` files.
+
+**WhatsApp chat exports built on December 6, 2026** (manual,
+[chapter 14](manual/14-file-types.md#whatsapp-chat-exports)): a .txt file, on its own or unpacked from a ZIP, known as
+an export by its lines (iPhone and Android forms; dates with slashes, dots or dashes, two- or four-digit years, 12- and
+24-hour clocks), never by its name; its text kept as the file's, cut into sections between messages; the document
+screen showing each message with its sender, time and day, system lines apart, and the files it names opened from the
+same archive or folder; counted in who wrote to whom (each message to everyone else who wrote in the chat, one
+conversation a chat, phone numbers matched however spaced, a chat exported twice counted once); the assistant told who
+wrote, when and how the dates were read. The order of the dates (day or month first) is decided for the whole file
+from its own evidence, and not guessed when it gives none. Still open: Slack and Teams exports, AM and PM written in
+other languages, and the media a chat sent read as part of it.
 
 - **Who has it:** every eDiscovery platform (Relativity, Everlaw, DISCO, Reveal, Logikcull), Nuix, Intella.
 - **Notes:** each item unpacked from a container needs its own evidence record pointing at the container, the way OCR

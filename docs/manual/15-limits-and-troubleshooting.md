@@ -7,7 +7,8 @@
 - **Tell speakers apart, or hear anything but speech.** A speech transcript (see
   [chapter 14](14-file-types.md#speech-in-recordings-and-video)) writes out what is said and when, not who said it,
   and nothing about tone, music or other sounds. It can mishear, so the recording stays the evidence.
-- **Read chat exports, OpenDocument text and presentations, or archives other
+- **Read chat exports other than WhatsApp's** (Slack, Teams and others; one in plain text reads as plain text),
+  **OpenDocument text and presentations, or archives other
   than ZIP** (.rar, .7z, .tar). They are acquired and given a fingerprint, but not read. Spreadsheets, Excel's and
   OpenDocument's, are read (see [chapter 14](14-file-types.md#spreadsheets)), and so are PowerPoint presentations
   (see [chapter 14](14-file-types.md#powerpoint-presentations)) and ZIP archives (see
@@ -16,6 +17,13 @@
   5,000 or past 2 GB unpacked from one archive in all, the clutter a Mac adds, and a damaged file are listed but not
   unpacked, each with the reason. An archive inside three others is listed but not unpacked. An archive split across
   several files is not read (see [chapter 14](14-file-types.md#what-is-not-unpacked)).
+- **Read every WhatsApp export as a chat.** A chat of fewer than three messages, one whose lines are written in more
+  than one form, or one whose times use words for AM and PM other than English's (am, a.m., a. m.) reads as plain
+  text. Dates that could be day first or month first are not read when nothing in the chat tells which (see
+  [chapter 14](14-file-types.md#whatsapp-chat-exports)). The export does not say whose phone it came from; two people
+  saved under the same name are one sender to the app; and a file a chat names opens from the chat only when it is in
+  the same ZIP archive or folder as the chat. A phone number counts as the same person only when it is written with
+  its country code both times, or without it both times.
 - **Tell whether a quoted email is what was sent.** The earlier messages of a thread are rebuilt from the text of the
   email that quotes them (see [chapter 14](14-file-types.md#threads)). It counts a message once wherever it is found,
   by its sender, date, subject and opening words; two copies that differ in those are counted apart.

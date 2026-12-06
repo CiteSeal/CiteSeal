@@ -9798,6 +9798,180 @@ details[open] > :not(summary) {
   gap: 8px 16px;
   width: min(820px, 100%);
 }
+/* ---------- A WhatsApp chat export: its messages, drawn from the stored text ---------- */
+.chat-section {
+  position: relative;
+  flex: none;
+  width: min(820px, 100%);
+  color: #1b1b1b;
+  color-scheme: only light;
+}
+.chat-section .page-number {
+  margin-top: 3px;
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.ch-paper {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 22px 18px;
+  background: var(--page);
+  border-radius: var(--r-md);
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.16),
+    0 8px 24px rgba(0, 0, 0, 0.1);
+  font: 14px/1.55 var(--font-sans, -apple-system, system-ui, sans-serif);
+}
+.ch-run-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+/* The day, from an attribute: drawn, but not part of the text. */
+.ch-day {
+  align-self: center;
+}
+.ch-day::before {
+  content: attr(data-day);
+  display: inline-block;
+  padding: 2px 12px;
+  border-radius: var(--r-pill);
+  background: #f1efea;
+  color: #5c5952;
+  font-size: 12px;
+  font-weight: 500;
+}
+/* One sender's messages, one after another, under their initials in their own color. */
+.ch-run {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-left: 48px;
+}
+.ch-run::before {
+  content: attr(data-initials);
+  position: absolute;
+  left: 0;
+  top: 2px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: hsl(var(--av, 210) 42% 40%);
+  color: #fff;
+  font-weight: 600;
+  font-size: 13px;
+}
+.ch-run-system {
+  padding-left: 0;
+  align-items: center;
+}
+.ch-run-system::before {
+  display: none;
+}
+.ch-msg {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* The date and time as the file writes them, set to the right of what was said. */
+.ch-stamp {
+  grid-column: 2;
+  grid-row: 1;
+  color: #6f6b62;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ch-body {
+  grid-column: 1;
+  grid-row: 1;
+}
+.ch-who {
+  display: block;
+}
+.ch-name {
+  font-weight: 600;
+  color: hsl(var(--av, 210) 45% 30%);
+}
+.ch-colon {
+  color: #6f6b62;
+}
+/* A sender's later message in a run: the name is still the file's text, set small. */
+.ch-again .ch-who {
+  display: inline;
+  font-size: 11.5px;
+}
+.ch-again .ch-name {
+  font-weight: 400;
+  color: #6f6b62;
+}
+.ch-system {
+  max-width: 100%;
+  padding: 3px 12px;
+  border-radius: var(--r-md);
+  background: #f4f2ed;
+  color: #5c5952;
+  font-size: 12.5px;
+}
+.ch-system .ch-who {
+  display: inline;
+}
+.ch-system .ch-name {
+  font-weight: 400;
+  color: #5c5952;
+}
+.ch-deleted .ch-text,
+.ch-omitted .ch-text {
+  font-style: italic;
+  color: #6f6b62;
+}
+.ch-continued {
+  display: block;
+  color: #5c5952;
+}
+.ch-file {
+  padding: 1px 5px;
+  border-radius: var(--r-xs);
+  background: #eef1f6;
+  color: #1f3a5f;
+}
+.ch-file:not(.ch-had) {
+  background: #f1efea;
+  color: #5c5952;
+}
+/* "Open" beside a file the project has, from the style sheet: drawn, but not part of the text. */
+.ch-open {
+  margin: 0 4px;
+  padding: 0 8px;
+  border: 1px solid #dcdad3;
+  border-radius: var(--r-sm);
+  background: #fff;
+  color: #1f3a5f;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.6;
+  vertical-align: baseline;
+  cursor: pointer;
+}
+.ch-open::before {
+  content: 'Open';
+}
+.ch-open:hover {
+  border-color: #8a867d;
+  background: #faf9f6;
+}
+.ch-open:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
 @media (max-width: 640px) {
   .em-card {
     padding: 56px 14px 14px;
@@ -9810,6 +9984,18 @@ details[open] > :not(summary) {
   }
   .em-head {
     margin-right: 0;
+  }
+  .ch-paper {
+    padding: 12px 14px 14px;
+  }
+  .ch-msg {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ch-stamp {
+    grid-column: 1;
+  }
+  .ch-body {
+    grid-row: 2;
   }
 }
 

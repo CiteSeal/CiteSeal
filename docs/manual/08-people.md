@@ -61,13 +61,18 @@ clicking a name that says "Ms. Diaz", shows every fact that names her either way
 
 **Who wrote to whom**, at the top of the People tab, shows the email the project has read: every message in its email
 files and mailboxes (Outlook data files included) and their attachments, every earlier message they quote or forward, and every message of an email
-thread printed to PDF (see [chapter 14](14-file-types.md#email)). Nothing is downloaded or read again for it; a
-document the project has not read yet is not counted.
+thread printed to PDF (see [chapter 14](14-file-types.md#email)). It counts the WhatsApp chats the project has read
+too (see [chapter 14](14-file-types.md#whatsapp-chat-exports)): each message someone sent in a chat is counted as sent
+to everyone else who wrote in that chat (in a group, all the others), never as copied (Cc), and WhatsApp's own lines
+are no one's. Someone in the chat who never wrote in it is not counted as a recipient, since the export does not name
+them. Nothing is downloaded or read again for it; a document the project has not read yet is not counted.
 
 - **By people** lists each sender and each person they wrote to, the busiest first: how many messages, how many of
   them with the person only copied (Cc), the dates of the first and last, and a line marking when each was written. A
   person in the who's who is shown by their who's-who name, with a check mark, found by their name or by an email
-  address among their other names; anyone else is shown as their name and address. Open a pair to list its messages.
+  address among their other names; anyone else is shown as their name and address. A chat gives no addresses: its
+  people are named as the exporting phone saved them, or by phone number, and a phone number among someone's other
+  names finds them however it is spaced ("+1 555-123-4567" is "+1 (555) 123 4567"). Open a pair to list its messages.
 - **Not in the who's who**, above the pairs, counts the people and addresses the emails name that no entry has. Open
   it to list them, those in the most messages first, and say who each one is:
   - **Same as…** chooses someone already listed. The row then says what the match will do, and **Match** makes it:
@@ -79,12 +84,15 @@ document the project has not read yet is not counted.
   someone else confirmed goes back to proposed, as the row says before you match. To take a match off later, edit the
   person on **Who's who** and remove the address from their other names. The filter narrows this list too.
 - **By conversation** groups the messages by subject, without "Re:", "Fwd:" and their translations, the latest first,
-  with the people in each. Open one to list its messages in date order.
+  with the people in each. A chat is one conversation, named for whom it is with when the name of its file or archive
+  says ("WhatsApp chat: Ana Diaz"), otherwise for who wrote in it. Open one to list its messages in date order.
 
 The same message is often found in several places: in its own email file, quoted in a reply, in a mailbox, printed in a
 PDF. It is counted once, and listed with each place it was found, the email's own copy first; each opens the document
-there. A message found only quoted in another is counted as that email gives it, which its sender could have edited.
+there. A chat exported twice is counted once too, message by message, while two messages alike in one chat (the same
+"ok" twice in a minute) stay two. A message found only quoted in another is counted as that email gives it, which its sender could have edited.
 
 Dates are read as each email writes them, in English and the main European languages; a date written only in numbers
 that could be day first or month first (03/04/2023) is not read, and the message is listed with the date as written.
+A chat's dates are read in the order the chat itself shows, or kept as written when it does not show one.
 Filter by a name, an address or a subject.

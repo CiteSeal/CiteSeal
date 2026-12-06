@@ -9,6 +9,7 @@ the assistant can read.
 | PDF with text, Word (.docx and .doc, see below), and any plain-text file: text, CSV, HTML, source code, scripts, logs | The text is taken from the file. A page that is a scan, or whose text is a poor reading, is read by OCR instead (see [below](#text-read-by-ocr)). | Yes |
 | Email: a message (.eml, Outlook .msg) or a mailbox (.mbox, or an Outlook data file: .pst, .ost) | Each message's headers and body; its attachments open as documents of their own (see below). | Yes |
 | PowerPoint presentation (.pptx, .ppt, and slide shows: .ppsx, .pps) | Each slide's text, a slide to a unit, in the order of the slide show, with its speaker notes and comments (see [below](#powerpoint-presentations)). | Yes, with the slide |
+| WhatsApp chat export (a .txt file, on its own or in a ZIP) | Each message with its date, time and sender; the files it names open when the project has them (see [below](#whatsapp-chat-exports)). | Yes |
 | ZIP archive (.zip) | The list of the files in it; each file is unpacked as a document of its own and read as what it is (see [below](#zip-archives)). | The list, yes; each file, as a document of its own |
 | Spreadsheet: Excel (.xlsx, .xlsm, .xls) or OpenDocument (.ods) | Each sheet's cells, row by row, with its formulas, comments and what it keeps hidden (see below). | Yes, with the sheet and cells |
 | Scanned PDF, photograph or screenshot of a document (PNG, JPEG, WebP, BMP, GIF, HEIC) | Read by text recognition (OCR) on this computer: the app reads the printed text in the picture or scan. | Yes, labeled "read by OCR" |
@@ -184,6 +185,74 @@ against that text like any other.
 ### Email threads printed to PDF
 
 A thread printed to PDF is a PDF like any other: it opens as its pages. The message view is only for email files.
+
+## WhatsApp chat exports
+
+WhatsApp's **Export chat** writes a chat as a text file. On an iPhone it is `_chat.txt`, inside a ZIP archive named like
+"WhatsApp Chat - Ana Diaz.zip", with the photos and other files beside it when the chat is exported with media. On
+Android it is a file named like "WhatsApp Chat with Ana Diaz.txt", with the media sent alongside.
+
+The app knows such a file by what it says, not by its name. A `.txt` file, or one unpacked from a ZIP archive, is read
+as a chat when its first line is a message line; when it holds at least three, all written in one form, at least one of
+them sent by someone; when nine in ten or more of its lines that start with a date are such message lines; and when
+its dates agree on which way round they are written (see below). Any other text file is read as text, exactly as
+before.
+
+**What is read.** Each message: the date and time it was sent, as written, who sent it, and what they said. A line
+that does not start with a date goes on with the message before, so a message of several lines is one message. Both
+forms are read:
+
+- iPhone: `[14/03/2023, 09:30:12] Ana Diaz: Did you sign the lease?`
+- Android: `14/03/2023, 09:30 - Ana Diaz: Did you sign the lease?`
+
+Dates may be written with slashes, dots or dashes, with a two- or four-digit year, or year first; times with or
+without seconds, on a 24-hour clock or with AM and PM (also written am, a.m. or a. m.). The invisible marks WhatsApp
+puts around names and files are kept in the text and passed over in reading it. The lines WhatsApp writes itself
+("Messages and calls are end-to-end encrypted…", "Ana Diaz created group…", "You changed the subject…") are kept as
+system lines, sent by no one; an iPhone writes them under the chat's own name, which is not taken for a sender.
+
+**The text is the file's.** Nothing is rewritten or reordered: quotes are checked word for word against the file's own
+text, the date and the name included when you quote them. The chat is split into sections like any text document, of
+about 3,000 characters, but always between two messages, never inside one. A message longer than a section is a
+section of its own. Search finds a chat's words and opens the chat at the section they are in.
+
+**On the document screen** a bar above the chat says how many messages it has, who wrote in it, the dates of the first
+and last, and how the order of its dates was told. Each message shows its sender's name in a color of their own, and
+its date and time as written beside what was said. A sender's messages one after another are kept together under
+their initials, each day is named where it starts, and WhatsApp's own lines are set apart in gray. The export does not
+say whose phone it came from, so no one is shown on the other side as "me": everyone is told apart by name and color.
+A long chat is shown 20 sections at a time, with **Previous 20** and **Next 20**; a search hit, a highlight or a
+finding in another stretch brings that stretch up. You select and highlight a message's words as in any text document.
+
+![A WhatsApp chat on the document screen: a bar with the number of messages, who wrote and how the dates were read, then each message under its sender's name with its date and time as written, a line written by WhatsApp in gray, a file a message sent, and a deleted message](../screens/whatsapp-chat.png)
+
+**Attachments.** A message that sent a file names it: `<attached: 00000012-PHOTO-2023-03-12-09-30-12.jpg>` from an
+iPhone, `IMG-20230312-WA0003.jpg (file attached)` from Android. The name is set apart, with **Open** beside it when the
+project has the file: a file of that name in the same ZIP archive as the chat, or in the same folder as the chat's file
+(one the project has opened, or one listed on the Files tab). It opens as a document of its own, read as what it is. A
+file that is not there is shown by name only. A chat exported without media says "<Media omitted>" or "image
+omitted" instead; a deleted message says "This message was deleted"; an edited one ends with "<This message was
+edited>". Each is shown as written.
+
+**What is not read.** The export holds only what WhatsApp writes in it: not who owned the phone, not the message a
+reply quoted, reactions, or anything said in a call. Names are those the exporting phone had saved, or phone numbers.
+The files a chat sent are read as documents of their own, not as part of the chat. Exports of other chat apps (Slack,
+Teams and others) are read as plain text.
+
+**Which way round the dates are.** A phone writes dates in its own order: 14/03/2023 is day first, 3/14/23 month
+first. The app decides the order once, for the whole chat, from the chat itself: a date whose first number is over 12
+is day first, one whose second number is over 12 is month first, and if neither occurs, the order in which the dates
+only run forward is taken. A file with some dates that can only be day first and others that can only be month first
+is not read as a chat. When nothing in the chat tells, the order is not guessed, as for an email (see
+[chapter 8](08-people.md#who-wrote-to-whom)): each day is shown as written ("01/02/2023 (day or month first: not told by
+the file)"), the bar says the order could not be told, the assistant is told not to read the dates either way, and
+on the People tab the chat's messages are listed with their dates as written and are not placed in time.
+
+A chat the project read as plain text before December 6, 2026 is cut at the same places as before wherever no
+message ran across a cut, so the section numbers its highlights and quotes give still point at the same words. Where a
+message did run across one, that message now starts the next section, and the sections after it may be numbered
+differently once the chat is read again. Until then the screen shows the rest of such a message at the top of the
+next section.
 
 ## ZIP archives
 

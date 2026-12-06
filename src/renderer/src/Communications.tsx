@@ -9,7 +9,7 @@ import { useLoader } from './useLoader';
 import { initials } from './ViewerEmail';
 
 /**
- * The People tab: the who's who, or who wrote to whom in the emails the project has read, by person and by
+ * The People tab: the who's who, or who wrote to whom in the emails and chats the project has read, by person and by
  * conversation, each message with every place it was found.
  */
 export function PeopleViews(props: ComponentProps<typeof PeopleTab>) {
@@ -205,6 +205,7 @@ const HOW: Record<MailMessage['copies'][number]['how'], string> = {
   quoted: 'quoted',
   forwarded: 'forwarded',
   printed: 'printed',
+  chat: 'the chat',
 };
 
 /** A message: when, who to whom, its subject, and each place it was found, as buttons that open it there. */
@@ -295,9 +296,9 @@ export function CommunicationsView({
   if (data.messages.length === 0)
     return (
       <div className="scroll pad-lg">
-        <Empty icon="chat" title="No emails read yet">
-          Emails (.eml, .msg, mailboxes) and PDFs of printed email threads appear here once the project has read them:
-          open them, have the assistant read them, or run Check on the Automated checks tab.
+        <Empty icon="chat" title="No emails or chats read yet">
+          Emails (.eml, .msg, mailboxes), PDFs of printed email threads and WhatsApp chat exports appear here once the
+          project has read them: open them, have the assistant read them, or run Check on the Automated checks tab.
         </Empty>
       </div>
     );

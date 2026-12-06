@@ -6,7 +6,10 @@
 export const MAILBOX_WINDOW = 200;
 
 /** The first message (from 0) of the stretch of `MAILBOX_WINDOW` messages that holds message `page` (from 1). */
-export const windowAt = (page: number) => Math.floor((Math.max(1, page) - 1) / MAILBOX_WINDOW) * MAILBOX_WINDOW;
+export const windowAt = (page: number) => stretchAt(page, MAILBOX_WINDOW);
+
+/** The first section (from 0) of the stretch of `size` sections that holds section `page` (from 1): a long chat's. */
+export const stretchAt = (page: number, size: number) => Math.floor((Math.max(1, page) - 1) / size) * size;
 
 /** The sender of a message as the bar over a thread names them: the name without the address or its quotes. */
 export const senderName = (from: string | undefined) =>

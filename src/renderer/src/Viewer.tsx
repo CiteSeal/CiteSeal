@@ -55,7 +55,9 @@ import { ExportChoices } from './ProjectMenu';
 import { ConfirmButton, count, errorText, Icon, Loading, SealCheck, shortHash, warnFailed } from './ui';
 import { pdfAsset, type Pdf, type Tool, placesOf, PdfPage, TextSection, PictureAreas } from './ViewerPages';
 import { type PickedCell, type Seek, SheetSection } from './ViewerSheet';
-import { EmailSection, MAILBOX_WINDOW, MailboxWindow, ThreadBar, windowAt } from './ViewerEmail';
+import { EmailSection, MAILBOX_WINDOW, MailboxWindow, ThreadBar } from './ViewerEmail';
+import { CHAT_WINDOW, ChatBar, ChatSection, ChatWindow } from './ViewerChat';
+import { stretchAt } from '../../shared/mailbox';
 import {
   Details,
   DetailsForm,
@@ -590,10 +592,16 @@ function DocumentPane(
     [project.id, evidenceId, readNow],
   );
 
+  /** A long WhatsApp chat: laid out a stretch of its sections at a time, all of them sent (they are its plain text). */
+  const longChat = doc?.kind === 'text' && doc.chat && (doc.sections?.length ?? 0) > CHAT_WINDOW;
+  /** How many sections (a mailbox's messages, a chat's sections) a stretch of a long document holds. */
+  const stretchSize = longChat ? CHAT_WINDOW : MAILBOX_WINDOW;
   // A text document (sections, sheets, messages) goes to the section asked for as a PDF goes to its page; a long
-  // mailbox shown a stretch at a time goes there itself (below).
+  // mailbox or chat shown a stretch at a time goes there itself (below).
   const sectionCount =
-    doc?.kind === 'text' && !(doc.email && doc.unit === 'message' && (doc.sections?.length ?? 0) > MAILBOX_WINDOW)
+    doc?.kind === 'text' &&
+    !longChat &&
+    !(doc.email && doc.unit === 'message' && (doc.sections?.length ?? 0) > MAILBOX_WINDOW)
       ? (doc.sections?.length ?? null)
       : null;
   const { current, typed, setTyped, trackPage, jump, goTo } = usePageTracking(
@@ -604,21 +612,25 @@ function DocumentPane(
     embedded ? 'fitted' : `${ratio} ${base}`,
   );
 
-  /** How many messages a mailbox shown a stretch at a time has; 0 for any other document. */
+  /** How many messages a mailbox shown a stretch at a time has, or sections a chat has; 0 for any other document. */
   const windowed =
-    doc?.kind === 'text' && doc.email && doc.unit === 'message' && (doc.sections?.length ?? 0) > MAILBOX_WINDOW
-      ? doc.sections!.length
+    longChat ||
+    (doc?.kind === 'text' && doc.email && doc.unit === 'message' && (doc.sections?.length ?? 0) > MAILBOX_WINDOW)
+      ? doc!.sections!.length
       : 0;
   /** The message to go to once its stretch of the mailbox is on screen. */
   const [soughtMessage, setSoughtMessage] = useState<number | null>(null);
   // A long mailbox opens at the stretch holding the message asked for (a search hit, a citation), and goes to it.
   useEffect(() => {
     if (!windowed) return;
-    setShownFrom(windowAt(props.page ?? 1));
+    setShownFrom(stretchAt(props.page ?? 1, stretchSize));
     if (props.page) setSoughtMessage(props.page);
-  }, [windowed, doc?.record.id, props.page]);
-  /** The stretch of a long mailbox that has come: its first message, from 0. Not the one wanted while it is fetched. */
-  const stretchHere = windowed ? (doc?.mailbox?.from ?? 0) : 0;
+  }, [windowed, stretchSize, doc?.record.id, props.page]);
+  /**
+   * The stretch of a long mailbox that has come: its first message, from 0. Not the one wanted while it is fetched. A
+   * chat's sections are all here, so the stretch wanted is the one here.
+   */
+  const stretchHere = windowed ? (longChat ? shownFrom : (doc?.mailbox?.from ?? 0)) : 0;
   // The stretch wanted is asked for when it is not the one here; once it is, the message sought is gone to.
   useEffect(() => {
     if (!windowed) return;
@@ -1175,9 +1187,9 @@ function DocumentPane(
   const show = (id: string, page: number) => {
     setActive(id);
     // A message of a long mailbox outside the stretch shown is brought into it first.
-    if (windowed && windowAt(page) !== shownFrom) {
+    if (windowed && stretchAt(page, stretchSize) !== shownFrom) {
       setSoughtMessage(page);
-      setShownFrom(windowAt(page));
+      setShownFrom(stretchAt(page, stretchSize));
       return;
     }
     if (!sheets) return goTo(page);
@@ -1568,6 +1580,7 @@ function DocumentPane(
           {doc.email && doc.kind !== 'pdf' && (
             <ThreadBar email={doc.email} pdf={false} showing={showing} onShow={setShowing} whole={doc.mailbox} />
           )}
+          {doc.chat && doc.kind === 'text' && <ChatBar chat={doc.chat} />}
           {doc.kind === 'pdf' &&
             pdf &&
             Array.from({ length: pdf.numPages }, (_, i) => (
@@ -1608,7 +1621,7 @@ function DocumentPane(
                 onSelect={(page, quote, at) => !readOnly && setPending({ page, quote, ...at })}
               />
             ))}
-          {windowed > 0 && <MailboxWindow from={shownFrom} total={windowed} onShow={showMessages} />}
+          {windowed > 0 && !longChat && <MailboxWindow from={shownFrom} total={windowed} onShow={showMessages} />}
           {windowed > 0 && stretchHere !== shownFrom && (
             <Loading
               label={`Reading messages ${(shownFrom + 1).toLocaleString('en-US')} to ${Math.min(windowed, shownFrom + MAILBOX_WINDOW).toLocaleString('en-US')}…`}
@@ -1640,10 +1653,40 @@ function DocumentPane(
                 />
               ),
             )}
-          {windowed > 0 && <MailboxWindow from={shownFrom} total={windowed} onShow={showMessages} />}
+          {windowed > 0 && !longChat && <MailboxWindow from={shownFrom} total={windowed} onShow={showMessages} />}
+          {longChat && <ChatWindow from={shownFrom} total={windowed} unit={unit} onShow={showMessages} />}
+          {doc.kind === 'text' &&
+            doc.chat &&
+            !doc.email &&
+            (doc.sections ?? []).map((text, i) =>
+              windowed && (i < shownFrom || i >= shownFrom + CHAT_WINDOW) ? null : (
+                <ChatSection
+                  key={i + 1}
+                  n={i + 1}
+                  unit={unit}
+                  text={text}
+                  chat={doc.chat!}
+                  marks={marksByPage.get(i + 1) ?? NO_MARKS}
+                  active={active}
+                  onPick={pickOnPage}
+                  onSelect={(page, quote, at) => !readOnly && setPending({ page, quote, ...at })}
+                  onAttachment={(a) =>
+                    void (
+                      a.evidenceId
+                        ? Promise.resolve(a.evidenceId)
+                        : api.openSourceFile(project.id, a.file!.sourceId, a.file!.fileRef)
+                    )
+                      .then((id) => props.onOpen(id))
+                      .catch((err) => ctx.notify(errorText(err)))
+                  }
+                />
+              ),
+            )}
+          {longChat && <ChatWindow from={shownFrom} total={windowed} unit={unit} onShow={showMessages} />}
           {doc.kind === 'text' &&
             !sheets &&
             !doc.email &&
+            !doc.chat &&
             (doc.sections ?? []).map((text, i) => (
               <TextSection
                 key={i + 1}

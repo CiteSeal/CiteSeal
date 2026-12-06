@@ -2,10 +2,12 @@ import { nameKey, namesOf } from '../shared/people';
 import { splitThread, type ThreadMessage } from '../shared/thread';
 import type { Communications, MailMessage, MailParty, Person } from '../shared/types';
 import { parseAddresses } from './email/mime';
+import { chatTitle, recognizeChat } from '../shared/whatsapp';
 
 /**
  * Who wrote to whom, from the emails the project has read: every message an email file holds, every earlier message
- * an email quotes or forwards, and every message of a thread printed to PDF. The same message found in several places
+ * an email quotes or forwards, and every message of a thread printed to PDF; and from the WhatsApp chat exports it has
+ * read, every message someone sent in them. The same message found in several places
  * is counted once, with its copies listed. Messages are grouped into conversations by subject, and senders and
  * recipients are matched to the project's who's who by name or address.
  *
@@ -20,9 +22,12 @@ export interface MailSource {
   pages: string[];
   /**
    * "email" for an .eml, .msg or attachment; "mailbox" for an .mbox or an Outlook data file (.pst, .ost), a message a
-   * page; "pdf" for a PDF.
+   * page; "pdf" for a PDF; "chat" for a plain-text file that may be a WhatsApp chat export, which gives messages only
+   * when its text is one.
    */
-  kind: 'email' | 'mailbox' | 'pdf';
+  kind: 'email' | 'mailbox' | 'pdf' | 'chat';
+  /** For a file unpacked from a ZIP archive: the archive's name, which may say who a chat is with. */
+  container?: string;
   /**
    * Its messages, when they were worked out before from this same text (`sourceMessages`): `pages` is then not read
    * and may be empty.
@@ -43,6 +48,11 @@ export interface SourceMessage {
   page: number;
   /** The first words of its body, by which two copies of one message are told to be the same. */
   opening: string;
+  /**
+   * A chat's message: `from` and `to` are display names or phone numbers, not addresses. Sent to everyone else who
+   * wrote in the chat.
+   */
+  chat?: { to: string[] };
 }
 
 // ---------- Dates written any way a mail program writes them ----------
@@ -143,6 +153,7 @@ const opening = (body: string) =>
  * `communications` for a large mailbox. A PDF with fewer than two messages is not a printed thread, and gives none.
  */
 export function sourceMessages(src: MailSource): SourceMessage[] {
+  if (src.kind === 'chat') return chatMessages(src);
   const threads =
     src.kind === 'mailbox'
       ? src.pages.flatMap((page, p) =>
@@ -171,10 +182,61 @@ export function sourceMessages(src: MailSource): SourceMessage[] {
   });
 }
 
+/**
+ * The messages of a WhatsApp chat export: each one someone sent, from them to everyone else who wrote in the chat (in
+ * a group, all the others), under the chat's name as its subject. System lines are no one's. A date is read only when
+ * the chat's date order is known; otherwise it is kept as written, and not read. A text that is not a chat gives none.
+ */
+function chatMessages(src: MailSource): SourceMessage[] {
+  const text = src.pages.join('\n');
+  const chat = recognizeChat(text);
+  if (!chat) return [];
+  const subject = chatTitle(chat, src.name, src.container);
+  // Where each section starts, to say which one a message is in.
+  const starts: number[] = [];
+  let at = 0;
+  for (const page of src.pages) {
+    starts.push(at);
+    at += page.length + 1;
+  }
+  let page = 0;
+  return chat.messages.flatMap((m) => {
+    while (page + 1 < starts.length && starts[page + 1] <= m.start) page++;
+    if (!m.sender) return [];
+    return [
+      {
+        how: 'chat' as const,
+        from: m.sender,
+        date: m.day ? `${m.day}T${m.time.slice(0, 5)}` : `${m.dateWritten}, ${m.timeWritten}`,
+        subject,
+        page: page + 1,
+        opening: opening(text.slice(m.textStart, m.end)),
+        chat: { to: chat.participants.filter((p) => p !== m.sender) },
+      },
+    ];
+  });
+}
+
+/**
+ * A phone number written any way ("+1 555-123-4567", "+1 (555) 123 4567", "+15551234567") as one key, so a chat's
+ * sender known by number is matched however the number is spaced; null for anything that is not a phone number. A
+ * number written without its country code is not the same key as one written with it.
+ */
+export function phoneKey(name: string): string | null {
+  const t = name.replace(/[\u200e\u200f\u202a-\u202e]/g, '').trim();
+  if (!/^\+?[\d\s().\-\u00a0\u202f\u2011]+$/.test(t)) return null;
+  const digits = t.replace(/\D/g, '');
+  if (digits.length < 7 || digits.length > 15) return null;
+  return `tel:${t.startsWith('+') ? '+' : ''}${digits}`;
+}
+
+/** What a name is known by: its phone number's key when it is one, otherwise the name without case or extra spaces. */
+const keyOfName = (name: string) => phoneKey(name) ?? nameKey(name);
+
 export function communications(sources: MailSource[], people: Person[]): Communications {
   // The who's who by every name and address it gives each entry.
   const known = new Map<string, Person>();
-  for (const p of people) for (const n of namesOf(p)) if (!known.has(nameKey(n))) known.set(nameKey(n), p);
+  for (const p of people) for (const n of namesOf(p)) if (!known.has(keyOfName(n))) known.set(keyOfName(n), p);
 
   const parties = new Map<string, MailParty>();
   /** A party by address; failing that by name; one written by name alone joins the one with that name and an address. */
@@ -183,14 +245,14 @@ export function communications(sources: MailSource[], people: Person[]): Communi
     const address = raw.address?.toLowerCase().trim();
     const name = raw.name?.replace(/^['"]|['"]$/g, '').trim();
     if (!address && !name) return null;
-    const key = address ?? byName.get(nameKey(name!)) ?? `name:${nameKey(name!)}`;
+    const key = address ?? byName.get(keyOfName(name!)) ?? `name:${keyOfName(name!)}`;
     let party = parties.get(key);
     if (!party) {
       party = { key, label: name || address!, ...(address ? { address } : {}) };
       parties.set(key, party);
     } else if (name && party.label === party.address) party.label = name;
-    if (name && address && !byName.has(nameKey(name))) byName.set(nameKey(name), key);
-    const person = (address && known.get(nameKey(address))) || (name && known.get(nameKey(name)));
+    if (name && address && !byName.has(keyOfName(name))) byName.set(keyOfName(name), key);
+    const person = (address && known.get(nameKey(address))) || (name && known.get(keyOfName(name)));
     if (person && !party.personId) {
       party.personId = person.id;
       party.personName = person.name;
@@ -201,15 +263,21 @@ export function communications(sources: MailSource[], people: Person[]): Communi
   const found: (MailMessage & { opening: string })[] = [];
   for (const src of sources) {
     for (const m of src.messages ?? sourceMessages(src)) {
-      const from = m.from ? partyOf(parseAddresses(m.from)[0] ?? { name: m.from }) : null;
+      // A chat names people by display name or phone number, never by address: each is taken as a name, whole.
+      const from = m.chat
+        ? partyOf({ name: m.from })
+        : m.from
+          ? partyOf(parseAddresses(m.from)[0] ?? { name: m.from })
+          : null;
       const list = (v: string | undefined) =>
         parseAddresses(v?.replace(/;/g, ','))
           .map(partyOf)
           .filter((k): k is string => k !== null && k !== from);
+      const chatTo = m.chat?.to.map((name) => partyOf({ name })).filter((k): k is string => k !== null && k !== from);
       found.push({
         key: '',
         from,
-        to: [...new Set(list(m.to))],
+        to: [...new Set(chatTo ?? list(m.to))],
         cc: [...new Set(list(m.cc))],
         ...(m.date ? { dateText: m.date } : {}),
         ...(mailDate(m.date) ? { date: mailDate(m.date)! } : {}),
@@ -221,15 +289,24 @@ export function communications(sources: MailSource[], people: Person[]): Communi
     }
   }
 
-  // The same message in several places (an email and a copy quoted in a reply, a mailbox and a printout): one message.
+  // The same message in several places (an email and a copy quoted in a reply, a mailbox and a printout, a chat
+  // exported twice): one message. A chat can hold two alike (the same "ok" twice in a minute): they stay two, the
+  // first of them in one export being the same message as the first in another.
   const merged = new Map<string, MailMessage & { opening: string }>();
+  const alike = new Map<string, number>();
   for (const m of found) {
-    const id = [
+    let id = [
       m.from ?? '',
       m.date?.slice(0, 16) ?? m.dateText ?? '',
       baseSubject(m.subject).toLowerCase(),
       m.opening.slice(0, 80),
     ].join('|');
+    if (m.copies[0].how === 'chat') {
+      const seen = `${m.copies[0].evidenceId}|${id}`;
+      const n = alike.get(seen) ?? 0;
+      alike.set(seen, n + 1);
+      id = `${id}|${n}`;
+    }
     const had = merged.get(id);
     if (!had) {
       merged.set(id, { ...m, key: `m${merged.size + 1}` });

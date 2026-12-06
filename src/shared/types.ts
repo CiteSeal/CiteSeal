@@ -852,6 +852,31 @@ export interface EmailView {
 }
 
 /**
+ * A WhatsApp chat export, as the document screen shows it. The screen reads each section's messages itself, from the
+ * stored text, in the date order and line form decided here for the whole file (see shared/whatsapp.ts).
+ */
+export interface ChatView {
+  /** What the chat is called: who it is with, from the file's or the archive's name, or else who wrote in it. */
+  title: string;
+  order: 'day-first' | 'month-first' | 'year-first' | 'unknown';
+  /** Why the order is what it is, or that it could not be told. */
+  orderNote: string;
+  shape: string;
+  messages: number;
+  /** Everyone who sent a message, in the order they first did. */
+  participants: string[];
+  /** The first and last messages' dates, as YYYY-MM-DDTHH:MM when the order is known, otherwise as written. */
+  first?: string;
+  last?: string;
+  /**
+   * The files the chat names that the project has: a file of the same ZIP archive as the chat (`evidenceId`), or a
+   * file of that name in the chat's folder (`evidenceId` once opened, or where to open it from). A file the chat
+   * names that is not here is not listed.
+   */
+  attachments: { name: string; evidenceId?: string; file?: { sourceId: string; fileRef: string } }[];
+}
+
+/**
  * What a document's reading says about it, for its panel. They are known only once its text has been read, so a
  * document opened before then has none, and `documentHints` gives them when the reading is done.
  */
@@ -915,6 +940,8 @@ export interface ViewedDocument extends DocumentHints {
    * `messagesFrom`).
    */
   mailbox?: MailboxStretch;
+  /** A WhatsApp chat export: who wrote in it, when, and the files it names that the project has. */
+  chat?: ChatView;
   /**
    * Set when this document is a part of another file (an exhibit cut from a volume): the file, and the pages of it
    * this holds. Page n here is page `from + n - 1` there.
@@ -1349,14 +1376,14 @@ export interface MailMessage {
   conversation: string;
   /**
    * Where it was found, the first the best: "file" from an email file's own headers, "quoted" or "forwarded" as
-   * another email quotes it, "printed" in a PDF of a thread.
+   * another email quotes it, "printed" in a PDF of a thread, "chat" in a WhatsApp chat export.
    */
   copies: {
     evidenceId: string;
     name: string;
     page: number;
     unit: string;
-    how: 'file' | 'quoted' | 'forwarded' | 'printed';
+    how: 'file' | 'quoted' | 'forwarded' | 'printed' | 'chat';
   }[];
 }
 

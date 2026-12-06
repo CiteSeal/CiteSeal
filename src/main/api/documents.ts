@@ -23,7 +23,8 @@ import { holdsDocuments, proposeParts } from '../forensics/documentParts';
 import { keepDocumentPassword } from '../passwords';
 import { emailMessages, EMAIL_EXT, isOutlookDataFile } from '../email/read';
 import { splitThread } from '../../shared/thread';
-import type { EmailView, MailboxStretch } from '../../shared/types';
+import type { ChatView, EmailView, MailboxStretch } from '../../shared/types';
+import { chatSpan, chatTitle, recognizeChat } from '../../shared/whatsapp';
 import { MAILBOX_WINDOW, senderName, windowAt } from '../../shared/mailbox';
 import { csv, fileNameBase, newId, now, saveChosenFile, sha256Hex } from '../util';
 import { xlsxBytes } from '../xlsx';
@@ -40,7 +41,7 @@ function tableOf(tables: PageTable[], index: number): PageTable {
 /** Opening documents in the viewer: scanned words, video frames, frozen copies and annotations. */
 export function documentMethods(
   ctx: Pick<ApiContext, 'deps' | 'store' | 'audit' | 'evidence' | 'db' | 'runs' | 'exported'> & {
-    storage: Pick<ApiContext['storage'], 'fileOfDocument' | 'search' | 'fullText' | 'meaning'>;
+    storage: Pick<ApiContext['storage'], 'fileOfDocument' | 'search' | 'fullText' | 'meaning' | 'walkedFiles'>;
     access: Pick<ApiContext['access'], 'projectFor'>;
     transcripts: Pick<ApiContext['transcripts'], 'freeze' | 'scanLines'>;
   } & { api: Pick<Api, 'viewDocument'> },
@@ -127,6 +128,53 @@ export function documentMethods(
     pictures.set(key, found);
     return found;
   };
+  /**
+   * A plain-text file's sections as a WhatsApp chat export, when they are one: who wrote in it and when, and the files
+   * it names that the project has. A file is had when the chat came from a ZIP archive that holds a file of that name
+   * (beside the chat in the archive, or failing that anywhere in it), or when a file of that name is in the chat's
+   * folder: one the project has opened, or one its folders were last listed with (the Files tab lists them). Nothing
+   * is fetched to find out.
+   */
+  const chatViewOf = (projectId: string, record: EvidenceRecord, sections: string[]): ChatView | undefined => {
+    const chat = recognizeChat(sections.join('\n'));
+    if (!chat) return undefined;
+    const archive = record.derivedFrom?.method === 'archive-entry' ? evidence.parentOf(record) : undefined;
+    const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+    const entries = archive ? evidence.entriesOf(archive) : [];
+    const here = path.posix.dirname(record.derivedFrom?.part ?? '');
+    const folder = path.posix.dirname(record.path);
+    const inFolder = (p: string, name: string) =>
+      same(path.posix.dirname(p), folder) && same(path.posix.basename(p), name);
+    const opened = db.evidence.filter(
+      (e) => e.projectId === projectId && !e.derivedFrom && e.sourceId === record.sourceId,
+    );
+    const listed = ctx.storage.walkedFiles.get(projectId)?.files.filter((f) => f.sourceId === record.sourceId) ?? [];
+    const named = [...new Set(chat.messages.flatMap((m) => (m.attachment ? [m.attachment.name] : [])))];
+    const attachments = named.flatMap((name): ChatView['attachments'] => {
+      if (archive) {
+        const entry =
+          entries.find((e) => same(e.derivedFrom!.part ?? '', path.posix.join(here, name))) ??
+          entries.find((e) => same(path.posix.basename(e.derivedFrom!.part ?? ''), name));
+        return entry ? [{ name, evidenceId: entry.id }] : [];
+      }
+      const rec = opened.find((e) => inFolder(e.path, name));
+      if (rec) return [{ name, evidenceId: rec.id }];
+      const file = listed.find((f) => inFolder(f.path, name));
+      return file ? [{ name, file: { sourceId: file.sourceId, fileRef: file.fileRef } }] : [];
+    });
+    const span = chatSpan(chat);
+    return {
+      title: chatTitle(chat, record.name, archive?.name),
+      order: chat.order,
+      orderNote: chat.orderNote,
+      shape: chat.shape,
+      messages: chat.messages.length,
+      participants: chat.participants,
+      ...(span ? { first: span.first, last: span.last } : {}),
+      attachments,
+    };
+  };
+
   /** The link between a plain-text copy and its original, when this file is either (see textCopies.ts). */
   const copyLinks = (projectId: string, key: string) =>
     textCopyLinksOf(textCopiesIn(db, evidence, projectId, key), projectId, key, notesByKey(db, projectId));
@@ -528,7 +576,13 @@ export function documentMethods(
           // Every message keeps its place, so its number is its place; only the stretch's are sent with their text.
           sections = sections.map((text, p) => (sent(p) ? text : ''));
         }
-      } else if (kind === 'pdf') {
+      }
+      // A WhatsApp chat export: its sections are read as messages on the screen.
+      const chat =
+        kind === 'text' && sections && unit === 'section' && ext === '.txt'
+          ? chatViewOf(projectId, record, sections)
+          : undefined;
+      if (kind === 'pdf') {
         const text = evidence.textIfRead(record);
         const thread = text && text.unit === 'page' ? splitThread(text.pages, 'pdf') : [];
         if (thread.filter((m) => m.how !== 'preface').length >= 2)
@@ -555,6 +609,7 @@ export function documentMethods(
           : {}),
         ...(email ? { email } : {}),
         ...(mailbox ? { mailbox } : {}),
+        ...(chat ? { chat } : {}),
         ...(passwordRequired ? { passwordRequired: true } : {}),
         ...(unreadable ? { notice: unreadable } : {}),
         // A sound recording is played the same way, though it has nothing to show.

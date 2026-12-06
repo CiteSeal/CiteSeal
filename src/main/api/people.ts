@@ -1,4 +1,4 @@
-import type { Api, Person } from '../../shared/types';
+import type { Api, EvidenceRecord, Person } from '../../shared/types';
 import { nameClash, personDetail, personFields } from '../people';
 import { checkTypedQuotes } from '../quoteCheck';
 import { changedFields, newId, now, stampReview } from '../util';
@@ -33,6 +33,12 @@ export function peopleMethods(
     parsedMail.set(src.evidenceId, { stamp, messages });
     return messages;
   };
+  /**
+   * What kind of messages a document may hold, from its name and how its text is read; null for none. A WhatsApp chat
+   * export is not known by its name, so every plain-text file is a "chat" here, and gives messages only if its text is
+   * one: that is worked out once for each text, with its messages (`messagesOf`), and an ordinary text file then costs
+   * nothing more.
+   */
   const kindOf = (rec: { name: string }, unit: string): MailSource['kind'] | null => {
     const ext = path.extname(rec.name).toLowerCase();
     return ext === '.mbox' || isOutlookDataFile(rec.name)
@@ -41,8 +47,13 @@ export function peopleMethods(
         ? 'email'
         : unit === 'page' && ext === '.pdf'
           ? 'pdf'
-          : null;
+          : unit === 'section' && ext === '.txt'
+            ? 'chat'
+            : null;
   };
+  /** The archive a file was unpacked from, by name, which may say who a chat in it is with. */
+  const containerOf = (rec: EvidenceRecord) =>
+    rec.derivedFrom?.method === 'archive-entry' ? evidence.parentOf(rec)?.name : undefined;
 
   const personById = (personId: string): Person => {
     const person = db.people.find((p) => p.id === personId);
@@ -54,11 +65,16 @@ export function peopleMethods(
     async listCommunications(projectId) {
       const { project } = projectFor(projectId, false);
       await freshen();
-      // Every email, mailbox and attachment whose text is read, and every PDF (a printed thread is found in its text).
+      // Every email, mailbox, attachment and file unpacked from an archive whose text is read, every PDF (a printed thread is found in its text), and
+      // every plain-text file (a WhatsApp chat export is found in its text).
       const read = [
         ...evidence.textsOnRecord(projectId, new Set(project.sources.map((s) => s.id))),
         ...db.evidence
-          .filter((e) => e.projectId === projectId && e.derivedFrom?.method === 'email-attachment')
+          .filter(
+            (e) =>
+              e.projectId === projectId &&
+              (e.derivedFrom?.method === 'email-attachment' || e.derivedFrom?.method === 'archive-entry'),
+          )
           .flatMap((rec) => {
             const text = evidence.textIfRead(rec);
             return text ? [{ rec, text }] : [];
@@ -67,7 +83,15 @@ export function peopleMethods(
       const sources: MailSource[] = read.flatMap(({ rec, text }) => {
         const kind = kindOf(rec, text.unit);
         if (!kind) return [];
-        const src: MailSource = { evidenceId: rec.id, name: rec.name, unit: text.unit, pages: text.pages, kind };
+        const container = containerOf(rec);
+        const src: MailSource = {
+          evidenceId: rec.id,
+          name: rec.name,
+          unit: text.unit,
+          pages: text.pages,
+          kind,
+          ...(container ? { container } : {}),
+        };
         // The text is at hand; its length to the character tells whether it is the text the messages were read from.
         const stamp = `text:${text.unit}:${text.pages.length}:${text.pages.reduce((n, p) => n + p.length, 0)}`;
         return [{ ...src, messages: messagesOf(src, stamp) }];
@@ -86,7 +110,15 @@ export function peopleMethods(
         if (!rec || !unit || !kind) continue;
         have.add(rec.id);
         const stamp = `index:${kept.indexedAt}`;
-        const src: MailSource = { evidenceId: rec.id, name: rec.name, unit, pages: [], kind };
+        const container = containerOf(rec);
+        const src: MailSource = {
+          evidenceId: rec.id,
+          name: rec.name,
+          unit,
+          pages: [],
+          kind,
+          ...(container ? { container } : {}),
+        };
         const had = parsedMail.get(rec.id);
         if (had?.stamp === stamp) {
           sources.push({ ...src, messages: had.messages });

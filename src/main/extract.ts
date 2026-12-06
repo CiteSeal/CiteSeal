@@ -13,6 +13,7 @@ import { LOW_OCR_CONFIDENCE, errorText } from '../shared/text';
 import type { PageTable, ScanWord } from '../shared/types';
 import { openProtected, PasswordProtected } from './offcrypto';
 import { compoundStreams, isCompoundFile, type OfficeFile } from './cfb';
+import { chatSections, recognizeChat } from '../shared/whatsapp';
 
 export type TextUnit = 'page' | 'section' | 'frame' | 'sheet' | 'message' | 'slide';
 
@@ -595,7 +596,10 @@ export async function extractPages(bytes: Buffer, fileName: string, options: Ext
 
   // Known text formats, and anything else that turns out to be text: scripts, source code, configuration.
   if (TEXT_EXT.has(ext) || looksLikeText(bytes)) {
-    return { unit: 'section', pages: splitSections(bytes.toString('utf8')) };
+    const text = bytes.toString('utf8');
+    // A WhatsApp chat export is cut between its messages, never inside one; its text is the file's all the same.
+    const chat = ext === '.txt' ? recognizeChat(text) : null;
+    return { unit: 'section', pages: chat ? chatSections(text, chat) : splitSections(text) };
   }
 
   if (AUDIO_EXT.has(ext)) {

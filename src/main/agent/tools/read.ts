@@ -5,6 +5,7 @@ import { clock } from '../../../shared/time';
 import { normalizeForMatch } from '../../extract';
 import path from 'node:path';
 import { EMAIL_EXT, emailMessages, isOutlookDataFile } from '../../email/read';
+import { chatSpan, chatWith, recognizeChat } from '../../../shared/whatsapp';
 import { type AgentTool, defineTool, type ToolKit } from './define';
 
 // Reading a document: acquiring it as evidence, its pages, and where a phrase occurs in it.
@@ -77,6 +78,10 @@ export function readTools(kit: ToolKit): AgentTool[] {
     // open_archive_entry opens.
     const archive = evidence.isArchive(rec) ? evidence.entriesOf(rec).length : null;
     const fromArchive = rec.derivedFrom?.method === 'archive-entry' ? evidence.parentOf(rec) : undefined;
+    // A WhatsApp chat export, known by its text: who wrote in it, when, and how its dates were read.
+    const chat =
+      unit === 'section' && path.extname(rec.name).toLowerCase() === '.txt' ? recognizeChat(pages.join('\n')) : null;
+    const chatDates = chat ? chatSpan(chat) : null;
     const empty = pages.every((p) => p.trim() === '');
     const shaky = lowConfidencePages(ocr);
     // The pages shown here that text recognition read with tables in them.
@@ -136,6 +141,29 @@ export function readTools(kit: ToolKit): AgentTool[] {
               size: a.size,
               ...(a.inline ? { inline: true } : {}),
             })),
+          }
+        : {}),
+      ...(chat
+        ? {
+            chat_note:
+              'A WhatsApp chat export. Each message starts on a line with the date and time it was sent and who sent it ' +
+              '("[14/03/2023, 09:30:12] Ana Diaz: …" or "14/03/2023, 09:30 - Ana Diaz: …"); a line that does not start that ' +
+              'way goes on with the message before. A line with no sender (or, from an iPhone, one under the chat’s own ' +
+              'name) was written by WhatsApp, not by anyone in the chat. "<attached: …>" and "(file attached)" name a file ' +
+              'sent with the message; "omitted" means the chat was exported without its media. The export does not say ' +
+              'whose phone it came from, and names are as that phone had them saved. Each section starts with a message ' +
+              'and none splits one. Quote messages exactly as written, the date and the name included if you quote them.',
+            chat: {
+              ...(chatWith(rec.name, fromArchive?.name) ? { with: chatWith(rec.name, fromArchive?.name) } : {}),
+              participants: chat.participants,
+              messages: chat.messages.length,
+              ...(chatDates ? { first: chatDates.first, last: chatDates.last } : {}),
+              date_order: chat.order,
+              date_order_note:
+                chat.order === 'unknown'
+                  ? `${chat.orderNote} Do not read a date of this chat as day first or month first without other evidence; say it could be either.`
+                  : chat.orderNote,
+            },
           }
         : {}),
       ...(archive !== null
