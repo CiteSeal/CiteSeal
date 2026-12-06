@@ -1,4 +1,4 @@
-import { type RefObject, useRef, useState } from 'react';
+import { type RefObject, useCallback, useRef, useState } from 'react';
 import type { ViewedDocument } from '../../shared/types';
 import { clock } from '../../shared/time';
 import { FrameStage } from './ViewerPanel';
@@ -9,7 +9,7 @@ import { FrameStage } from './ViewerPanel';
 type Grab = ViewedDocument['grabs'][number];
 
 /**
- * The players and where they are: the video and the sound element, the second the recording is at, the transcript
+ * The players and where they are: the video and the sound element, the whole second the recording is at, the transcript
  * pane that follows it, and the address the player keeps. That address is the one the recording started with: each
  * reading of the document is given a new one, and handing that to the player would start the recording over every
  * time something is saved.
@@ -17,7 +17,11 @@ type Grab = ViewedDocument['grabs'][number];
 export function useRecording(doc: ViewedDocument | null) {
   const video = useRef<HTMLVideoElement>(null);
   const audio = useRef<HTMLAudioElement>(null);
-  const [now, setNow] = useState(0);
+  // The whole second only: the clock and the transcript's current line show nothing finer, and a player reports
+  // its time about four times a second. Kept to the second, the review screen draws again once a second while a
+  // recording plays, where it drew on every report (React skips a state set to the value it already has).
+  const [now, setSecond] = useState(0);
+  const setNow = useCallback((seconds: number) => setSecond(Math.floor(seconds)), []);
   /** The pane the recording's speech transcript scrolls in. */
   const speechPane = useRef<HTMLDivElement>(null);
   /** Where the speech transcript beside a recording was scrolled to last. */
