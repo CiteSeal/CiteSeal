@@ -8064,6 +8064,8 @@ input.cell::-webkit-calendar-picker-indicator {
   min-width: 150px;
 }
 .files-table td.file-size {
+  /* The category and date are fields, whose text sits a few pixels below the top of their cell; plain text starts at the cell's top, so the size is let down to the line the others read on. */
+  padding-top: 10px;
   white-space: nowrap;
   /* Kept on one line, so in a column made too narrow for it, it is cut short inside its cell. */
   overflow: hidden;
