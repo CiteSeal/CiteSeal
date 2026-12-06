@@ -1,4 +1,4 @@
-import { type ComponentProps, useMemo, useState } from 'react';
+import { type ComponentProps, useMemo, useRef, useState } from 'react';
 import type { Communications, MailMessage, MailParty, Person, Project } from '../../shared/types';
 import { api } from './api';
 import type { Ctx } from './App';
@@ -262,6 +262,9 @@ export function CommunicationsView({
   /** Whether the people not in the who's who are listed, and the last match made from them, which can be undone. */
   const [listing, setListing] = useState(false);
   const [matched, setMatched] = useState<{ as: string; into: string; intoName: string } | null>(null);
+  /** The heading and the rows of the list of people not in the who's who, for where the keyboard's place goes. */
+  const headRef = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLOListElement>(null);
   /** How many messages each person or address sent or received. */
   const messagesOf = useMemo(() => {
     const n = new Map<string, number>();
@@ -313,16 +316,23 @@ export function CommunicationsView({
   const unmatched = data.parties
     .filter((p) => !p.personId && (!q || partyMatches(p.key)))
     .sort((a, b) => (messagesOf.get(b.key) ?? 0) - (messagesOf.get(a.key) ?? 0) || a.label.localeCompare(b.label));
-  const again = () => {
-    void reload();
-    void reloadPeople();
-  };
+  const again = () => Promise.all([reload(), reloadPeople()]);
+  /**
+   * A row that is acted on leaves the list, and the keyboard's place would go with it: the place goes to the line
+   * that says what was matched, or after an Add to the row that moved up into its place (the list's heading when
+   * none did), so someone working down the list by keyboard stays in it.
+   */
+  const focusRow = (at: number) =>
+    requestAnimationFrame(() => {
+      const row = listRef.current?.children[at] ?? listRef.current?.lastElementChild;
+      (row?.querySelector<HTMLElement>('button') ?? headRef.current)?.focus();
+    });
   /** The address, or the name where there is none, becomes another name of someone listed: their messages follow. */
   const match = async (p: MailParty, into: Person) => {
     const as = matchName(p);
     if (await ctx.act(() => api.editPerson(into.id, { aliases: [...into.aliases, as] }))) {
       setMatched({ as, into: into.id, intoName: into.name });
-      again();
+      void again();
     }
   };
   /** Takes the name off again: the correspondent goes back among those not in the who's who. */
@@ -332,11 +342,12 @@ export function CommunicationsView({
     const aliases = into.aliases.filter((a) => a.trim().toLowerCase() !== matched.as.trim().toLowerCase());
     if (await ctx.act(() => api.editPerson(into.id, { aliases }))) {
       setMatched(null);
-      again();
+      await again();
+      headRef.current?.focus();
     }
   };
   /** A new entry by the name the emails give, with the address among its other names so the messages follow. */
-  const add = async (p: MailParty) => {
+  const add = async (p: MailParty, at: number) => {
     // Some mail programs write a name in quotation marks, or the address itself as the name: neither is kept.
     const name =
       p.label
@@ -355,7 +366,8 @@ export function CommunicationsView({
     if (made) {
       setMatched(null);
       ctx.notify(`${name} was added to the who’s who.`, 'info');
-      again();
+      await again();
+      focusRow(at);
     }
   };
 
@@ -392,7 +404,12 @@ export function CommunicationsView({
 
       {by === 'people' && (unmatched.length > 0 || matched) && (
         <section className="card mail-unmatched" aria-label="Not in the who's who">
-          <button className="mail-unmatched-head" aria-expanded={listing} onClick={() => setListing(!listing)}>
+          <button
+            ref={headRef}
+            className="mail-unmatched-head"
+            aria-expanded={listing}
+            onClick={() => setListing(!listing)}
+          >
             <FoldMark open={listing} />
             <span>
               <strong>{unmatched.length}</strong>{' '}
@@ -403,7 +420,13 @@ export function CommunicationsView({
             </span>
           </button>
           {matched && (
-            <div className="unlisted-row merged" role="status">
+            <div
+              key={`${matched.into}:${matched.as}`}
+              className="unlisted-row merged"
+              role="status"
+              tabIndex={-1}
+              ref={(el) => el?.focus({ preventScroll: true })}
+            >
               <Icon name="check" size={14} />
               <span>
                 <strong>{matched.as}</strong> is now another name for <strong>{matched.intoName}</strong>.
@@ -415,8 +438,8 @@ export function CommunicationsView({
             </div>
           )}
           {listing && (
-            <ol className="mail-unmatched-list">
-              {unmatched.slice(0, UNMATCHED_SHOWN).map((p) => (
+            <ol ref={listRef} className="mail-unmatched-list">
+              {unmatched.slice(0, UNMATCHED_SHOWN).map((p, at) => (
                 <UnmatchedRow
                   key={p.key}
                   p={p}
@@ -425,7 +448,7 @@ export function CommunicationsView({
                   readOnly={readOnly}
                   me={ctx.state.workspace.currentMemberId}
                   onMatch={(into) => match(p, into)}
-                  onAdd={() => add(p)}
+                  onAdd={() => add(p, at)}
                 />
               ))}
               {unmatched.length > UNMATCHED_SHOWN && (

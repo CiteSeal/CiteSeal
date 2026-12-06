@@ -47,8 +47,11 @@ export function peopleMethods(
       for (const kept of fullText.searchable(projectId)) {
         if (have.has(kept.evidenceId)) continue;
         const rec = db.evidence.find((e) => e.id === kept.evidenceId && e.projectId === projectId);
+        // Only what can hold email is fetched from the index: a workbook's or a recording's pages are not.
+        const ext = rec ? path.extname(rec.name).toLowerCase() : '';
+        if (!rec || !(ext === '.pdf' || EMAIL_EXT.has(ext) || isOutlookDataFile(rec.name))) continue;
         const unit = fullText.file(projectId, kept.fileKey)?.unit;
-        const pages = rec && unit ? fullText.filePages(projectId, kept.fileKey)?.pages : undefined;
+        const pages = unit ? fullText.filePages(projectId, kept.fileKey)?.pages : undefined;
         if (!rec || !unit || !pages?.length) continue;
         have.add(rec.id);
         read.push({ rec, text: { unit, pages } });

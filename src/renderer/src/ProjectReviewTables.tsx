@@ -1234,6 +1234,8 @@ function TableForm({
     () => listed.filter((r) => !needle || `${r.name} ${r.path}`.toLowerCase().includes(needle)),
     [listed, needle],
   );
+  /** A group that is an archive's files, not a folder's: named as the archive is, without the folder's slash. */
+  const isArchive = (folder: string) => /\.zip$/i.test(folder);
   /** The files shown, under the folder each is in. */
   const folders = useMemo(() => {
     const out = new Map<string, (ReviewRow & { gone?: boolean })[]>();
@@ -1429,7 +1431,11 @@ function TableForm({
                     <label className="row rt-folder-head">
                       <input
                         type="checkbox"
-                        aria-label={`Choose every file in ${folder}`}
+                        aria-label={
+                          isArchive(folder)
+                            ? `Choose every file in the archive ${folder.replace(/^\//, '')}`
+                            : `Choose every file in ${folder}`
+                        }
                         checked={keys.length > 0 && on === keys.length}
                         ref={(el) => {
                           if (el) el.indeterminate = on > 0 && on < keys.length;
@@ -1438,8 +1444,11 @@ function TableForm({
                         onChange={() => toggleAll(keys, on < keys.length)}
                       />
                       <Icon name="folder" size={14} />
-                      <span className="rt-folder-name">{folder === '/' ? 'Top of the folder' : folder}</span>
+                      <span className="rt-folder-name">
+                        {folder === '/' ? 'Top of the folder' : isArchive(folder) ? folder.replace(/^\//, '') : folder}
+                      </span>
                       <span className="muted small">
+                        {isArchive(folder) && 'ZIP archive · '}
                         {on > 0 ? `${on} of ${files.length}` : count(files.length, 'file', 'files')}
                       </span>
                     </label>

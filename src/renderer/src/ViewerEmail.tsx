@@ -267,6 +267,8 @@ export function ThreadBar(props: {
     ),
   ];
   const rebuilt = messages.filter((m) => m.how !== 'file').length;
+  /** The messages the file itself holds: one for an email, many for a mailbox. */
+  const own = messages.length - rebuilt;
   const attachments = props.email.attachments.filter((a) => !a.inline).length;
   return (
     <div className="thread-bar" role="region" aria-label="Email thread">
@@ -311,7 +313,7 @@ export function ThreadBar(props: {
         <p className="thread-note">
           {props.pdf
             ? 'The messages are found in the PDF’s printed text, each shown where it is printed. Quotes are checked against the PDF’s pages.'
-            : `${rebuilt === 1 ? 'One earlier message is' : `${rebuilt} earlier messages are`} rebuilt from the text this email quotes: they are what it says they were, not the messages themselves.`}
+            : `${rebuilt === 1 ? 'One earlier message is' : `${rebuilt} earlier messages are`} rebuilt from the text ${own > 1 ? 'these emails quote' : 'this email quotes'}: they are what ${own > 1 ? 'the emails say' : 'it says'} they were, not the messages themselves.`}
         </p>
       )}
     </div>

@@ -9547,6 +9547,13 @@ details[open] > :not(summary) {
 .email-section-inner {
   position: relative;
 }
+/* "message 12" under a message: it sits on the screen, not on the message's paper, so it takes the screen's ink. */
+.email-section .page-number {
+  margin-top: 3px;
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
 .email-messages {
   position: relative;
   display: flex;
@@ -9629,8 +9636,9 @@ details[open] > :not(summary) {
   color: #5c5952;
   font-size: 12.5px;
 }
+/* On the message's white paper, at 4.5 to 1 or better against it. */
 .em-label {
-  color: #8a867d;
+  color: #6f6b62;
 }
 .em-role-from {
   order: -3;
@@ -9886,6 +9894,7 @@ details[open] > :not(summary) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-start;
   gap: 6px 12px;
   width: 100%;
   padding: 10px 14px;
@@ -9914,6 +9923,8 @@ details[open] > :not(summary) {
   margin: 0;
   padding: 0;
   display: grid;
+  /* One column no wider than the screen: a pair with long names wraps inside it and never widens the list. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
 .mail-link {
@@ -9924,6 +9935,8 @@ details[open] > :not(summary) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  /* From the left, as a row of text is: a button's own centering would set a wrapped pair adrift in its card. */
+  justify-content: flex-start;
   gap: 8px 14px;
   width: 100%;
   padding: 12px 16px;
