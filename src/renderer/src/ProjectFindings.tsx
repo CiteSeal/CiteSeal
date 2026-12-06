@@ -339,12 +339,12 @@ export function CitationQuote({
         {c.cells && <>, {c.cells}</>}
         {c.atSeconds !== undefined && <> at {clock(c.atSeconds)}</>}
         {SEP}
-        <span className="mono" title={c.sha256}>
+        <span className="mono nowrap" title={c.sha256}>
           SHA-256 {shortHash(c.sha256)}
         </span>
         {c.version && (
           <>
-            {SEP}version <span className="mono">{c.version}</span>
+            {SEP}version <span className="mono nowrap">{c.version}</span>
           </>
         )}
         {c.ocr && (
