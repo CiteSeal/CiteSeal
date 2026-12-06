@@ -34,6 +34,15 @@ asking again does not add the same event twice: the app refuses an event already
 When two documents give different dates or accounts of the same event, it adds each as its document gives it and records
 a finding about the conflict, quoting both.
 
+A long document, such as a police report of a thousand pages, is not covered by reading its first pages. Before it
+starts and again before it says the chronology is complete, the assistant checks what the chronology covers: how many
+dates each stretch of 50 pages holds, how many facts quote pages in that stretch, and which of the project's documents
+no fact quotes yet. It works through the stretches that hold dates and no facts, and names in its answer any it did
+not reach. You can ask for the same check yourself, for example "Which parts of the CASO report does the chronology
+not cover yet?". Dates are found by their form, so a stretch can hold dates that are not events (a date of birth, a
+case number that looks like a date); a stretch left without facts is a place to look, not proof that something is
+missing.
+
 ## Checking the facts
 
 Each fact has **Confirm**, **Reject** and **Reopen**, as a finding has, and who decided and when is

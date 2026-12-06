@@ -361,24 +361,51 @@ export function readTools(kit: ToolKit): AgentTool[] {
 
     defineTool(
       'search_document',
-      'Find where a word or phrase occurs inside an opened document. Case-insensitive. Returns page numbers with a short snippet around each hit.',
-      z.object({ evidence_id: z.string(), query: z.string().min(1) }),
-      async ({ evidence_id, query }) => {
+      'Find where a word or phrase occurs inside an opened document. Case-insensitive. Returns page numbers with a short ' +
+        'snippet around each hit, up to 3 a page and 50 in a call. When there are more, next_start_page says where the ' +
+        'next call should start; start_page and end_page search only those pages, which is how to reach the matches ' +
+        'deep in a long document.',
+      z.object({
+        evidence_id: z.string(),
+        query: z.string().min(1),
+        start_page: z.number().int().min(1).optional().describe('First page to search. Omit for the first page.'),
+        end_page: z.number().int().min(1).optional().describe('Last page to search. Omit for the end of the document.'),
+      }),
+      async ({ evidence_id, query, start_page, end_page }) => {
         const rec = await open(evidence_id, 'search_document');
         const { unit, pages } = await evidence.text(rec);
         const needle = normalizeForMatch(query).toLowerCase();
+        const first = start_page ?? 1;
+        const last = Math.min(end_page ?? pages.length, pages.length);
+        if (first > pages.length)
+          throw new Error(`start_page ${first} is past the end; the document has ${pages.length} ${unit}s.`);
         const hits: { page: number; snippet: string }[] = [];
-        pages.forEach((text, i) => {
-          const hay = normalizeForMatch(text);
+        let next: number | undefined;
+        for (let page = first; page <= last; page++) {
+          const hay = normalizeForMatch(pages[page - 1]);
+          const lower = hay.toLowerCase();
+          const here: { page: number; snippet: string }[] = [];
           let from = 0;
           for (let n = 0; n < 3; n++) {
-            const at = hay.toLowerCase().indexOf(needle, from);
+            const at = lower.indexOf(needle, from);
             if (at < 0) break;
-            hits.push({ page: i + 1, snippet: hay.slice(Math.max(0, at - 120), at + needle.length + 120) });
+            here.push({ page, snippet: hay.slice(Math.max(0, at - 120), at + needle.length + 120) });
             from = at + needle.length;
           }
-        });
-        return { unit, total_hits_shown: Math.min(hits.length, 50), hits: hits.slice(0, 50) };
+          if (here.length === 0) continue;
+          // A page is listed whole, so that the next call can start at a page.
+          if (hits.length > 0 && hits.length + here.length > 50) {
+            next = page;
+            break;
+          }
+          hits.push(...here);
+        }
+        return {
+          unit,
+          total_hits_shown: hits.length,
+          hits,
+          ...(next ? { next_start_page: next } : {}),
+        };
       },
     ),
   ];

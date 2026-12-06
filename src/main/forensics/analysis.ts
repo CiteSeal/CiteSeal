@@ -113,11 +113,17 @@ export function extractFacts(
   pages: string[],
   kinds: readonly FactKind[] = FACT_KINDS,
   limit = 200,
-): { facts: Fact[]; truncated: boolean } {
+  /** The pages to look at, 1-based and inclusive; the whole document when left out. */
+  range: { from?: number; to?: number } = {},
+): { facts: Fact[]; truncated: boolean; nextPage?: number } {
   const facts: Fact[] = [];
   let truncated = false;
-  pages.forEach((raw, i) => {
-    const text = normalizeForMatch(raw);
+  let nextPage: number | undefined;
+  const first = Math.max(1, range.from ?? 1);
+  const last = Math.min(pages.length, range.to ?? pages.length);
+  for (let n = first; n <= last; n++) {
+    const text = normalizeForMatch(pages[n - 1]);
+    const found: Fact[] = [];
     const taken: [number, number][] = [];
     for (const kind of kinds) {
       for (const m of text.matchAll(PATTERNS[kind])) {
@@ -127,13 +133,31 @@ export function extractFacts(
         if (taken.some(([s, e]) => start < e && end > s)) continue;
         if (kind === 'phone' && m[0].replace(/\D/g, '').length < 9) continue;
         taken.push([start, end]);
-        if (facts.length >= limit) {
-          truncated = true;
-          continue;
-        }
-        facts.push({ kind, value: m[0], page: i + 1, context: text.slice(Math.max(0, start - 70), end + 70) });
+        found.push({ kind, value: m[0], page: n, context: text.slice(Math.max(0, start - 70), end + 70) });
       }
     }
-  });
-  return { facts, truncated };
+    // A page is listed whole or not at all, so that where the next call starts is a page number. The first page
+    // of a call is always listed, even when it alone is over the limit.
+    if (facts.length > 0 && facts.length + found.length > limit) {
+      truncated = true;
+      nextPage = n;
+      break;
+    }
+    facts.push(...found);
+  }
+  return { facts, truncated, ...(nextPage ? { nextPage } : {}) };
+}
+
+/** How many pages `dateDensity` groups together. */
+export const DATE_BUCKET = 50;
+
+/** How many dates each stretch of `size` pages holds, for the stretches that hold any. */
+export function dateDensity(pages: string[], size: number): { pages: string; dates: number }[] {
+  const out: { pages: string; dates: number }[] = [];
+  for (let from = 1; from <= pages.length; from += size) {
+    const to = Math.min(pages.length, from + size - 1);
+    const dates = extractFacts(pages, ['date'], Number.MAX_SAFE_INTEGER, { from, to }).facts.length;
+    if (dates > 0) out.push({ pages: from === to ? `${from}` : `${from}-${to}`, dates });
+  }
+  return out;
 }

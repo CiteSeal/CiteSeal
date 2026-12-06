@@ -675,6 +675,12 @@ function describeTool(who: string, d: D, doc: (id: unknown, fallback?: unknown) 
       return end(`added ${q(short(str(i.statement) ?? ''))} to the chronology`);
     case 'list_chronology':
       return end('read the chronology');
+    case 'chronology_coverage':
+      return end(
+        i.evidence_id
+          ? `checked what the chronology covers of ${doc(i.evidence_id)}`
+          : 'checked which documents the chronology rests on',
+      );
     case 'add_person':
       return end(`added ${q(str(i.name) ?? 'someone')} to who's who`);
     case 'add_person_names':

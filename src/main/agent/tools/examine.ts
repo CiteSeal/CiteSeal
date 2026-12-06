@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { CLOUD_LABEL } from '../../../shared/types';
-import { compareTexts, extractFacts, FACT_KINDS } from '../../forensics/analysis';
+import { compareTexts, DATE_BUCKET, dateDensity, extractFacts, FACT_KINDS } from '../../forensics/analysis';
 import { inspectMetadata } from '../../forensics/metadata';
 import { runTriage } from '../../triage';
 import { LIST_PAGE, pageOf } from './define';
@@ -154,18 +154,44 @@ export function examineTools(kit: ToolKit): AgentTool[] {
       'extract_facts',
       'Pull every date, money amount, email address, phone number and web address out of an acquired document, each with ' +
         'its page and the surrounding words. Useful for building timelines and for spotting amounts or dates that disagree ' +
-        'between documents. This is pattern matching, so check a value on its page before citing it.',
-      z.object({ evidence_id: z.string(), kinds: z.array(z.enum(FACT_KINDS)).optional() }),
-      async ({ evidence_id, kinds }) => {
+        'between documents. This is pattern matching, so check a value on its page before citing it. At most 200 are ' +
+        'listed in a call, from start_page on; when there are more, next_start_page says where to go on. A long document ' +
+        'is not covered by one call: dates_by_pages says how many dates each stretch of pages holds, so you can see where ' +
+        'the events are and ask for those pages (start_page and end_page) instead of only the first.',
+      z.object({
+        evidence_id: z.string(),
+        kinds: z.array(z.enum(FACT_KINDS)).optional(),
+        start_page: z.number().int().min(1).optional().describe('First page to look at. Omit for the first page.'),
+        end_page: z
+          .number()
+          .int()
+          .min(1)
+          .optional()
+          .describe('Last page to look at. Omit for the end of the document.'),
+      }),
+      async ({ evidence_id, kinds, start_page, end_page }) => {
         const rec = await open(evidence_id, 'extract_facts');
         const { unit, pages, ocr } = await evidence.text(rec);
-        const { facts, truncated } = extractFacts(pages, kinds ?? FACT_KINDS);
+        if (start_page && start_page > pages.length)
+          throw new Error(`start_page ${start_page} is past the end; the document has ${pages.length} ${unit}s.`);
+        const { facts, truncated, nextPage } = extractFacts(pages, kinds ?? FACT_KINDS, 200, {
+          from: start_page,
+          to: end_page,
+        });
         return {
           evidence_id: rec.id,
           name: rec.name,
           unit,
+          [`${unit}s`]: pages.length,
           facts: facts.map((f) => ({ kind: f.kind, value: f.value, [unit]: f.page, context: f.context })),
-          ...(truncated ? { note: 'Only the first 200 are listed.' } : {}),
+          ...(truncated
+            ? {
+                note: `Only the first ${facts.length} are listed.`,
+                next_start_page: nextPage,
+              }
+            : {}),
+          // Over the whole document, so a long one shows where its dates are before any of them is read.
+          ...(pages.length > DATE_BUCKET ? { dates_by_pages: dateDensity(pages, DATE_BUCKET) } : {}),
           ...(ocr
             ? {
                 ocr_note:

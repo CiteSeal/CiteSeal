@@ -3,7 +3,7 @@ import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createTools } from '../src/main/agent/tools';
 import { extractPages } from '../src/main/extract';
-import { compareTexts, extractFacts } from '../src/main/forensics/analysis';
+import { compareTexts, dateDensity, extractFacts } from '../src/main/forensics/analysis';
 import { evidenceImage, imageKey } from '../src/main/forensics/images';
 import { inspectMetadata, parsePdfDate } from '../src/main/forensics/metadata';
 import { localOcr, OCR_ENGINE, stopOcr } from '../src/main/forensics/ocr';
@@ -189,6 +189,41 @@ describe('comparing and mining text', () => {
       ]),
     );
     expect(facts.find((f) => f.value === '2024-03-14')?.kind).toBe('date');
+  });
+});
+
+describe('finding dates deep in a long document', () => {
+  // 300 pages, each with one date, so the first 200 matches end at page 200.
+  const pages = Array.from({ length: 300 }, (_, i) => `Entry on 11/${(i % 28) + 1}/05, page ${i + 1}.`);
+
+  it('lists a limited number of dates and says which page the next call starts at', () => {
+    const first = extractFacts(pages, ['date'], 200);
+    expect(first.facts).toHaveLength(200);
+    expect(first.truncated).toBe(true);
+    expect(first.nextPage).toBe(201);
+    const rest = extractFacts(pages, ['date'], 200, { from: first.nextPage });
+    expect(rest.facts).toHaveLength(100);
+    expect(rest.facts[0].page).toBe(201);
+    expect(rest.truncated).toBe(false);
+    expect(rest.nextPage).toBeUndefined();
+  });
+
+  it('looks only at the pages asked for, and lists a page whole or not at all', () => {
+    const got = extractFacts(pages, ['date'], 200, { from: 250, to: 252 });
+    expect(got.facts.map((f) => f.page)).toEqual([250, 251, 252]);
+    const crowded = extractFacts(['1/2/05 and 1/3/05 and 1/4/05', '1/5/05'], ['date'], 2);
+    // The first page is listed even though it alone is over the limit; the second would not fit.
+    expect(crowded.facts).toHaveLength(3);
+    expect(crowded.nextPage).toBe(2);
+    expect(extractFacts(['1/2/05', '1/3/05 and 1/4/05'], ['date'], 2).nextPage).toBe(2);
+  });
+
+  it('counts the dates of each stretch of pages, leaving out the stretches with none', () => {
+    const sparse = [...pages.slice(0, 120)].map((p, i) => (i >= 50 && i < 100 ? 'no dates here' : p));
+    expect(dateDensity(sparse, 50)).toEqual([
+      { pages: '1-50', dates: 50 },
+      { pages: '101-120', dates: 20 },
+    ]);
   });
 });
 

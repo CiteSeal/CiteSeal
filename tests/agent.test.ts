@@ -83,6 +83,7 @@ describe('agent tools', () => {
       'amend_person',
       'withdraw_entry',
       'open_archive_entry',
+      'chronology_coverage',
     ]);
     for (const t of tools) expect(t.spec.inputSchema.type).toBe('object');
   });

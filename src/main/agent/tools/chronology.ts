@@ -5,6 +5,7 @@ import { clip } from '../../../shared/text';
 import type { Citation, Fact } from '../../../shared/types';
 import { factDetail, factFields, sameFact } from '../../facts';
 import { personDetail } from '../../people';
+import { DATE_BUCKET, dateDensity } from '../../forensics/analysis';
 import { checkCitations } from '../../quoteCheck';
 import { changedFields, newId, now } from '../../util';
 import { type AgentTool, citationsSchema, defineTool, pageOf, type ToolKit, whoOf } from './define';
@@ -345,6 +346,49 @@ export function chronologyTools(kit: ToolKit): AgentTool[] {
           total: all.length,
           ...(issues.length ? { issues_in_use: issues } : {}),
           ...more,
+        };
+      },
+    ),
+
+    defineTool(
+      'chronology_coverage',
+      "Where the chronology stands against the documents. With evidence_id: that document's dates stretch by stretch of " +
+        'pages, and how many chronology events (not rejected) quote pages in each; stretches that hold dates and have no ' +
+        'event are listed under not_covered, which is where to read next. Without evidence_id: how many events quote each ' +
+        'document of the project, and the documents none quotes. Dates are found by pattern matching, so a stretch may ' +
+        'hold dates that are not events (a case number, a date of birth); read it before deciding. Call it before ' +
+        'building a chronology from a long document, and again before saying it is complete.',
+      z.object({ evidence_id: z.string().optional() }),
+      async ({ evidence_id }) => {
+        const events = store.db.facts.filter((f) => f.projectId === project.id && f.status !== 'rejected');
+        if (!evidence_id) {
+          const count = new Map<string, number>();
+          for (const f of events)
+            for (const id of new Set(f.citations.map((c) => c.evidenceId))) count.set(id, (count.get(id) ?? 0) + 1);
+          const docs = store.db.evidence.filter((e) => e.projectId === project.id && !e.derivedFrom);
+          const row = (e: (typeof docs)[number]) => ({ evidence_id: e.id, name: e.name, path: e.path });
+          return {
+            events: events.length,
+            quoted: docs.filter((e) => count.has(e.id)).map((e) => ({ ...row(e), events: count.get(e.id) })),
+            not_quoted: docs.filter((e) => !count.has(e.id)).map(row),
+            note: 'Only documents already opened in this project are listed; list_folder shows the rest.',
+          };
+        }
+        const rec = await open(evidence_id, 'chronology_coverage');
+        const { unit, pages } = await evidence.text(rec);
+        const buckets = dateDensity(pages, DATE_BUCKET).map((b) => {
+          const [from, to] = b.pages.split('-').map(Number);
+          const quoted = events.filter((f) =>
+            f.citations.some((c) => c.evidenceId === rec.id && c.page >= from && c.page <= (to ?? from)),
+          ).length;
+          return { [unit + 's']: b.pages, dates: b.dates, events: quoted };
+        });
+        return {
+          evidence_id: rec.id,
+          name: rec.name,
+          [`${unit}s`]: pages.length,
+          by_pages: buckets,
+          not_covered: buckets.filter((b) => b.events === 0).map((b) => b[unit + 's']),
         };
       },
     ),

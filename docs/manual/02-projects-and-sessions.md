@@ -442,7 +442,8 @@ The table lists everything the assistant can do in a project, and the name each 
 | Read the details stored inside a file: authors, software, dates, save history, tracked changes, camera, location | Inspected metadata |
 | Compare two documents and list what differs | Compared documents |
 | Compare all the documents on record with one another, without a model, as the [automated checks](11-automated-checks.md) do | Cross-checked files |
-| Pull out dates, amounts, emails, phone numbers and web addresses | Extracted dates and amounts |
+| Pull out dates, amounts, emails, phone numbers and web addresses, from all of a document or a range of its pages, with how many dates each stretch of a long document holds | Extracted dates and amounts |
+| Check which documents the chronology rests on, and which stretches of a long document hold dates no fact quotes yet | Checked what the chronology covers |
 | List what has been acquired and spot identical copies | Listed evidence |
 | Look at a picture, a scanned page or a moment of a video | Looked at picture |
 | See frames spread across a video | Looked through video |
