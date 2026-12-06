@@ -265,20 +265,29 @@ export function BoardTab(props: {
 
   /** Each card's height as drawn, for the lines between passages to meet their middles. */
   const [heights, setHeights] = useState<Record<string, number>>({});
-  // Measured after every drawing, since a card's height follows its words; set only when one has changed.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // Measured when cards come or go, and then only when one changes size (its words, or its width): moving a card
+  // does not change its height, so a drag reads nothing from the page.
+  const cardIds = items.map((i) => i.id).join(',');
   useLayoutEffect(() => {
     const el = canvas.current;
     if (!el) return;
-    const next: Record<string, number> = {};
-    let changed = false;
-    for (const card of el.querySelectorAll<HTMLElement>('[data-card]')) {
-      const id = card.dataset.card!;
-      next[id] = card.offsetHeight;
-      if (heights[id] !== next[id]) changed = true;
-    }
-    if (changed || Object.keys(heights).length !== Object.keys(next).length) setHeights(next);
-  });
+    const read = () =>
+      setHeights((was) => {
+        const next: Record<string, number> = {};
+        let changed = false;
+        for (const card of el.querySelectorAll<HTMLElement>('[data-card]')) {
+          const id = card.dataset.card!;
+          next[id] = card.offsetHeight;
+          if (was[id] !== next[id]) changed = true;
+        }
+        return changed || Object.keys(was).length !== Object.keys(next).length ? next : was;
+      });
+    read();
+    if (typeof ResizeObserver === 'undefined') return;
+    const watch = new ResizeObserver(read);
+    for (const card of el.querySelectorAll<HTMLElement>('[data-card]')) watch.observe(card);
+    return () => watch.disconnect();
+  }, [cardIds, boardIdShown]);
   const extent = useMemo(() => {
     let w = 0;
     let h = 0;
@@ -438,12 +447,18 @@ export function BoardTab(props: {
     const [dx, dy] =
       key === 'ArrowLeft' ? [-step, 0] : key === 'ArrowRight' ? [step, 0] : key === 'ArrowUp' ? [0, -step] : [0, step];
     const ids = new Set(item.kind === 'group' ? [item.id, ...inside(item, items)] : [item.id]);
-    // With Alt, left and right make a card narrower or wider instead of moving it.
+    // With Alt, the arrows size it instead of moving it: a card narrower or wider, a group also shorter or taller.
     const next = widen
       ? items.map((i) =>
-          i.id === item.id && i.kind !== 'group'
-            ? { ...i, w: Math.min(CARD.max, Math.max(CARD.min, widthOf(i) + Math.sign(dx) * WIDTH_STEP)) }
-            : i,
+          i.id !== item.id
+            ? i
+            : i.kind === 'group'
+              ? {
+                  ...i,
+                  w: Math.max(GROUP_MIN.w, widthOf(i) + Math.sign(dx) * WIDTH_STEP),
+                  h: Math.max(GROUP_MIN.h, i.h + Math.sign(dy) * WIDTH_STEP),
+                }
+              : { ...i, w: Math.min(CARD.max, Math.max(CARD.min, widthOf(i) + Math.sign(dx) * WIDTH_STEP)) },
         )
       : items.map((i) => (ids.has(i.id) ? { ...i, x: Math.max(0, i.x + dx), y: Math.max(0, i.y + dy) } : i));
     setItems(next);
@@ -547,9 +562,10 @@ export function BoardTab(props: {
   };
   // A link runs from the edge of one card to the edge of the other, so the line and its reason sit in the space
   // between them, whatever their widths; cards that overlap are joined middle to middle.
+  const cardOf = new Map(items.flatMap((i) => (i.kind === 'excerpt' ? [[i.annotationId, i] as const] : [])));
   const drawnLinks = links.flatMap((l) => {
-    const a = items.find((i) => i.kind === 'excerpt' && i.annotationId === l.from);
-    const b = items.find((i) => i.kind === 'excerpt' && i.annotationId === l.to);
+    const a = cardOf.get(l.from);
+    const b = cardOf.get(l.to);
     if (!a || !b) return [];
     const ea = edgeOf(a, centre(b));
     const eb = edgeOf(b, centre(a));
@@ -852,13 +868,13 @@ export function BoardTab(props: {
                   aria-label={
                     readOnly
                       ? undefined
-                      : `Move the group${g.title ? ` ${g.title}` : ''} and what is in it. Arrow keys move it.`
+                      : `Move the group${g.title ? ` ${g.title}` : ''} and what is in it. Arrow keys move it; Alt with the arrows sizes it.`
                   }
                   onPointerDown={(e) => startDrag(e, g, 'move')}
                   onKeyDown={(e) => {
                     if (e.key.startsWith('Arrow')) {
                       e.preventDefault();
-                      nudge(g, e.key, e.shiftKey);
+                      nudge(g, e.key, e.shiftKey, e.altKey);
                     }
                   }}
                 >

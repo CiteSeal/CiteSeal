@@ -237,4 +237,19 @@ describe('the Board tab', () => {
     );
     vi.useRealTimers();
   });
+
+  it('sizes a group from the keyboard with Alt and the arrows', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { saved } = setup({
+      boards: [board([{ id: 'g1', kind: 'group', title: 'Where', x: 0, y: 0, w: 400, h: 300 }])],
+    });
+    const grip = await screen.findByRole('button', { name: /Move the group Where/ });
+    fireEvent.keyDown(grip, { key: 'ArrowRight', altKey: true });
+    fireEvent.keyDown(grip, { key: 'ArrowDown', altKey: true });
+    vi.advanceTimersByTime(600);
+    await waitFor(() =>
+      expect(saved().at(-1)).toEqual([{ id: 'g1', kind: 'group', title: 'Where', x: 0, y: 0, w: 420, h: 320 }]),
+    );
+    vi.useRealTimers();
+  });
 });

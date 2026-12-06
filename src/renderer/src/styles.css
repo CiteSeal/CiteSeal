@@ -11052,9 +11052,11 @@ details[open] > :not(summary) {
 .board-pick:hover {
   border-color: var(--edge);
 }
+/* Already on the board: set apart by its edge and ground, its words kept at full contrast. */
 .board-pick.placed {
   cursor: default;
-  opacity: 0.6;
+  border-style: dashed;
+  background: none;
 }
 .board-pick-text {
   flex: 1;
