@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { type Citation, type EvidenceRecord, type Finding, type Project } from '../../shared/types';
+import { openLink, openLinks } from '../../shared/brand';
 import { clock } from '../../shared/time';
 import { api } from './api';
 import { UnreadPassages } from './UnreadPassages';
@@ -10,6 +11,7 @@ import { memberName } from './derived';
 import {
   enterSaves,
   Busy,
+  CopyLink,
   count,
   Empty,
   errorText,
@@ -51,6 +53,8 @@ export function FindingsTab({
 }) {
   const [findings, reload] = useLoader<Finding[]>(project.id, () => api.listFindings(project.id), ctx.notify);
   const name = memberName(ctx.state.workspace);
+  /** In a CiteSeal Cloud workspace, each finding has a link a teammate can open. */
+  const links = openLinks(ctx.state.sync);
   const [sealed, setSealed] = useState<string | null>(null);
   // Arriving from a search result: bring that finding into view.
   const shownOnce = findings !== null;
@@ -230,46 +234,49 @@ export function FindingsTab({
                 </>
               )}
             </span>
-            {!readOnly && (
-              <div className="row">
-                {f.citations.length > 0 && (
-                  <button
-                    className="ghost small"
-                    title="Ask an AI model whether the quotations support this finding, and for the reading against it"
-                    onClick={() => setChecking(f)}
-                  >
-                    {f.secondCheck ? 'Check again' : 'Second check'}
-                  </button>
-                )}
-                {f.status !== 'proposed' && (
-                  <button className="small" onClick={() => void setStatus(f.id, 'proposed')}>
-                    Reopen
-                  </button>
-                )}
-                {f.status !== 'rejected' && (
-                  <button className="small" onClick={() => void setStatus(f.id, 'rejected')}>
-                    Reject
-                  </button>
-                )}
-                {f.status !== 'confirmed' && (
-                  <button
-                    className={`small${f.status === 'proposed' ? ' primary' : ''}`}
-                    onClick={() => void setStatus(f.id, 'confirmed')}
-                  >
-                    Confirm
-                  </button>
-                )}
-                {f.status !== 'proposed' && changing !== f.id && (
-                  <Overflow
-                    label={`More for “${f.title}”`}
-                    items={[
-                      { label: 'Edit', icon: 'pencil', onSelect: () => setChanging(f.id) },
-                      { label: 'Delete…', icon: 'trash', danger: true, onSelect: () => setDeleting(f) },
-                    ]}
-                  />
-                )}
-              </div>
-            )}
+            <div className="row">
+              {links && <CopyLink href={openLink(project.id, { kind: 'finding', id: f.id })} />}
+              {!readOnly && (
+                <div className="row">
+                  {f.citations.length > 0 && (
+                    <button
+                      className="ghost small"
+                      title="Ask an AI model whether the quotations support this finding, and for the reading against it"
+                      onClick={() => setChecking(f)}
+                    >
+                      {f.secondCheck ? 'Check again' : 'Second check'}
+                    </button>
+                  )}
+                  {f.status !== 'proposed' && (
+                    <button className="small" onClick={() => void setStatus(f.id, 'proposed')}>
+                      Reopen
+                    </button>
+                  )}
+                  {f.status !== 'rejected' && (
+                    <button className="small" onClick={() => void setStatus(f.id, 'rejected')}>
+                      Reject
+                    </button>
+                  )}
+                  {f.status !== 'confirmed' && (
+                    <button
+                      className={`small${f.status === 'proposed' ? ' primary' : ''}`}
+                      onClick={() => void setStatus(f.id, 'confirmed')}
+                    >
+                      Confirm
+                    </button>
+                  )}
+                  {f.status !== 'proposed' && changing !== f.id && (
+                    <Overflow
+                      label={`More for “${f.title}”`}
+                      items={[
+                        { label: 'Edit', icon: 'pencil', onSelect: () => setChanging(f.id) },
+                        { label: 'Delete…', icon: 'trash', danger: true, onSelect: () => setDeleting(f) },
+                      ]}
+                    />
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         </article>
       ))}

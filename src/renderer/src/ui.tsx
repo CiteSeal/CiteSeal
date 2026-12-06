@@ -607,10 +607,21 @@ export function Icon({ name, size = 16 }: { name: IconName; size?: number }) {
 }
 
 /** A button that puts a value on the clipboard and says so for a moment. */
-export function CopyButton({ value, label = 'Copy', fit }: { value: string; label?: string; fit?: boolean }) {
+export function CopyButton({
+  value,
+  label = 'Copy',
+  fit,
+  title,
+}: {
+  value: string;
+  label?: string;
+  fit?: boolean;
+  title?: string;
+}) {
   const [copied, setCopied] = useState(false);
   return (
     <button
+      title={title}
       className={`small${fit ? ' fit' : ''}${copied ? ' copied' : ''}`}
       onClick={() => {
         void navigator.clipboard.writeText(value).then(() => {
@@ -621,6 +632,17 @@ export function CopyButton({ value, label = 'Copy', fit }: { value: string; labe
     >
       <Icon name={copied ? 'check' : 'copy'} size={13} /> {copied ? 'Copied' : label}
     </button>
+  );
+}
+
+/** A CiteSeal Cloud link to something in a project, for a teammate to open (see openLink). */
+export function CopyLink({ href }: { href: string }) {
+  return (
+    <CopyButton
+      value={href}
+      label="Copy link"
+      title="Copy a link to this for a teammate. On a phone or tablet with the CiteSeal app, it opens there."
+    />
   );
 }
 

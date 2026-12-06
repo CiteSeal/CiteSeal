@@ -1,5 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { type Project, type HighlightEntry, type HighlightColor, HIGHLIGHT_COLORS } from '../../shared/types';
+import { openLink, openLinks } from '../../shared/brand';
 import { api } from './api';
 import { termPattern } from '../../shared/searchTerms';
 import { FileFilter } from './FileFilter';
@@ -134,6 +135,33 @@ function CopyQuote({ h }: { h: HighlightEntry }) {
   );
 }
 
+/** Copies a CiteSeal Cloud link to a highlight, which a teammate's phone or tablet opens at the passage. */
+function CopyHighlightLink({ href, where }: { href: string; where: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <span className={`hl-copy${copied ? ' copied' : ''}`}>
+      {copied && (
+        <span className="small hl-copied" role="status">
+          Link copied
+        </span>
+      )}
+      <button
+        className="icon-btn ghost small-icon"
+        aria-label={`Copy a link to the highlight on ${where}`}
+        title="Copy a link to this highlight for a teammate. On a phone or tablet with the CiteSeal app, it opens there."
+        onClick={() => {
+          void navigator.clipboard.writeText(href).then(() => {
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1800);
+          });
+        }}
+      >
+        <Icon name={copied ? 'check' : 'link'} size={14} />
+      </button>
+    </span>
+  );
+}
+
 /** Every highlight in the project, by document, each opening its document at the place it marks. */
 export function HighlightsTab({
   ctx,
@@ -148,6 +176,8 @@ export function HighlightsTab({
   changed: number;
   goFiles(): void;
 }) {
+  /** In a CiteSeal Cloud workspace, each highlight has a link a teammate can open. */
+  const links = openLinks(ctx.state.sync);
   const [failed, setFailed] = useState(false);
   const [highlights, reload] = useLoader<HighlightEntry[]>(
     project.id,
@@ -680,6 +710,12 @@ export function HighlightsTab({
                       </span>
                     </button>
                     {h.quote && <CopyQuote h={h} />}
+                    {links && (
+                      <CopyHighlightLink
+                        href={openLink(project.id, { kind: 'highlight', id: h.id })}
+                        where={`${h.fileName}, ${h.unit} ${h.page}`}
+                      />
+                    )}
                   </div>
                 ))}
               </div>

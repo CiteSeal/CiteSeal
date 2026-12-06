@@ -17,7 +17,7 @@ import {
 } from '../../shared/types';
 import { MentionArea, type MentionDoc, Mentions } from './Mention';
 import { clock } from '../../shared/time';
-import { Busy, Field, fmtDate, Icon, Loading, shortHash } from './ui';
+import { Busy, CopyLink, Field, fmtDate, Icon, Loading, shortHash } from './ui';
 import { sayDate } from './filesShared';
 import { draftInput, draftReady, EMPTY_DRAFT, type FactDraft, FactFields } from './FactFields';
 import { Picker } from './Picker';
@@ -834,6 +834,8 @@ export function Note(props: {
   onOpen(evidenceId: string, page?: number): void;
   /** What an area highlight is an area of: "page", or "picture" on a picture file. */
   areaOf?: string;
+  /** In a CiteSeal Cloud workspace: a link to this highlight for a teammate to open. */
+  link?: string;
   onPick(): void;
   onSave(patch: { comment?: string; color?: HighlightColor; tags?: string[] }): void;
   onRemove(): void;
@@ -899,8 +901,11 @@ export function Note(props: {
           )}
         </>
       )}
-      <span className="muted small">
-        By {props.by} · {fmtDate(a.updatedAt ?? a.at)}
+      <span className="row between">
+        <span className="muted small">
+          By {props.by} · {fmtDate(a.updatedAt ?? a.at)}
+        </span>
+        {props.link && <CopyLink href={props.link} />}
       </span>
       {props.also && <span className="muted small">{props.also}</span>}
       {a.markedOn && (

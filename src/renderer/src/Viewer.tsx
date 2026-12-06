@@ -18,6 +18,7 @@ import {
 import { PassageLinks } from './PassageLinks';
 import { HighlightTagList } from './HighlightTags';
 import { BesideChooser } from './BesideChooser';
+import { openLink, openLinks } from '../../shared/brand';
 import { api, onProjectChanged } from './api';
 import { mentionable, useViewedDocument } from './useViewedDocument';
 import { useFrames } from './useFrames';
@@ -1225,6 +1226,8 @@ function DocumentPane(
   const markable = doc.kind !== 'video' && !frame && !sound;
   /** The captured frame open over the player. The player stays until the frame is there to take its place. */
   const openFrame = openGrab === null ? undefined : doc.grabs.find((g) => g.id === openGrab);
+  /** In a CiteSeal Cloud workspace: links to the document, at the page on screen, and to each highlight. */
+  const cloudLinks = openLinks(ctx.state.sync);
   /** Changing or removing a highlight from its card in the panel. */
   const noteActions = (a: Annotation) => ({
     onSave: (patch: { comment?: string; color?: HighlightColor; tags?: string[] }) =>
@@ -1435,6 +1438,9 @@ function DocumentPane(
           <div className="viewer-title">
             <div className="viewer-name">
               <h1>{doc.note?.title || record.name}</h1>
+              {cloudLinks && (
+                <CopyDocumentLink href={openLink(project.id, { kind: 'document', id: record.id }, current)} />
+              )}
               {!props.standalone && (
                 <button
                   className="icon-btn ghost small-icon"
@@ -2458,6 +2464,7 @@ function DocumentPane(
                 onOpen={props.onOpen}
                 onPick={() => show(a.id, a.page)}
                 {...noteActions(a)}
+                link={cloudLinks ? openLink(project.id, { kind: 'highlight', id: a.id }) : undefined}
                 where={picture ? 'the picture' : `${unit} ${a.page}`}
                 links={linksOf(a)}
                 thread={threadOf(
@@ -2494,6 +2501,7 @@ function DocumentPane(
                   onOpen={props.onOpen}
                   onPick={() => showSaid(a.id, a.page, a.quote)}
                   {...noteActions(a)}
+                  link={cloudLinks ? openLink(project.id, { kind: 'highlight', id: a.id }) : undefined}
                   where={said(a.page, a.quote)}
                   links={linksOf(a)}
                   thread={threadOf(
@@ -2640,5 +2648,25 @@ function CitedCard(props: {
         </div>
       )}
     </div>
+  );
+}
+
+/** Copies a CiteSeal Cloud link to the document at the page on screen, which a teammate's phone or tablet opens. */
+function CopyDocumentLink({ href }: { href: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      className="icon-btn ghost small-icon"
+      aria-label={copied ? 'Link copied' : 'Copy a link to this page'}
+      title="Copy a link to this page for a teammate. On a phone or tablet with the CiteSeal app, it opens there."
+      onClick={() =>
+        void navigator.clipboard.writeText(href).then(() => {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1500);
+        })
+      }
+    >
+      <Icon name={copied ? 'check' : 'link'} size={14} />
+    </button>
   );
 }

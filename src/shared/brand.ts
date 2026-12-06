@@ -36,3 +36,19 @@ export function slugProblem(slug: string): string | null {
     return 'Use lowercase letters, digits and single hyphens, starting and ending with a letter or digit.';
   return null;
 }
+
+/** What a CiteSeal Cloud link can open in a project. */
+export type OpenTarget = { kind: 'finding' | 'fact' | 'person' | 'highlight' | 'document'; id: string };
+
+/**
+ * A link to a project, or to one thing in it, that a teammate can open: on a phone or tablet with the CiteSeal app it
+ * opens there. Only CiteSeal Cloud answers it, so it is offered only in a Cloud workspace (see openLinks).
+ */
+export const openLink = (projectId: string, target?: OpenTarget, page?: number): string =>
+  `https://${CLOUD_HOST}/open/${encodeURIComponent(projectId)}` +
+  (target ? `/${target.kind}/${encodeURIComponent(target.id)}` : '') +
+  (page && page > 1 ? `?page=${page}` : '');
+
+/** Whether this workspace's links can be opened by teammates: a CiteSeal Cloud workspace this computer is in. */
+export const openLinks = (sync: { signedIn: boolean; server?: string } | undefined): boolean =>
+  Boolean(sync?.signedIn) && onCiteSealCloud(sync?.server);
