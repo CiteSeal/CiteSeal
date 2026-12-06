@@ -8,6 +8,7 @@ import { newProjectKey, unwrapKey, verificationCode, verify, wrapSigningInput } 
 import type { SecretStore } from './secrets';
 import { createChatCopies } from './share/chatCopies';
 import { createShareCore, keyName, wrapContext } from './share/core';
+import { createMobile } from './share/mobile';
 import { createLive } from './share/live';
 import { createReplica } from './share/replica';
 import { createSharedChats } from './sharedChats';
@@ -78,6 +79,7 @@ export function createShare(deps: ShareDeps) {
   });
   const live = createLive({ core, store, sync, replica });
   const { syncListeners } = live;
+  const mobile = createMobile({ sync, store });
 
   // ---------- the server's view of the team ----------
 
@@ -294,14 +296,39 @@ export function createShare(deps: ShareDeps) {
     secrets.delete(keyName(projectId));
   };
 
+  const sharedChats = createSharedChats({ sync, store, projectKey, isVerified });
+
+  /**
+   * Pass the key of every shared session this computer holds one for to the writers' verified computers that lack
+   * it: done at once when a computer or phone is verified, where otherwise it waits until the session next runs.
+   */
+  const handOverSessionKeys = async (): Promise<void> => {
+    const me = sync.session?.memberId;
+    const role = db.workspace.members.find((m) => m.id === me)?.role;
+    if (!me || (role !== 'owner' && role !== 'reviewer')) return;
+    for (const p of db.projects.filter((x) => x.memberIds.includes(me) && projectKey(x.id))) {
+      const listed = await chats.listChats(p.id).catch(() => []);
+      for (const c of listed.filter((x) => x.shared)) {
+        try {
+          const info = await sharedChats.read(c.id);
+          if (info.canWrite) await sharedChats.shareKeyWithNewWriters(info);
+        } catch (err) {
+          console.warn(`[share] the key of session ${c.id} was not passed on`, err);
+        }
+      }
+    }
+  };
+
   return {
+    mobile,
+    handOverSessionKeys,
     publishLive: live.publishLive,
     syncListeners,
     setLiveHandler: live.setLiveHandler,
     setChatNoticeHandler: live.setChatNoticeHandler,
     setEventHooks: live.setEventHooks,
     noticesConnected: live.noticesConnected,
-    sharedChats: createSharedChats({ sync, store, projectKey, isVerified }),
+    sharedChats,
     workspaceProvider,
     isShared,
     refresh,

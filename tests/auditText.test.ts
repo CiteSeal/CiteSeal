@@ -71,6 +71,25 @@ describe('audit descriptions', () => {
     );
   });
 
+  it("says a document was opened on the person's own phone or tablet, and why", () => {
+    const opened = (device: Record<string, unknown>, reason?: string) =>
+      say('mem_1', 'evidence.access', {
+        evidenceId: 'ev_7bec88d848b94ff2',
+        name: 'x.pdf',
+        sha256: 'a'.repeat(64),
+        via: 'device',
+        device,
+        ...(reason ? { reason } : {}),
+      });
+    expect(opened({ kind: 'phone', model: 'iPhone 16 Pro' }, 'to check a finding')).toBe(
+      'Rey Rodrigues opened “20181015-Day-1.pdf” on an iPhone 16 Pro (to check a finding).',
+    );
+    expect(opened({ kind: 'tablet', model: 'Galaxy Tab S10' })).toBe(
+      'Rey Rodrigues opened “20181015-Day-1.pdf” on a Galaxy Tab S10.',
+    );
+    expect(opened({ kind: 'tablet' })).toBe('Rey Rodrigues opened “20181015-Day-1.pdf” on a tablet.');
+  });
+
   it('says a person had a document read again by text recognition', () => {
     expect(
       say('mem_1', 'evidence.access', { evidenceId: 'ev_7bec88d848b94ff2', name: 'x.pdf', via: 'read_again' }),

@@ -223,6 +223,11 @@ const ARGS: { [K in keyof Api]: z.ZodType[] } = {
   listComputers: [],
   notifyTyping: [id, id],
   setComputerVerified: [id, flag],
+  mobileAvailable: [],
+  pairMobile: [],
+  pairedMobile: [],
+  endMobilePairing: [],
+  setAnswerFromPhone: [flag],
 
   connectCloud: [z.enum(['dropbox', 'onedrive', 'box'])],
   removeConnection: [id],

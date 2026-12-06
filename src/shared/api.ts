@@ -146,6 +146,16 @@ export interface Api {
   /** Tell online teammates that this person is typing in a review. Does nothing for a project that is not shared. */
   notifyTyping(projectId: string, chatId: string): Promise<void>;
   setComputerVerified(deviceId: string, verified: boolean): Promise<void>;
+  /** CiteSeal Cloud: whether a phone or tablet can be paired with this workspace, and if not, why. */
+  mobileAvailable(): Promise<{ available: boolean; reason?: string }>;
+  /** Start pairing one of your own phones or tablets: the QR code it scans, and when the code stops working. */
+  pairMobile(): Promise<{ qr: string; expiresAt: string }>;
+  /** The phone or tablet that joined since pairing began, with the code to compare; null until it has. */
+  pairedMobile(): Promise<{ deviceId: string; code: string; name?: string; kind?: 'phone' | 'tablet' } | null>;
+  /** Stop waiting for a phone or tablet to join. */
+  endMobilePairing(): Promise<void>;
+  /** Run messages sent from your own phone or tablet on this computer at once, in the background. */
+  setAnswerFromPhone(on: boolean): Promise<void>;
 
   connectCloud(provider: CloudProvider): Promise<Connection>;
   removeConnection(id: string): Promise<void>;

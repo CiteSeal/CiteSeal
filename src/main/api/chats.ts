@@ -394,7 +394,7 @@ export function chatMethods(
   let poll: ReturnType<typeof setInterval> | null = null;
 
   /** What this computer would run the session with: its model, API key and cloud sign-ins. */
-  const settingsFrom = (meta: ChatMeta, project: Project): SessionSettings => {
+  const settingsFrom = (meta: Pick<ChatMeta, 'modelProfileId' | 'modelId'>, project: Project): SessionSettings => {
     const profile = modelFor(meta.modelProfileId, meta.modelId);
     const storage: SessionSettings['storage'] = {};
     for (const source of project.sources) {
@@ -466,7 +466,7 @@ export function chatMethods(
     holding.add(chatId);
     const sc = sharedChats();
     let token: string | null = null;
-    let item: { id: string; text: string; thinking?: Thinking } | null = null;
+    let item: { id: string; deviceId: string; text: string; thinking?: Thinking } | null = null;
     try {
       const got = await sc.lock(chatId, budgetMs);
       if (!got) return;
@@ -485,7 +485,14 @@ export function chatMethods(
           info = await sc.read(chatId);
         }
       }
-      const settings = sc.settingsOf(info);
+      let settings = sc.settingsOf(info);
+      // A session started on this person's own phone has no settings: a phone holds no model. It runs with this
+      // computer's model for the project, held in memory for this turn. Nothing is saved to the session's settings:
+      // that would hand this computer's API key to every writer's computer in the project, which sharing a session
+      // does only when its starter chooses to.
+      if (!settings && !info.config && (await fromMyPhone(item.deviceId))) {
+        settings = settingsFrom(phoneModel(projectId), projectFor(projectId, true).project);
+      }
       if (!settings)
         throw new Error('This shared session has no model settings yet. Its starter sets them by sharing it.');
       const {
@@ -605,8 +612,46 @@ export function chatMethods(
       poll.unref?.();
     }
   };
-  share.setChatNoticeHandler?.((projectId, chatId) => {
+  /** A device of this person's own that CiteSeal Cloud lists as a phone or tablet. */
+  const fromMyPhone = async (deviceId: string): Promise<boolean> => {
+    const mine = (list: { deviceId: string; memberId: string }[]) =>
+      list.some((d) => d.deviceId === deviceId && d.memberId === me().id);
+    // A phone paired a moment ago may not be in the list kept from earlier.
+    return mine(await share.mobile.devices()) || mine(await share.mobile.devices(true));
+  };
+  /** The model a session started on the phone runs with: the project's on this computer, or the default. */
+  const phoneModel = (projectId: string) => {
+    const chosen = db.settings.projectModels?.[projectId];
+    const modelProfileId = chosen?.model ?? db.settings.defaultModelProfileId;
+    if (!modelProfileId)
+      throw new Error('A question was sent from your phone, but no AI model is set up on this computer to answer it.');
+    return { modelProfileId, ...(chosen?.model && chosen.modelId ? { modelId: chosen.modelId } : {}) };
+  };
+  /** Whether this computer answers what this person sends from their phone: on by default once they have one. */
+  const answeringPhone = async (): Promise<boolean> => {
+    const set = db.settings.answerFromPhone;
+    if (set !== undefined) return set;
+    return (await share.mobile.devices()).some((d) => d.memberId === me().id);
+  };
+  /**
+   * A session this app is not watching has a new message: when it was sent from this person's own phone, it is run
+   * here at once, in the background, the window open or not. Who sent it is what the server authenticated.
+   */
+  const checkPhone = async (chatId: string, projectId: string): Promise<void> => {
+    if (holding.has(chatId) || runs.has(chatId) || !(await answeringPhone())) return;
+    let state: Awaited<ReturnType<ReturnType<typeof sharedChats>['queue']>>;
+    try {
+      state = await sharedChats().queue(projectId, chatId);
+    } catch {
+      return;
+    }
+    const head = state.items.find((i) => i.state === 'queued');
+    if (!head || state.lock || head.memberId !== me().id || !(await fromMyPhone(head.deviceId))) return;
+    await runShared(chatId, projectId, 0);
+  };
+  share.setChatNoticeHandler?.((projectId, chatId, change) => {
     if (watched.has(chatId)) void checkShared(chatId, projectId);
+    else if (!change || change === 'queue') void checkPhone(chatId, projectId).catch(() => {});
   });
 
   /** A teammate's or one's own session, read from the server, when it is shared. */

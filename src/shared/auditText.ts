@@ -312,6 +312,13 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
     case 'evidence.not_found':
       return `${who} did not find ${doc(d.evidenceId, d.name)} (SHA-256 ${hash(d.sha256)}) in the folder chosen for it${str(d.changedFile) ? `; a file of the same name, ${q(str(d.changedFile)!)}, has different content` : ''}. Its record still names ${q(str(d.path) ?? '')}.`;
     case 'evidence.access': {
+      // Opened on the person's own phone or tablet: "Rey Rodrigues opened “Ledger.pdf” on an iPhone 16 Pro (to check a finding)."
+      if (d.via === 'device' && d.device && typeof d.device === 'object') {
+        const device = d.device as Record<string, unknown>;
+        const what = str(device.model) ?? (device.kind === 'tablet' ? 'tablet' : 'phone');
+        const reason = str(d.reason) ? ` (${str(d.reason)})` : '';
+        return `${who} opened ${doc(d.evidenceId, d.name)} on ${/^[aeiou]/i.test(what) ? 'an' : 'a'} ${what}${reason}.`;
+      }
       const how = str(d.via) ? ` (${VIA[str(d.via)!] ?? str(d.via)})` : '';
       const through = str(d.derivativeName) ? ` through its copy ${q(str(d.derivativeName)!)}` : '';
       const forWhom =

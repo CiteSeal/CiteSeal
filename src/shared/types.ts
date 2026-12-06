@@ -158,6 +158,20 @@ export interface Computer {
   verified: boolean;
   thisComputer: boolean;
   addedAt: string;
+  /** A phone or tablet, as CiteSeal Cloud lists it; absent for a computer. */
+  mobile?: { kind: 'phone' | 'tablet'; name: string; model: string };
+}
+
+/** One row of CiteSeal Cloud's GET /mobile/devices: a device that is a phone or tablet. */
+export interface MobileDevice {
+  deviceId: string;
+  memberId: string;
+  kind: 'phone' | 'tablet';
+  platform: 'ios' | 'android';
+  model: string;
+  name: string;
+  createdAt: string;
+  lastSeenAt: string | null;
 }
 
 export interface Settings {
@@ -193,6 +207,11 @@ export interface Settings {
   projectModels?: Record<string, ProjectModels>;
   /** Search by meaning is on: readable documents are turned into vectors on this computer, and searches use them too. */
   meaningSearch?: boolean;
+  /**
+   * Messages this person sends from their own phone or tablet to a shared session are run here at once, in the
+   * background. Unset: on once they have a phone or tablet paired.
+   */
+  answerFromPhone?: boolean;
 }
 
 /**

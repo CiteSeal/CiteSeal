@@ -11891,3 +11891,24 @@ details[open] > :not(summary) {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* Settings › Workspace server: pairing a phone or tablet by its QR code, then comparing its code. */
+.pair-scan {
+  display: flex;
+  gap: 18px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+.pair-qr {
+  width: 220px;
+  height: 220px;
+  flex: none;
+  /* A QR code is read dark on light, whatever the theme. */
+  background: #fff;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+}
+.pair-code {
+  font-size: 22px;
+  letter-spacing: 0.06em;
+}

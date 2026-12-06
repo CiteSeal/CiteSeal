@@ -293,6 +293,7 @@ function ServerSection({ ctx, invite }: { ctx: Ctx; invite?: string }) {
           You opened an invite link, but this computer is already in {sync.team}. The link was not used.
         </div>
       )}
+      {sync.signedIn && onCiteSealCloud(sync.server) && <PhonesAndTablets ctx={ctx} />}
       {sync.signedIn ? (
         <div className="card stack">
           <div className="row between">
@@ -500,6 +501,168 @@ function CreateCloud({ ctx, disabled }: { ctx: Ctx; disabled: boolean }) {
 
 // ---------- Team ----------
 
+/**
+ * CiteSeal Cloud: pairing this person's own phone or tablet by a QR code, and whether questions sent from it are
+ * answered here. The phone is one more of their devices, verified by its code as a computer is.
+ */
+function PhonesAndTablets({ ctx }: { ctx: Ctx }) {
+  const me = ctx.state.workspace.currentMemberId;
+  const [mine, setMine] = useState<Computer[]>([]);
+  const [stage, setStage] = useState<
+    | { at: 'idle' }
+    | { at: 'checking' }
+    | { at: 'refused'; reason: string }
+    | { at: 'scan'; qr: string; expiresAt: string }
+    | { at: 'compare'; deviceId: string; code: string; name?: string; kind?: 'phone' | 'tablet' }
+    | { at: 'done'; name: string }
+  >({ at: 'idle' });
+  const load = useCallback(
+    () =>
+      void api
+        .listComputers()
+        .then((all) => setMine(all.filter((c) => c.memberId === me && c.mobile)))
+        .catch(warnFailed('listComputers')),
+    [me],
+  );
+  useEffect(load, [load]);
+
+  // While the code is on screen, look for the device that joins with it.
+  const scanning = stage.at === 'scan' ? stage.expiresAt : null;
+  useEffect(() => {
+    if (!scanning) return;
+    let stopped = false;
+    const look = async () => {
+      if (stopped) return;
+      if (Date.parse(scanning) < Date.now()) {
+        setStage({
+          at: 'refused',
+          reason: 'The code expired before a phone or tablet joined with it. Make a new one.',
+        });
+        return;
+      }
+      try {
+        const joined = await api.pairedMobile();
+        if (joined && !stopped) return setStage({ at: 'compare', ...joined });
+      } catch (err) {
+        console.warn('[pairing] still waiting', err);
+      }
+      if (!stopped) timer = setTimeout(() => void look(), 3000);
+    };
+    let timer = setTimeout(() => void look(), 3000);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [scanning]);
+  useEffect(() => () => void api.endMobilePairing(), []);
+
+  const start = async () => {
+    setStage({ at: 'checking' });
+    try {
+      const can = await api.mobileAvailable();
+      if (!can.available) return setStage({ at: 'refused', reason: can.reason ?? '' });
+      setStage({ at: 'scan', ...(await api.pairMobile()) });
+    } catch (err) {
+      setStage({ at: 'refused', reason: errorText(err) });
+    }
+  };
+  const close = () => {
+    void api.endMobilePairing();
+    setStage({ at: 'idle' });
+    load();
+  };
+  const confirm = async (s: { deviceId: string; name?: string; kind?: 'phone' | 'tablet' }) => {
+    if (!(await ctx.act(() => api.setComputerVerified(s.deviceId, true)))) return;
+    void api.endMobilePairing();
+    setStage({ at: 'done', name: s.name ?? `your ${s.kind ?? 'phone'}` });
+    load();
+  };
+  const what = (kind?: 'phone' | 'tablet') => kind ?? 'phone';
+  const answering = ctx.state.settings.answerFromPhone ?? mine.length > 0;
+
+  return (
+    <div className="card stack">
+      <div className="row between wrap">
+        <div>
+          <strong>Phones and tablets</strong>
+          <div className="muted small">
+            {mine.length === 0
+              ? 'Pair your own phone or tablet to decide, read and ask on it. It is one more of your devices.'
+              : `Paired: ${mine.map((c) => c.mobile!.name).join(', ')}.`}
+          </div>
+        </div>
+        {(stage.at === 'idle' || stage.at === 'refused' || stage.at === 'done' || stage.at === 'checking') && (
+          <button onClick={() => void start()} disabled={stage.at === 'checking'}>
+            <Busy on={stage.at === 'checking'} label="Checking…">
+              Add a phone or tablet
+            </Busy>
+          </button>
+        )}
+      </div>
+      {stage.at === 'refused' && stage.reason && (
+        <div className="banner" role="status">
+          {stage.reason}
+        </div>
+      )}
+      {stage.at === 'scan' && (
+        <div className="pair-scan">
+          <img className="pair-qr" src={stage.qr} alt="QR code to pair a phone or tablet" />
+          <div className="stack tight">
+            <strong>Scan this with the CiteSeal app on your phone or tablet.</strong>
+            <span className="muted small">
+              It adds the device as one of yours and works once, until{' '}
+              {new Date(stage.expiresAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}. Keep it to
+              yourself: whoever scans it first joins as you.
+            </span>
+            <span className="muted small">Waiting for your phone or tablet to join…</span>
+            <div>
+              <button onClick={close}>Cancel</button>
+            </div>
+          </div>
+        </div>
+      )}
+      {stage.at === 'compare' && (
+        <div className="stack tight">
+          <strong>Is this the code on your {what(stage.kind)}?</strong>
+          <span className="mono pair-code">{stage.code}</span>
+          <span className="muted small">
+            {stage.name ? `${stage.name} joined. ` : ''}If the codes match, your {what(stage.kind)} is verified and
+            given the keys to your projects and shared sessions. If they do not, someone else used the code: leave it
+            unverified.
+          </span>
+          <div className="row">
+            <button className="primary" onClick={() => void confirm(stage)}>
+              Yes, it matches
+            </button>
+            <button onClick={close}>No, it does not</button>
+          </div>
+        </div>
+      )}
+      {stage.at === 'done' && (
+        <div className="muted small" role="status">
+          {stage.name} is verified. It receives your projects as it opens them.
+        </div>
+      )}
+      {mine.length > 0 && (
+        <label className="check">
+          <input
+            type="checkbox"
+            role="switch"
+            className="switch"
+            checked={answering}
+            onChange={(e) => void ctx.act(() => api.setAnswerFromPhone(e.target.checked))}
+          />
+          <span>
+            <strong>Answer questions sent from my phone.</strong> A question you ask on your phone or tablet in a shared
+            session is answered here at once, with this computer&apos;s model and keys, even while its window is closed
+            and the app is in the menu bar.
+          </span>
+        </label>
+      )}
+    </div>
+  );
+}
+
 function TeamSection({ ctx }: { ctx: Ctx }) {
   return ctx.state.sync.signedIn ? <SharedTeam ctx={ctx} /> : <LocalTeam ctx={ctx} />;
 }
@@ -611,9 +774,13 @@ function SharedTeam({ ctx }: { ctx: Ctx }) {
             {own.map((c) => (
               <label key={c.deviceId} className="row between computer">
                 <span>
-                  <span className="mono">{c.code}</span>{' '}
+                  <span className="mono">{c.code}</span> {c.mobile && <span className="badge">{c.mobile.kind}</span>}{' '}
                   <span className="muted small">
-                    {c.thisComputer ? 'this computer' : `computer added ${fmtDate(c.addedAt)}`}
+                    {c.thisComputer
+                      ? 'this computer'
+                      : c.mobile
+                        ? `${c.mobile.name}, added ${fmtDate(c.addedAt)}`
+                        : `computer added ${fmtDate(c.addedAt)}`}
                   </span>
                 </span>
                 {c.thisComputer ? (
@@ -626,7 +793,7 @@ function SharedTeam({ ctx }: { ctx: Ctx }) {
                     <input
                       type="checkbox"
                       checked={c.verified}
-                      aria-label={`Code matches for ${c.memberName}'s computer`}
+                      aria-label={`Code matches for ${c.memberName}'s ${c.mobile?.kind ?? 'computer'}`}
                       onChange={(e) => void verify(c, e.target.checked)}
                     />
                   </span>
