@@ -554,6 +554,7 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
     case 'file.unlink':
       return `${who} removed a ${q(str(d.relation) ?? '')} link between two files.`;
     case 'passage.link':
+    case 'passage.note':
     case 'passage.unlink': {
       const end = (x: unknown) => {
         const e2 = (x ?? {}) as D;
@@ -569,6 +570,10 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
           : 'a highlight since removed';
       };
       const why = str(d.note) ? `, because ${q(short(str(d.note)!))}` : '';
+      if (e.action === 'passage.note')
+        return str(d.note)
+          ? `${who} said ${end(d.from)} and ${end(d.to)} are linked because ${q(short(str(d.note)!))}${str(d.was) ? `, where it said ${q(short(str(d.was)!))}` : ''}.`
+          : `${who} took away why ${end(d.from)} and ${end(d.to)} are linked${str(d.was) ? `, which said ${q(short(str(d.was)!))}` : ''}.`;
       return e.action === 'passage.link'
         ? `${who} linked ${end(d.from)} to ${end(d.to)}${why}.`
         : `${who} removed the link between ${end(d.from)} and ${end(d.to)}.`;

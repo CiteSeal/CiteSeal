@@ -133,7 +133,7 @@ export function PassageLinks(props: {
 }
 
 /** The reasons most often given for a link, offered at a press. */
-const REASONS = ['contradicts', 'confirms', 'replies to', 'same event'];
+export const REASONS = ['contradicts', 'confirms', 'replies to', 'same event'];
 
 /** Choosing the other passage, by its words, its document, its comment or its tags, and saying why if wished. */
 function PassageLinkForm(props: {

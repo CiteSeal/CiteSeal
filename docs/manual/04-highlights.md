@@ -127,10 +127,10 @@ the link away, with **Undo** on the notice for a few seconds.
 
 Two passages can be linked once. Removing a highlight removes its links too. On the **Highlights** tab a highlight
 says how many passages it is linked to. You can also make links on [the board](#the-board), where a line joins two
-linked passages.
+linked passages; pressing the line is where you say or change why two passages are linked.
 
-Owners and reviewers make and remove links; viewers see them. Links are shared with the project's members, and making
-or removing one is written to the audit log with the words at both ends.
+Owners and reviewers make and remove links, and change why; viewers see them. Links are shared with the project's
+members, and making or removing one, or changing why, is written to the audit log with the words at both ends.
 
 ## Every highlight in the project
 
@@ -223,8 +223,15 @@ link two passages by pressing one card and then the other. A project can have se
 - **Linking on the board.** Press the link button on a card, then the card of the other passage, or its link button
   (**Link to this passage**) from the keyboard. While you choose, a thread runs from the first passage to the pointer,
   and to the middle of the card you point at. The two are [linked](#linked-passages) as from the document screen, and
-  the new line draws itself between them, labeled with why when a reason was given. Esc or **Cancel** stops. A line is
-  drawn between any two linked passages that are both on the board.
+  the new line draws itself between them. Esc or **Cancel** stops. A line is drawn between any two linked passages that
+  are both on the board.
+- **Changing a link.** The middle of each line carries why the two are linked, or a small circle where nobody has
+  said. Press it, or anywhere along the line (once or twice), for the link's box: the two passages, **Why** with the
+  common reasons (**contradicts**, **confirms**, **replies to**, **same event**) and **Save**, **Show side by side**,
+  which opens the two documents beside each other at their pages, and **Remove link**, with **Undo** on the notice for
+  a few seconds. Emptying **Why** and saving takes the reason away. With the keyboard, tab to the middle of the line
+  and press Enter. Esc, or a press anywhere else, closes the box. Viewers see the passages and why, and can show them
+  side by side.
 - **Following a link.** Point at a card, or tab into it, and its links come forward, solid, with the cards at their
   other ends outlined.
 - **If a change cannot be saved** (a teammate deleted the board meanwhile, say), a notice says so and the board goes

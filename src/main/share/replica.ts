@@ -165,7 +165,7 @@ export function createReplica(deps: {
       return fileLink ? { fileLink } : undefined;
     }
     if (entry.action === 'file.unlink' && d.linkId) return { fileLinkRemoved: d.linkId };
-    if (entry.action === 'passage.link') {
+    if (entry.action === 'passage.link' || entry.action === 'passage.note') {
       const passageLink = db.passageLinks.find((l) => l.id === d.linkId);
       return passageLink ? { passageLink } : undefined;
     }
@@ -397,12 +397,13 @@ export function createReplica(deps: {
       dropThread(store, projectId, { kind: 'annotation', id: attach.annotationRemoved });
       dropPassageLinks(store, projectId, attach.annotationRemoved);
     }
-    if (
-      attach.passageLink &&
-      attach.passageLink.projectId === projectId &&
-      !db.passageLinks.some((l) => l.id === attach.passageLink!.id)
-    )
-      db.passageLinks = [...db.passageLinks, attach.passageLink];
+    // A link made, or its reason changed: the link as it now stands takes the place of any copy kept.
+    if (attach.passageLink && attach.passageLink.projectId === projectId) {
+      const link = attach.passageLink;
+      db.passageLinks = db.passageLinks.some((l) => l.id === link.id)
+        ? db.passageLinks.map((l) => (l.id === link.id ? link : l))
+        : [...db.passageLinks, link];
+    }
     if (attach.passageLinkRemoved)
       db.passageLinks = db.passageLinks.filter(
         (l) => !(l.projectId === projectId && l.id === attach.passageLinkRemoved),

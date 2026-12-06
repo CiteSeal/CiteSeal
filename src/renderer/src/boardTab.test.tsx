@@ -67,25 +67,32 @@ const setup = (opts: { boards?: Board[]; links?: unknown[]; readOnly?: boolean; 
         return { ok: true, value: boards.find((b) => b.id === input.id) };
       }
       if (name === 'linkPassages') return { ok: true, value: { id: 'plink_1' } };
+      if (name === 'notePassageLink') {
+        const link = (opts.links as { id: string }[]).find((l) => l.id === args[1]);
+        return { ok: true, value: { ...link, note: args[2] || undefined } };
+      }
       return { ok: true, value: null };
     },
     onAgentEvent: () => () => {},
     onStateChanged: () => () => {},
   } as unknown as typeof window.bridge;
   const openDocument = vi.fn();
-  const ctx = { notify: vi.fn(), state: { workspace: { members: [] } } } as unknown as Ctx;
+  const openSideBySide = vi.fn();
+  const removeLater = vi.fn();
+  const ctx = { notify: vi.fn(), removeLater, state: { workspace: { members: [] } } } as unknown as Ctx;
   render(
     <BoardTab
       ctx={ctx}
       project={{ id: 'prj_1', memberIds: ['mem_1'] } as Project}
       readOnly={opts.readOnly ?? false}
       openDocument={openDocument}
+      openSideBySide={openSideBySide}
       changed={0}
       goHighlights={() => {}}
     />,
   );
   const saved = () => calls.filter((c) => c[0] === 'saveBoard').map((c) => (c[2] as { items?: BoardItem[] }).items);
-  return { calls, openDocument, saved };
+  return { calls, openDocument, openSideBySide, removeLater, saved };
 };
 
 const board = (items: BoardItem[]): Board => ({
@@ -162,6 +169,59 @@ describe('the Board tab', () => {
     await waitFor(() =>
       expect(calls.some((c) => c[0] === 'linkPassages' && c[2] === 'ann_1' && c[3] === 'ann_2')).toBe(true),
     );
+  });
+
+  it('opens a link from the middle of its line: says why, shows the two side by side, and removes it', async () => {
+    const end = (annotationId: string, fileName: string, page: number, quote: string) => ({
+      annotationId,
+      evidenceId: `ev_${annotationId}`,
+      fileName,
+      unit: 'page',
+      page,
+      quote,
+      color: 'yellow',
+    });
+    const link = {
+      id: 'plink_1',
+      projectId: 'prj_1',
+      from: 'ann_1',
+      to: 'ann_2',
+      by: 'mem_1',
+      at: '2026-12-05T00:00:00Z',
+      ends: [
+        end('ann_1', 'statement.pdf', 2, 'I was at home all evening'),
+        end('ann_2', 'phone.xlsx', 1, 'Cell site 114 at 21:40'),
+      ],
+    };
+    const items: BoardItem[] = [
+      { id: 'c1', kind: 'excerpt', annotationId: 'ann_1', x: 0, y: 0 },
+      { id: 'c2', kind: 'excerpt', annotationId: 'ann_2', x: 400, y: 0 },
+    ];
+    const { calls, openSideBySide, removeLater } = setup({ boards: [board(items)], links: [link] });
+    const canvas = await screen.findByRole('region', { name: 'Board: Alibi' });
+    fireEvent.click(
+      await within(canvas).findByRole('button', { name: /^Link between .* Press to say why, or remove it/ }),
+    );
+    const box = screen.getByRole('dialog', { name: 'Link between two passages' });
+    expect(box.textContent).toMatch(/statement\.pdf, page 2/);
+    // A reason given here is saved to the link, and written on its line.
+    fireEvent.click(within(box).getByRole('button', { name: 'contradicts' }));
+    fireEvent.click(within(box).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(calls.some((c) => c[0] === 'notePassageLink' && c[2] === 'plink_1' && c[3] === 'contradicts')).toBe(true),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const mid = within(canvas).getByRole('button', { name: /because contradicts/ });
+    expect(mid.textContent).toBe('contradicts');
+    // Opened again: the two passages side by side, each at its page.
+    fireEvent.click(mid);
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Show side by side/ }));
+    expect(openSideBySide.mock.calls[0].map((e: { page: number }) => e.page)).toEqual([2, 1]);
+    // Removing it takes the line away at once, with Undo on the notice.
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove link' }));
+    expect(removeLater).toHaveBeenCalledWith('Link removed.', expect.any(Function), expect.any(Function));
+    expect(within(canvas).queryByRole('button', { name: /^Link between/ })).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('shows a board to a viewer without anything to change it with', async () => {

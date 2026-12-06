@@ -44,7 +44,8 @@
 .board-side {
   border-right: 1px solid var(--line);
   overflow: auto;
-  padding: 12px;
+  /* Its left edge lines up with the board's name and the notice above it. */
+  padding: 12px 12px 12px 20px;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -227,22 +228,19 @@
     opacity 160ms ease-out,
     stroke-width 160ms ease-out;
 }
-.board-lines text {
-  font-size: 11px;
-  fill: var(--muted);
-  paint-order: stroke;
-  stroke: var(--code);
-  stroke-width: 4px;
-  transition: fill 160ms ease-out;
+/* A wide, unseen stroke along each line, so the line is easy to press. */
+.board-lines g line.board-link-hit {
+  stroke: transparent;
+  stroke-width: 14;
+  stroke-dasharray: none;
+  pointer-events: stroke;
+  cursor: pointer;
 }
 /* The links of the passage pointed at come forward, solid, with their reasons readable. */
 .board-lines .near line {
   stroke-dasharray: none;
   stroke-width: 2.2;
   opacity: 1;
-}
-.board-lines .near text {
-  fill: var(--text);
 }
 /* While linking, a thread runs from the first passage to the pointer, and to the middle of a passage pointed at. */
 .board-lines line.aim {
@@ -264,8 +262,109 @@
   stroke-width: 2.2;
   animation: board-thread 0.9s var(--ease-out) forwards;
 }
-.board-lines .fresh text {
+/* The middle of each line: why the two are linked, or a dot where nobody has said; either opens the link. */
+.board-link-mid {
+  position: absolute;
+  z-index: 3;
+  transform: translate(-50%, -50%);
+  max-width: 260px;
+  padding: 1px 7px;
+  border: 1px solid transparent;
+  border-radius: var(--r-pill);
+  background: var(--code);
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  /* A double press on the line opens the link, and does not select the words on it. */
+  user-select: none;
+  transition:
+    color 160ms ease-out,
+    border-color 160ms ease-out;
+}
+.board-link-mid:not(.said) {
+  width: 11px;
+  height: 11px;
+  padding: 0;
+  border: 1.6px solid color-mix(in srgb, var(--accent) 70%, transparent);
+}
+.board-link-mid:hover:not(:disabled),
+.board-link-mid.near,
+.board-link-mid.on {
+  color: var(--text);
+  border-color: var(--accent);
+  background: var(--code);
+}
+.board-link-mid:not(.said):is(:hover, .on) {
+  background: var(--accent);
+}
+.board-link-mid:disabled {
+  pointer-events: none;
+}
+.board-link-mid.fresh {
   animation: board-fade 0.4s ease-out 0.6s both;
+}
+/* A link opened from its line: its two passages, why, and what can be done with it. */
+.board-link-pop {
+  position: absolute;
+  z-index: 7;
+  width: 320px;
+  transform: translate(-50%, 14px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--panel);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 16%);
+  cursor: default;
+}
+.board-link-pop form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.board-link-ends {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.board-link-ends li {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.board-link-words {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.board-link-why {
+  margin: 0;
+}
+.board-link-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.board-link-actions .grow {
+  flex: 1;
+}
+.board-link-actions .link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.board-link-remove {
+  color: var(--bad);
 }
 @keyframes board-thread {
   to {

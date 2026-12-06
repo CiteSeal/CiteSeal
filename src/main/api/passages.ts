@@ -1,6 +1,6 @@
 import type { Api } from '../../shared/types';
 import { boardsOf, createBoard, deleteBoard, saveBoard } from '../boards';
-import { linkPassages, passageLinksOf, unlinkPassages } from '../passages';
+import { linkPassages, notePassageLink, passageLinksOf, unlinkPassages } from '../passages';
 import type { ApiContext } from './context';
 
 /** Tags on highlights, passages linked to each other, and boards of highlights and notes. */
@@ -14,6 +14,7 @@ export function passageMethods(
   | 'listHighlightTags'
   | 'listPassageLinks'
   | 'linkPassages'
+  | 'notePassageLink'
   | 'unlinkPassages'
   | 'listBoards'
   | 'createBoard'
@@ -48,6 +49,11 @@ export function passageMethods(
     async linkPassages(projectId, fromId, toId, note) {
       const { project, member } = projectFor(projectId, true);
       return linkPassages(deps, project, fromId, toId, note, member.id);
+    },
+
+    async notePassageLink(projectId, linkId, note) {
+      const { project, member } = projectFor(projectId, true);
+      return notePassageLink(deps, project, linkId, note, member.id);
     },
 
     async unlinkPassages(projectId, linkId) {

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { currentMember } from './derived';
-import { type Project } from '../../shared/types';
+import { type PassageEnd, type Project } from '../../shared/types';
+import type { Pair } from './Viewer';
 import type { Ctx } from './App';
 import { ReviewTab } from './Chat';
 import type { Section } from './Settings';
@@ -79,9 +80,25 @@ export function ProjectView({
   /** The jump still being acted on. Dropped when the person picks a tab themselves, so coming back to a tab does not repeat it. */
   const [pending, setPending] = useState<Jump | null>(jump);
   /** The document open in the viewer, over whichever tab is showing. */
-  const [viewing, setViewing] = useState<{ evidenceId: string; page?: number; quote?: string } | null>(null);
+  const [viewing, setViewing] = useState<{ evidenceId: string; page?: number; quote?: string; pair?: Pair } | null>(
+    null,
+  );
   /** With the quoted words, a passage of a speech transcript opens its recording at the moment they were said. */
   const openDocument = (evidenceId: string, page?: number, quote?: string) => setViewing({ evidenceId, page, quote });
+  /** Two passages side by side, each at its page: the document screen opens on the first. */
+  const openSideBySide = (a: PassageEnd, b: PassageEnd) =>
+    setViewing({
+      evidenceId: a.evidenceId,
+      page: a.page,
+      pair: {
+        kind: 'pair',
+        left: a.evidenceId,
+        right: b.evidenceId,
+        versions: [],
+        start: 'left',
+        pages: { left: a.page, right: b.page },
+      },
+    });
   /** Counts each time the document screen is closed, so lists of what was marked in it are read again. */
   const [closedViewer, setClosedViewer] = useState(0);
   useEffect(() => setViewing(null), [project.id]);
@@ -128,6 +145,7 @@ export function ProjectView({
             evidenceId={viewing.evidenceId}
             page={viewing.page}
             quote={viewing.quote}
+            pair={viewing.pair}
             readOnly={readOnly}
             onClose={() => {
               setViewing(null);
@@ -208,6 +226,7 @@ export function ProjectView({
                 project={project}
                 readOnly={readOnly}
                 openDocument={openDocument}
+                openSideBySide={openSideBySide}
                 changed={closedViewer}
                 goHighlights={() => setTab('Highlights')}
               />

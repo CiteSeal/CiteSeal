@@ -89,6 +89,18 @@ describe('tags on highlights, passages linked to each other, and boards', () => 
       /linked “at home all evening” on page 1 of .*statement\.txt.* to “Harbor Road\) at 21:40” on page 1 of .*phone\.txt.*, because “contradicts the alibi”/,
     );
 
+    // Why can be said or changed later, and taken away; each change is logged with what it said before.
+    await api.notePassageLink(project.id, link.id, ' confirms ');
+    expect((await api.listPassageLinks(project.id))[0].note).toBe('confirms');
+    expect(describeAudit(audit.readAll().at(-1)!, names as never)).toMatch(
+      /said “at home all evening” .* are linked because “confirms”, where it said “contradicts the alibi”/,
+    );
+    await api.notePassageLink(project.id, link.id, '');
+    expect((await api.listPassageLinks(project.id))[0].note).toBeUndefined();
+    expect(audit.readAll().at(-1)).toMatchObject({ action: 'passage.note', detail: { was: 'confirms' } });
+    expect(describeAudit(audit.readAll().at(-1)!, names as never)).toMatch(/took away why .* are linked/);
+    await expect(api.notePassageLink(project.id, 'plink_gone', 'x')).rejects.toThrow(/no longer exists/);
+
     await api.removeAnnotation(project.id, record.id);
     expect(await api.listPassageLinks(project.id)).toEqual([]);
     expect(audit.readAll().at(-1)).toMatchObject({ action: 'annotation.remove', detail: { links: 1 } });

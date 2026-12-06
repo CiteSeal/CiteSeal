@@ -484,6 +484,8 @@ export interface Api {
     toAnnotationId: string,
     note?: string,
   ): Promise<PassageLink>;
+  /** Say, or change, why two passages are linked; empty takes the reason away. Owners and reviewers only. */
+  notePassageLink(projectId: string, linkId: string, note: string): Promise<PassageLink>;
   unlinkPassages(projectId: string, linkId: string): Promise<void>;
   /** The project's boards of highlights and notes, oldest first. */
   listBoards(projectId: string): Promise<Board[]>;

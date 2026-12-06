@@ -353,6 +353,7 @@ const ARGS: { [K in keyof Api]: z.ZodType[] } = {
   listHighlightTags: [id],
   listPassageLinks: [id, opt(z.array(id).max(100_000))],
   linkPassages: [id, id, id, opt(text)],
+  notePassageLink: [id, id, text],
   unlinkPassages: [id, id],
   listBoards: [id],
   createBoard: [id, id, opt(boardItems)],

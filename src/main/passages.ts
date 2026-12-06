@@ -58,6 +58,42 @@ export function linkPassages(
   return link;
 }
 
+/** Says, or changes, why two passages are linked; an empty note takes the reason away. */
+export function notePassageLink(
+  deps: { store: Store; audit: AuditLog },
+  project: Project,
+  linkId: string,
+  note: string | undefined,
+  actor: string,
+): PassageLink {
+  const db = deps.store.db;
+  const link = db.passageLinks.find((l) => l.id === linkId && l.projectId === project.id);
+  if (!link) throw new Error('That link no longer exists.');
+  const words = note?.replace(/\s+/g, ' ').trim().slice(0, 500) || undefined;
+  if (words === link.note) return link;
+  const { note: was, ...rest } = link;
+  const changed: PassageLink = { ...rest, ...(words ? { note: words } : {}) };
+  db.passageLinks = db.passageLinks.map((l) => (l.id === linkId ? changed : l));
+  deps.store.save();
+  const end = (id: string) => {
+    const a = db.annotations.find((x) => x.id === id);
+    return a ? endDetail(a) : { annotationId: id };
+  };
+  deps.audit.append({
+    actor,
+    projectId: project.id,
+    action: 'passage.note',
+    detail: {
+      linkId,
+      from: end(link.from),
+      to: end(link.to),
+      ...(words ? { note: words } : {}),
+      ...(was ? { was } : {}),
+    },
+  });
+  return changed;
+}
+
 export function unlinkPassages(
   deps: { store: Store; audit: AuditLog },
   project: Project,

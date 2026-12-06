@@ -7,11 +7,20 @@ import {
   useRef,
   useState,
 } from 'react';
-import type { Board, BoardItem, HighlightColor, HighlightEntry, PassageLinkView, Project } from '../../shared/types';
+import type {
+  Board,
+  BoardItem,
+  HighlightColor,
+  HighlightEntry,
+  PassageEnd,
+  PassageLinkView,
+  Project,
+} from '../../shared/types';
 import { HIGHLIGHT_COLORS } from '../../shared/types';
 import { clip, errorText } from '../../shared/text';
 import { api, onProjectChanged } from './api';
 import type { Ctx } from './App';
+import { BoardLinkEditor } from './BoardLink';
 import { endOf, passagePlace, passageWords } from './PassageLinks';
 import { Picker } from './Picker';
 import { recall, remember } from './remembered';
@@ -82,6 +91,8 @@ export function BoardTab(props: {
   project: Project;
   readOnly: boolean;
   openDocument(evidenceId: string, page?: number, quote?: string): void;
+  /** Opens the two passages of a link side by side, each at its page. */
+  openSideBySide?(a: PassageEnd, b: PassageEnd): void;
   /** Counts each time the document screen is closed: highlights may have changed there. */
   changed: number;
   goHighlights(): void;
@@ -510,6 +521,38 @@ export function BoardTab(props: {
       ctx.notify(errorText(err));
     }
   };
+  /** The link whose line was pressed: what it says, to change, and the way to remove it. */
+  const [editing, setEditing] = useState<string | null>(null);
+  useEffect(() => {
+    if (editing && !links.some((l) => l.id === editing)) setEditing(null);
+  }, [editing, links]);
+  const noteLink = async (linkId: string, note: string) => {
+    try {
+      const changed = await api.notePassageLink(project.id, linkId, note);
+      setLinks((all) => all.map((l) => (l.id === linkId ? { ...changed, ends: l.ends } : l)));
+      return true;
+    } catch (err) {
+      ctx.notify(errorText(err));
+      return false;
+    }
+  };
+  const unlink = (linkId: string) => {
+    setEditing(null);
+    setLinks((all) => all.filter((l) => l.id !== linkId));
+    const reload = () =>
+      void api.listPassageLinks(project.id).then(
+        (l) => setLinks(l ?? []),
+        () => {},
+      );
+    ctx.removeLater(
+      'Link removed.',
+      async () => {
+        await api.unlinkPassages(project.id, linkId);
+        reload();
+      },
+      reload,
+    );
+  };
   /** The passage pointed at or tabbed to: its links, and the passages at their other ends, are brought forward. */
   const [near, setNear] = useState<string | null>(null);
   /** While linking: where the pointer is on the board, for the thread to follow it to the other passage. */
@@ -762,7 +805,7 @@ export function BoardTab(props: {
             if (e.button !== 0 && e.button !== 1) return;
             if (
               (e.target as Element).closest(
-                '.board-card, .board-grip, .board-size, .board-view, button, input, textarea, a',
+                '.board-card, .board-grip, .board-size, .board-view, .board-link-hit, .board-link-pop, button, input, textarea, a',
               )
             )
               return;
@@ -939,14 +982,41 @@ export function BoardTab(props: {
                 >
                   <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} />
                   {freshLink === l.id && <line className="thread" x1={a.x} y1={a.y} x2={b.x} y2={b.y} pathLength={1} />}
-                  {l.note && (
-                    <text x={(a.x + b.x) / 2} y={(a.y + b.y) / 2 - 6} textAnchor="middle">
-                      {clip(l.note, 40)}
-                    </text>
+                  {!linkFrom && (
+                    <line
+                      className="board-link-hit"
+                      x1={a.x}
+                      y1={a.y}
+                      x2={b.x}
+                      y2={b.y}
+                      onClick={() => setEditing(l.id)}
+                    />
                   )}
                 </g>
               ))}
             </svg>
+            {drawnLinks.map(({ l, a, b }) => {
+              const [x, y] = l.ends;
+              return (
+                <button
+                  key={l.id}
+                  className={`board-link-mid${l.note ? ' said' : ''}${freshLink === l.id ? ' fresh' : ''}${near && (l.from === near || l.to === near) ? ' near' : ''}${editing === l.id ? ' on' : ''}`}
+                  style={{ left: (a.x + b.x) / 2, top: (a.y + b.y) / 2 }}
+                  disabled={Boolean(linkFrom)}
+                  aria-label={`Link between ${passageWords(x, 40)} and ${passageWords(y, 40)}${l.note ? `, because ${l.note}` : ''}. Press to ${readOnly ? 'see it' : 'say why, or remove it'}.`}
+                  title={
+                    readOnly
+                      ? 'See this link'
+                      : l.note
+                        ? 'Change why, or remove the link'
+                        : 'Say why they are linked, or remove the link'
+                  }
+                  onClick={() => setEditing((e) => (e === l.id ? null : l.id))}
+                >
+                  {l.note ? clip(l.note, 40) : null}
+                </button>
+              );
+            })}
             {cards.map((i) => {
               const style = { left: i.x, top: i.y, width: widthOf(i) };
               const grip = (label: string) => (
@@ -1136,6 +1206,28 @@ export function BoardTab(props: {
               );
             })}
           </div>
+          {(() => {
+            const open = editing ? drawnLinks.find((d) => d.l.id === editing) : undefined;
+            if (!open) return null;
+            return (
+              <BoardLinkEditor
+                key={open.l.id}
+                link={open.l}
+                readOnly={readOnly}
+                at={within(
+                  {
+                    x: view.x + ((open.a.x + open.b.x) / 2) * view.k,
+                    y: view.y + ((open.a.y + open.b.y) / 2) * view.k,
+                  },
+                  scroller.current,
+                )}
+                onClose={() => setEditing(null)}
+                onSave={(note) => noteLink(open.l.id, note)}
+                onUnlink={() => unlink(open.l.id)}
+                onSideBySide={props.openSideBySide}
+              />
+            );
+          })()}
           <div className="board-view" role="group" aria-label="Zoom">
             {outOfView > 0 && (
               <button className="board-away" onClick={fit} title="Zoom and move so that every card is in view">
@@ -1181,6 +1273,18 @@ export function BoardTab(props: {
       </div>
     </div>
   );
+}
+
+/** Where the box of a link opens: under the middle of its line, kept inside the board's window. */
+function within(at: { x: number; y: number }, box: HTMLElement | null) {
+  // Roughly the box's own size (it is 320 wide); in a test nothing is laid out, and it stays where it was asked.
+  const w = box?.clientWidth ?? 0;
+  const h = box?.clientHeight ?? 0;
+  if (!w || !h) return at;
+  return {
+    x: Math.min(Math.max(at.x, 172), Math.max(172, w - 172)),
+    y: Math.min(Math.max(at.y, 0), Math.max(0, h - 300)),
+  };
 }
 
 /** A note's box grows with what is written in it, so the card is as tall as its words. */

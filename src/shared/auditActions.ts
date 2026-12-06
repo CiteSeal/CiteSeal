@@ -63,6 +63,7 @@ export const AUDIT_ACTION_LABEL: Record<string, string> = {
   'file.link': 'Files linked',
   'file.unlink': 'Files unlinked',
   'passage.link': 'Passages linked',
+  'passage.note': 'Link reason changed',
   'passage.unlink': 'Passages unlinked',
   'finding.delete': 'Finding deleted',
   'finding.edit': 'Finding edited',

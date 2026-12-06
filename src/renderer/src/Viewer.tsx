@@ -95,6 +95,8 @@ export interface ViewerProps {
    */
   quote?: string;
   readOnly: boolean;
+  /** Opened as two documents side by side from the start. */
+  pair?: Pair;
   onClose(): void;
   onOpen(evidenceId: string, page?: number): void;
   /** Shown in a window of its own: Back closes the window, and there is no button to open yet another. */
@@ -129,7 +131,7 @@ const inPair = (p: Pair, id: string) =>
  * own document with its own marks.
  */
 export function DocumentViewer(props: ViewerProps) {
-  const [pair, setPair] = useState<Pair | null>(null);
+  const [pair, setPair] = useState<Pair | null>(props.pair ?? null);
   /** A page asked for from inside a pane, for both panes to go to. */
   const [pin, setPin] = useState<number | undefined>();
   /** In a pair, a page asked for from inside a pane, for that pane alone. */
