@@ -191,7 +191,7 @@ export function SourcesTab({
                           <td className="mono" title={r.sha256}>
                             {shortHash(r.sha256)}
                           </td>
-                          <td className="small">{fmtDate(r.acquiredAt)}</td>
+                          <td className="small nowrap">{fmtDate(r.acquiredAt)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -430,7 +430,7 @@ function EvidenceTab({
                     <td className="mono small" title={r.version ?? undefined}>
                       {r.version ? (r.version.length > 14 ? `${r.version.slice(0, 12)}…` : r.version) : '—'}
                     </td>
-                    <td className="small">{fmtDate(r.acquiredAt)}</td>
+                    <td className="small nowrap">{fmtDate(r.acquiredAt)}</td>
                     <td className="small">
                       {r.opened ? (
                         <div

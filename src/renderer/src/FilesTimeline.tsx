@@ -95,12 +95,18 @@ export function FileTimeline({ files, tallySlot }: { files: FilesProps; tallySlo
                   <div className="fact-body">
                     <div>
                       <FileName f={f} files={files} plain />
-                      {f.category && <span className="muted"> · {f.category}</span>}
+                      {f.category && (
+                        <span className="muted">
+                          {'\u00a0· '}
+                          {f.category}
+                        </span>
+                      )}
                     </div>
                     {f.title && <p className="fact-statement">{f.title}</p>}
                     <div className="muted small">
                       {f.path}
-                      {f.authoredBasis && ` · date from: ${f.authoredBasis}`}
+                      {/* The dot is held to the path, so a wrapped line starts with what the date came from. */}
+                      {f.authoredBasis && `\u00a0· date from: ${f.authoredBasis}`}
                     </div>
                     {f.tags.length > 0 && (
                       <div className="row wrap">
