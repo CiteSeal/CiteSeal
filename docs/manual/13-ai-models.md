@@ -6,15 +6,11 @@ This chapter covers:
 
 - [connecting a model](#connecting-a-model), from a provider or on your own hardware;
 - [the workspace setup](#the-workspace-setup), one model an owner sets up for a CiteSeal Cloud workspace;
+- [which models a project uses](#which-models-a-project-uses), with where each choice is explained;
 - [what is sent to the model](#what-is-sent-to-the-model), and what to do
   [when a provider refuses](#when-a-provider-refuses-what-it-is-sent) pages for their content;
 - choosing a provider for [zero retention and no training](#zero-retention-and-no-training);
 - [keeping track of what was sent](#keeping-track-of-what-was-sent).
-
-Two related settings are in other chapters. A project's own choices (the model its sessions start on, its backup
-model for refusals, its model for pictures) are under **Project settings**
-([chapter 2](02-projects-and-sessions.md#project-settings)). Search by meaning uses a separate model that runs inside
-the app, apart from the ones you connect here ([chapter 3](03-files.md#search-by-meaning)).
 
 ## Connecting a model
 
@@ -22,6 +18,8 @@ Go to **Settings › AI models** (or the first step on Home). Choose a provider 
 model), fill in the form and press **Save and test**.
 
 ![Provider picker](../screens/providers.png)
+
+### Providers, by group
 
 The **Provider** list shows providers in five groups, most protective of your documents first. Zero data retention
 (ZDR) means the provider says it keeps nothing you send it.
@@ -33,6 +31,8 @@ The **Provider** list shows providers in five groups, most protective of your do
 | Europe | Mistral | Processed in the EU. Zero retention on request. |
 | Chinese model makers | Z.ai, Z.ai Coding Plan, Qwen, Qwen Token Plan, DeepSeek, Moonshot (Kimi) | Check where each processes data. Qwen lets you choose a region; your documents go to that region. The two subscription plans (Z.ai Coding Plan and Qwen Token Plan) are sold for other uses; check their terms allow document review. For sensitive material, prefer the same model on a zero-retention provider. |
 | On this computer or your own server | Ollama, LM Studio, Other endpoint | Nothing leaves your network and nothing is screened, so every page can be read. "Other endpoint" is any other provider that accepts requests in OpenAI's chat format, such as a server using vLLM, Ollama on another machine, or a gateway your organization runs. The model must support tool calling. |
+
+### The display name and the model
 
 For **Other endpoint**, the form starts with a **Display name**: what the model is called in the model menu and the
 audit log, such as the provider's name. If it is empty, the model id is used. A named provider's name is filled in;
@@ -54,8 +54,12 @@ change it yourself if you want it to name the model.
 For other providers, **Show available models** asks the provider which models your access key can use, so you need
 not type a model name from memory.
 
+### The access key
+
 When you edit a model with a saved access key (the provider calls it an API key), the key box says "A key is saved".
 Leave it empty to keep that key, or type a new one to replace it. Without a saved key, it says "No key saved".
+
+### The models you have saved
 
 Each saved model takes one line: its name, model id and tags (short marks for how the provider keeps your data,
 explained under "Tags and flags" below). The address is shown only for **Other endpoint**, since a named provider's
@@ -224,6 +228,20 @@ the shorter link, without the part after the ".", leaves the setup waiting as an
 
 Saving, removing, accepting and declining the workspace setup are recorded in your computer's audit log. A setup
 taken in from an invite link is recorded as an accepted offer, marked as coming from the link.
+
+## Which models a project uses
+
+A session runs on one of the models you connected. A project makes three more choices of model, each under **Project
+settings** ([chapter 2](02-projects-and-sessions.md#project-settings)), where they are explained:
+
+- **Default model**: the model a new session in the project starts on.
+- **Backup model for refusals**: the model that reads, in the session's model's place, a passage that model's
+  provider refuses for its content (see
+  [When a provider refuses what it is sent](#when-a-provider-refuses-what-it-is-sent)).
+- **Model for pictures**: the model that looks at pictures for a session whose own model cannot read them.
+
+Search by meaning uses none of these. It uses a separate model that runs inside the app, apart from the ones you
+connect here ([chapter 3](03-files.md#search-by-meaning)).
 
 ## What is sent to the model
 

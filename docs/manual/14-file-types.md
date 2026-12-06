@@ -50,26 +50,9 @@ text without saying so, and runs hidden text in with the rest. It is read again 
 automated check runs. An ordinary document keeps its section numbers. One with line breaks within paragraphs has those
 lines kept apart when it is read again, so a section may start a few words earlier or later than it did.
 
-### Documents saved with a password to open
 
-A Word document, an Excel workbook or a PowerPoint presentation (`.pptx`) can be saved with a **password to open**. Such
-a file is encrypted, so nothing in it can be read without the password. Open it on the document screen and the app asks
-for the password. Give the right one and the document is read like any other.
-
-- A password that opens the document is kept for the project on this computer, encrypted, like the app's other
-  secrets. Every document of the project that opens with it is read from then on without asking: on the document
-  screen, in search, by the automated checks and by the assistant.
-- A password that does not open the document is refused and not kept. What you typed stays in the field, so it can
-  be put right.
-- The password is never sent to a workspace server, so a teammate who opens the same document enters it on their own
-  computer. It is never written to the audit log either, which records only that the document was opened with its
-  password.
-- A document encrypted in a way the app does not read cannot be opened with any password; the app says "This
-  document is encrypted in a way the app does not read" and names the method. It is still acquired and fingerprinted.
-- A password that only stops a document being changed (Word's "restrict editing", or Excel's protection of a sheet or
-  of the workbook's structure) is not a password to open. Such a file is not encrypted and is read like any other.
-  Excel 97–2003 does encrypt an .xls protected only against changes, with a password of its own that every copy of
-  Excel knows; the app opens such a workbook without asking.
+A Word document saved with a password to open asks for its password on the document screen (see [Documents saved with
+a password to open](#documents-saved-with-a-password-to-open)).
 
 ## PowerPoint presentations
 
@@ -195,7 +178,8 @@ A thread printed to PDF is a PDF like any other: it opens as its pages. The mess
 
 A WhatsApp chat export is the text file that WhatsApp's **Export chat** writes. The app reads it as a chat: each message
 with the date and time it was sent, as written, and who sent it. The document screen shows each message under its
-sender, and a file a message names opens when the project has it.
+sender, and a file a message names opens when the project has it. For a picture of a conversation rather than its
+export, see [Screenshots of text messages](#screenshots-of-text-messages).
 
 On an iPhone the file is `_chat.txt`, inside a ZIP archive named like "WhatsApp Chat - Ana Diaz.zip", with the photos
 and other files beside it when the chat is exported with media. On Android it is a file named like "WhatsApp Chat with
@@ -251,6 +235,13 @@ edited>". Each is shown as written.
 leaves out the message a reply quoted, reactions, and anything said in a call. Names are those the exporting phone had
 saved, or phone numbers. The files a chat sent are read as documents of their own, not as part of the chat. Exports of
 other chat apps (Slack, Teams and others) are read as plain text.
+
+Three more limits come from how the export is written:
+
+- A chat whose times use words for AM and PM other than English's (am, a.m., a. m.) reads as plain text.
+- Two people saved under the same name are one sender to the app.
+- A phone number counts as the same person only when it is written with its country code both times, or without it
+  both times.
 
 **Which way round the dates are.** A phone writes dates in its own order: 14/03/2023 is day first, 3/14/23 month
 first. The app decides the order once, for the whole chat, from the chat itself: a date whose first number is over 12
@@ -352,6 +343,21 @@ numbered as a sheet of its own and saying which part it is ("rows 1–850, part 
 
 [Spreadsheets in chapter 3](03-files.md#spreadsheets) describes the grid a sheet is shown as.
 
+### What is not read in a workbook
+
+Pictures and formatting (colors, bold, merged cells) are not read in any workbook.
+
+An .xlsx, .xlsm or .ods gives its cells, formulas, comments and what it keeps hidden, as described above, and nothing
+more. Its hyperlinks, data validation, text boxes, headers and footers, charts, defined names, links to other files and
+macros are not read or listed. Only an .xls gives those (see [What else an .xls gives](#what-else-an-xls-gives)).
+
+An Excel 2.x–4.0 workbook (from before 1993) is not read; the app says so, and the file is still acquired and
+fingerprinted.
+
+A workbook saved with a password to open asks for it on the document screen, as a Word document does (see [Documents
+saved with a password to open](#documents-saved-with-a-password-to-open)); an Excel 5.0/95 one is not opened with a
+password, and the app says so.
+
 ### What else an .xls gives
 
 Besides its cells, formulas and comments, an .xls is read for what it keeps outside its cells: hyperlinks, data
@@ -380,17 +386,32 @@ An Excel 5.0/95 workbook is read the same way, its text in the code page (the ch
 hyperlinks, data validation and text boxes are not read, and neither is a reference from its formulas to another
 workbook. A file cut short is read as far as it goes, and the sheet where it ends says that what came after is missing.
 
-Pictures and formatting (colors, bold, merged cells) are not read; neither are an .xlsx's hyperlinks, data validation,
-text boxes, headers and footers, charts, defined names or macros. An Excel 2.x–4.0 workbook (from before 1993) is not
-read; the app says so, and the file is still acquired and fingerprinted.
-
-A workbook saved with a password to open asks for it on the document screen, as a Word document does (see [Documents
-saved with a password to open](#documents-saved-with-a-password-to-open)); an Excel 5.0/95 one is not opened with a
-password, and the app says so.
+What no workbook gives, an .xls included, is under [What is not read in a workbook](#what-is-not-read-in-a-workbook).
 
 An .xls read by an earlier version of the app lacks the text of its formulas, the lists above and its macro sheets'
 cells, and has time past a day written as the time of day. It is read again the next time it is opened or an automated
 check runs. Its cells read as before, so quotations from them are still found and cited the same way.
+
+## Documents saved with a password to open
+
+A Word document, an Excel workbook or a PowerPoint presentation (`.pptx`) can be saved with a **password to open**. Such
+a file is encrypted, so nothing in it can be read without the password. Open it on the document screen and the app asks
+for the password. Give the right one and the document is read like any other.
+
+- A password that opens the document is kept for the project on this computer, encrypted, like the app's other
+  secrets. Every document of the project that opens with it is read from then on without asking: on the document
+  screen, in search, by the automated checks and by the assistant.
+- A password that does not open the document is refused and not kept. What you typed stays in the field, so it can
+  be put right.
+- The password is never sent to a workspace server, so a teammate who opens the same document enters it on their own
+  computer. It is never written to the audit log either, which records only that the document was opened with its
+  password.
+- A document encrypted in a way the app does not read cannot be opened with any password; the app says "This
+  document is encrypted in a way the app does not read" and names the method. It is still acquired and fingerprinted.
+- A password that only stops a document being changed (Word's "restrict editing", or Excel's protection of a sheet or
+  of the workbook's structure) is not a password to open. Such a file is not encrypted and is read like any other.
+  Excel 97–2003 does encrypt an .xls protected only against changes, with a password of its own that every copy of
+  Excel knows; the app opens such a workbook without asking.
 
 ## HEIC photographs
 
@@ -559,7 +580,8 @@ What to check against the picture:
 
 A screenshot read by OCR in an earlier version of the app keeps the text it had; to have its sides written, read it
 again (see [Reading again](#reading-again)). To bring in the conversation itself rather than pictures of it, export the
-chat from the app where you can: an export has every message, its sender and its time.
+chat from the app where you can: an export has every message, its sender and its time (see [WhatsApp chat
+exports](#whatsapp-chat-exports)).
 
 ### Tables on a scanned page
 
@@ -591,8 +613,10 @@ are not counted. The assistant is told that a page has tables, that a cell is qu
 be in the wrong column on a poor scan, so it looks at the picture when a figure matters.
 
 The tables are part of the page's text: you see them on the page, and search and the assistant read them as tables.
-They are not shown again beside the page. A table that someone said was not a table, in an earlier version of the app,
-still reads as plain lines where it was.
+They are not shown again beside the page.
+
+An earlier version of the app let a person say that a table was not a table. The app no longer offers that. A table
+someone said was not one still reads as plain lines where it was.
 
 ### Reading again
 
@@ -603,15 +627,25 @@ sidebar meanwhile. The page then shows the new words, and the reading is recorde
 opened to read it again. A copy the app made, such as a text version, cannot be read again; read its original. Viewers
 cannot read again ([roles](10-teams.md#roles)).
 
+Only a PDF, a picture or a HEIC photograph is read again this way. For every kind of file, [What is read again, and
+when](#what-is-read-again-and-when) says whether a document read by an earlier version of the app is read again on its
+own.
+
 Earlier versions of the app put a page's words together a little differently. A document read by OCR in an earlier
 version keeps the text version made then, and is read the current way only when you read it again. A document that has
 no text version yet is read the current way when it is first opened. The recognizer's name, as the text version states
 it, ends with the version of how a page's words are put together ("page layout 3" since a screenshot of a message thread
 is written with each message's side), so a change there is a new reading on record.
 
-A document read again this way, or read again and read differently, gets a second plain-text version. It is kept beside
-the first, which stays on record and reads as the words it held, so a finding that quoted it is still checked against
-those words. Reading it again after that, with the same settings, adds no further version.
+Reading a document again adds a second plain-text version in two cases:
+
+- the version on record was made the earlier way, by an earlier version of the app or with other settings, so the new
+  reading is the first made the current way;
+- the version on record was made the current way, and the new reading came out with different words.
+
+The second version is kept beside the first, which stays on record and reads as the words it held, so a finding that
+quoted it is still checked against those words. A reading that comes out with the same words as the version on record
+adds none, so reading it again after that, with the same settings, adds no further version.
 
 A highlight or a quote on a word that is now read differently is checked against the page's words as they are now; see
 [chapter 15](15-limits-and-troubleshooting.md#troubleshooting).
@@ -627,59 +661,103 @@ you press the dialog's button, and it names where the pictures go first. Each pa
 
 ![The panel beside a long scan: the pages text recognition was unsure of, as links, with Next unsure page and Have a model read this document](../screens/text-recognition.png)
 
+## What is read again, and when
+
+A newer version of the app often reads a kind of file more fully than an earlier one did. Some kinds are then read
+again on their own. Others keep the reading they had until you press **Actions › Read again with text recognition**
+(see [Reading again](#reading-again)), so that words already highlighted and quoted do not change unasked.
+
+| Kind of file | What a reading by an earlier version lacks | Read again on its own? |
+|---|---|---|
+| Scanned PDF, picture or HEIC photograph read by OCR | Its words are put together the earlier way; a [screenshot of a message thread](#screenshots-of-text-messages) has no side lines | No. Only when you press **Read again with text recognition**. A document with no text version yet is read the current way when first opened. |
+| PDF with more than 300 scanned pages | The scanned pages after the first 300 are not read by OCR (see [Text read by OCR](#text-read-by-ocr)) | No. Only when you press **Read again with text recognition**. |
+| A part split from a file | Whatever its file's reading lacks | Never on its own account: it follows its file. Read the file again. |
+| Word document (.docx) | Notes, headers and comments; deleted, moved and hidden text are not marked (see [Word documents](#word-documents)) | Yes, the next time it is opened or an automated check runs. |
+| PowerPoint presentation | Everything: an earlier version passed it over (see [PowerPoint presentations](#powerpoint-presentations)) | Yes, the next time it is searched, opened or an automated check runs. |
+| Excel 97 to 2003 or 5.0/95 workbook (.xls) | The text of its formulas, the lists of [what else an .xls gives](#what-else-an-xls-gives) and its macro sheets' cells; time past a day is written as the time of day | Yes, the next time it is opened or an automated check runs. Its cells read as before. |
+| Other workbooks (.xlsx, .xlsm, .ods) | Time past a day is written as the time of day (see [Spreadsheets](#spreadsheets)) | Yes, the next time it is opened or an automated check runs. |
+| WhatsApp chat read as plain text before December 6, 2026 | It is cut into sections as plain text, so a message can run across two sections (see [WhatsApp chat exports](#whatsapp-chat-exports)) | No, and **Read again with text recognition** is not offered for a text file. It keeps the sections it had for as long as the app keeps that reading. |
+| Formatted transcript | Lines kept apart as on the page; its account on a last page of its own (see [Formatted transcripts](#formatted-transcripts)) | Never. It is a PDF and does not change. Make a new one with **Transcribe…**. |
+
 ## Formatted transcripts
 
 OCR gives plain text and loses most of the layout: a form loses which answer goes with which question, and a table the
 app does not find (see [Tables on a scanned page](#tables-on-a-scanned-page)) becomes a run of words. Where that matters
-for a scan or photograph, make a transcript in one of two ways:
+for a scan or photograph, make a transcript in one of two ways: from the document, or in a session.
 
-- **From the document:** open a PDF or picture and choose **Actions › Transcribe…** at the head of its details (it is
-  also on the file's row on the Files tab), then choose how. It starts on what the project's **Project settings** say
-  transcripts are made from, the scanned text unless you chose page pictures there ([chapter
-  2](02-projects-and-sessions.md#project-settings)):
-  - **From the scanned text:** works with any model. Only the words read on this computer are sent, with where each line
-    sits on the page; no picture leaves the computer. The words that come back are compared with the scanned text,
-    and any word added, dropped or changed is listed on that page as **[Check: …]**. The model is asked to answer
-    without thinking first, so this takes about a second a page. A word the scan reading got wrong stays wrong.
-  - **From page pictures:** best for handwriting and faded pages. Only models that can read pictures, or are not
-    checked yet (marked **not checked yet**), are offered. A model that turns out not to read pictures is left out
-    after that.
+### Making a formatted transcript
 
-  The **AI model** choice opens the same searchable list as the project's settings
-  ([chapter 2](02-projects-and-sessions.md#project-settings)): each provider you have set up with all the models it
-  offers, found by typing a few of a model's letters, so a transcript can be made with another of a provider's models
-  than the one it was set up with.
+**From the document:** open a PDF or picture and choose **Actions › Transcribe…** at the head of its details (it is
+also on the file's row on the Files tab), then choose how. It starts on what the project's **Project settings** say
+transcripts are made from, the scanned text unless you chose page pictures there ([chapter
+2](02-projects-and-sessions.md#project-settings)):
 
-  The dialog says whether the model is private or public before anything is sent. Viewers cannot make transcripts
-  ([roles](10-teams.md#roles)).
+- **From the scanned text:** works with any model. Only the words read on this computer are sent, with where each line
+  sits on the page; no picture leaves the computer. The words that come back are compared with the scanned text,
+  and any word added, dropped or changed is listed on that page as **[Check: …]**. The model is asked to answer
+  without thinking first, so this takes about a second a page. A word the scan reading got wrong stays wrong.
+- **From page pictures:** best for handwriting and faded pages. Only models that can read pictures, or are not
+  checked yet (marked **not checked yet**), are offered. A model that turns out not to read pictures is left out
+  after that.
 
-  You do not have to wait with it. While it works, press **Keep working** or close the dialog: the transcript goes
-  on being written, and the sidebar lists it at the bottom, beside documents being read by text recognition, with
-  what it is doing, how many pages are done, for how long, and a bar (point at it to see which model is writing it).
-  Click it there to open the document. When it is done, a notice says the transcript is saved under the original,
-  or why it was not.
+The **AI model** choice opens the same searchable list as the project's settings
+([chapter 2](02-projects-and-sessions.md#project-settings)): each provider you have set up with all the models it
+offers, found by typing a few of a model's letters, so a transcript can be made with another of a provider's models
+than the one it was set up with.
 
-  With Claude, OpenAI, Qwen or Moonshot (Kimi), the dialog also asks when:
-  - **Now:** it works while you watch, at the usual price.
-  - **Within 24 hours:** every page is sent at once as a batch, which those providers charge less for: about half
-    price (Moonshot: about 40% less). You can close the dialog and keep working. The batch is listed under **Sent as
-    a batch** on the Files tab, with how many pages are answered. The app checks every few minutes, and also when it
-    starts again after being closed; **Check now** asks straight away. When the answers are in, the transcript is
-    saved under the original as usual. **Cancel batch…** stops a waiting batch and saves nothing.
+The dialog says whether the model is private or public before anything is sent. Viewers cannot make transcripts
+([roles](10-teams.md#roles)).
 
-    A batch is not covered by zero data retention. The provider holds the pages until the answers are collected, and
-    the app then deletes them there; Anthropic says it keeps batch requests and results for up to 29 days. So the
-    choice is not offered for a model set to zero-retention hosts only. Each page is logged when the batch is sent,
-    and each answer when it comes back, with the batch's id.
-- **In a session:** ask the assistant, for example "Transcribe the invoice scan, keeping its table." It works the way
-  the project's **Project settings** say: from the scanned text, with the session's model, or from page pictures, with
-  the session's model if it reads pictures and otherwise with the project's **Model for pictures**. A session whose
-  model cannot read pictures, in a project with no model for pictures, is told so and makes none from pictures. It can
-  also decide to make one itself.
+You do not have to wait with it. While it works, press **Keep working** or close the dialog: the transcript goes
+on being written, and the sidebar lists it at the bottom, beside documents being read by text recognition, with
+what it is doing, how many pages are done, for how long, and a bar (point at it to see which model is writing it).
+Click it there to open the document. When it is done, a notice says the transcript is saved under the original,
+or why it was not.
+
+**In a session:** ask the assistant, for example "Transcribe the invoice scan, keeping its table." It works the way
+the project's **Project settings** say: from the scanned text, with the session's model, or from page pictures, with
+the session's model if it reads pictures and otherwise with the project's **Model for pictures**. A session whose
+model cannot read pictures, in a project with no model for pictures, is told so and makes none from pictures. It can
+also decide to make one itself.
+
+### Sending as a batch
+
+With Claude, OpenAI, Qwen or Moonshot (Kimi), the dialog also asks when:
+
+- **Now:** it works while you watch, at the usual price.
+- **Within 24 hours:** every page is sent at once as a batch, which those providers charge less for: about half
+  price (Moonshot: about 40% less). You can close the dialog and keep working. The batch is listed under **Sent as
+  a batch** on the Files tab, with how many pages are answered. The app checks every few minutes, and also when it
+  starts again after being closed; **Check now** asks straight away. When the answers are in, the transcript is
+  saved under the original as usual. **Cancel batch…** stops a waiting batch and saves nothing.
+
+A batch is not covered by zero data retention. The provider holds the pages until the answers are collected, and
+the app then deletes them there; Anthropic says it keeps batch requests and results for up to 29 days. So the
+choice is not offered for a model set to zero-retention hosts only. Each page is logged when the batch is sent,
+and each answer when it comes back, with the batch's id.
+
+### How a page is written
 
 From page pictures, the model looks at each page and writes it out in the layout of the original: headings, paragraphs,
 numbered lists, tables, bold and italic text, form fields and tick boxes. What is not text is described in brackets,
 such as [logo: Acme Ltd] or [handwritten: …], and words it cannot read are marked [illegible] rather than guessed.
+
+**Lines that are separate on the page stay separate where they carry meaning.** The model is asked to write a
+sentence that the page only wraps at its edge on one line, and to write an address, a letterhead, a signature block,
+a poem or a form one line under the other. A line the model wrote that is 60 characters or fewer and is followed by
+another line of the same paragraph ends there, so a letterhead prints as the lines it was ("Wisconsin Department of
+Justice", then "Division of Law Enforcement Services", then the address) and does not run together as one paragraph. A
+longer line is joined to the next, so a paragraph the model wrapped at the width of a line still prints as a
+paragraph. A transcript made before lines were kept this way is a PDF and does not change; neither does a frozen copy.
+
+- **Each page picture is sent to the model**, one call per page (four pages at a time, retried if the provider asks
+  to slow down), and logged like every other model call. The audit log shows the model's address for that document,
+  marked "+ picture".
+- There is no page limit; a long document just takes longer. A PDF page with no picture on it keeps the text taken
+  from the file.
+- A page the model could not transcribe keeps its earlier OCR text, and the transcript says so on that page.
+
+### How stamps and notes are written
 
 A stamp, seal, sticker, handwritten note, signature or margin note that sits on top of the text, or apart from it, is
 written as a thing of its own, with where it sits on the page, and is **drawn in place over the page**: a stamp outlined
@@ -698,43 +776,51 @@ place, the thing is printed as a small labeled box in the text where it occurs, 
 Only these things are drawn: any other markup a model writes (a link, a picture, a script) is printed as the words it
 was, and nothing is fetched or run. Where a model keeps to the older brackets, those print as they are written.
 
-- **Lines that are separate on the page stay separate where they carry meaning.** The model is asked to write a
-  sentence that the page only wraps at its edge on one line, and to write an address, a letterhead, a signature block,
-  a poem or a form one line under the other. A line the model wrote that is 60 characters or fewer and is followed by
-  another line of the same paragraph ends there, so a letterhead prints as the lines it was ("Wisconsin Department of
-  Justice", then "Division of Law Enforcement Services", then the address) and does not run together as one paragraph. A
-  longer line is joined to the next, so a paragraph the model wrapped at the width of a line still prints as a
-  paragraph. A transcript made before lines were kept this way is a PDF and does not change; neither does a frozen copy.
-- **Each page picture is sent to the model**, one call per page (four pages at a time, retried if the provider asks
-  to slow down), and logged like every other model call. The audit log shows the model's address for that document,
-  marked "+ picture".
-- There is no page limit; a long document just takes longer. A PDF page with no picture on it keeps the text taken
-  from the file.
-- A page the model could not transcribe keeps its earlier OCR text, and the transcript says so on that page.
-- A transcript that came out wrong can be deleted, with the findings made on it, and made again
-  ([chapter 3](03-files.md#deleting-a-transcript-or-text-version)).
-- **Page n of the transcript is page n of the original.** Each page of the original is printed on exactly one page of
-  the transcript, with a small "page n of the original" line above it. A page that would run over is printed in
-  smaller type until it fits, no smaller than about 65% of the usual size (body text about 6.8 point, table text
-  about 6.3), so a dense table stays on its page and can still be read. A page that still does not fit at that size
-  runs onto more than one sheet, says so in a line at its top, and is listed on the last page; the pages after it
-  are then further on in the transcript than their numbers, and scrolling beside the original follows the lines
-  instead (see [chapter 3](03-files.md#a-document-beside-its-transcription)). A page of a PDF that is wider than it
-  is tall is printed in landscape; a picture is always printed upright.
-- **The last page is about the transcript, not the document.** After the pages of the original comes a page headed
-  **About this transcript**: what it was made from (the original's SHA-256), which model wrote it and when, whether it
-  was made from pictures or from the scanned words, the warning that a model wrote it, and a note for any page that
-  was not transcribed, was cut off at the model's limit or runs over. A transcript of eight pages thus has nine, and
-  its ninth is not a page of the original: a quote from it checks against that page like any other, but it matches
-  nothing in the original. Every page, that one included, has the transcript's signature in its footer: the
-  transcript's name, the first sixteen characters of the original's SHA-256, and "page x of y". A transcript made by an
-  earlier version of the app keeps its account at the top of page 1, and opens and lines up as it did.
-- The transcript is saved as one PDF listed under the original, named after it and ending `.transcribed.pdf`, and it
-  opens when it is done (see [chapter 3](03-files.md#formatted-transcripts-written-by-a-model)). If one already
-  exists, the assistant reads that one; ask it for a new one, or press **Transcribe…** again, to make another. Each
-  is kept.
+### Pages and the last page
+
+**Page n of the transcript is page n of the original.** Each page of the original is printed on exactly one page of
+the transcript, with a small "page n of the original" line above it. A page that would run over is printed in
+smaller type until it fits, no smaller than about 65% of the usual size (body text about 6.8 point, table text
+about 6.3), so a dense table stays on its page and can still be read. A page that still does not fit at that size
+runs onto more than one sheet, says so in a line at its top, and is listed on the last page; the pages after it
+are then further on in the transcript than their numbers, and scrolling beside the original follows the lines
+instead (see [chapter 3](03-files.md#a-document-beside-its-transcription)). A page of a PDF that is wider than it
+is tall is printed in landscape; a picture is always printed upright.
+
+**The last page is about the transcript, not the document.** After the pages of the original comes a page headed
+**About this transcript**: what it was made from (the original's SHA-256), which model wrote it and when, whether it
+was made from pictures or from the scanned words, the warning that a model wrote it, and a note for any page that
+was not transcribed, was cut off at the model's limit or runs over. A transcript of eight pages thus has nine, and
+its ninth is not a page of the original: a quote from it checks against that page like any other, but it matches
+nothing in the original.
+
+Every page, that one included, has the transcript's signature in its footer: the transcript's name, the first sixteen
+characters of the original's SHA-256, and "page x of y". A transcript made by an earlier version of the app keeps its
+account at the top of page 1, and opens and lines up as it did.
+
+### Where a transcript is saved, and making another
+
+The transcript is saved as one PDF listed under the original, named after it and ending `.transcribed.pdf`, and it
+opens when it is done (see [chapter 3](03-files.md#formatted-transcripts-written-by-a-model)). If one already
+exists, the assistant reads that one; ask it for a new one, or press **Transcribe…** again, to make another. Each
+is kept.
+
+A transcript that came out wrong can be deleted, with the findings made on it, and made again
+([chapter 3](03-files.md#deleting-a-transcript-or-text-version)).
 
 ## Pictures
+
+A picture (PNG, JPEG, WebP, BMP, GIF or HEIC) is read in one of two ways, by what it shows:
+
+- **A photograph or screenshot of a document** is read by text recognition (OCR) on this computer: the app reads the
+  printed text in the picture (see [Text read by OCR](#text-read-by-ocr)). Its words can be quoted in a finding,
+  labeled "read by OCR".
+- **A photograph of something else** has no words to quote, so it cannot be quoted in a finding. The assistant reads
+  the details stored inside the file (such as its author, dates and the software that made it), and the model can look
+  at it.
+
+A HEIC photograph is shown from a PNG copy the app makes (see [HEIC photographs](#heic-photographs)). Handwriting in a
+picture is a case of its own (see [Handwriting](#handwriting)).
 
 The assistant can report a photograph's camera, capture time, editing software and GPS position, or that this
 information has been removed. It can also look at the picture. Looking **sends the picture to the model**.
@@ -744,8 +830,9 @@ state that a picture or signature is genuine or altered; it reports what it sees
 
 ## Video
 
-The assistant reads a video as frames: up to 40 spread across it, with any writing on screen read by OCR. What is said
-is read from a speech transcript, once you make one.
+The assistant reads a video (MP4, MOV or WebM) as frames: up to 40 spread across it, no closer than a second apart,
+with any writing on screen read by OCR. The model can look at frames. What is said is read from a speech transcript,
+once you make one (see [Speech in recordings and video](#speech-in-recordings-and-video)).
 
 ![A sheet of frames from a screen recording](../screens/video-overview-sheet.jpg)
 
@@ -753,10 +840,11 @@ is read from a speech transcript, once you make one.
 - **Looking at a moment** shows one frame at full size.
 - **On-screen writing** in a screen recording or a filmed document is read, searchable and citable. A finding shows
   the frame and its time, for example "frame 5 at 0:04".
+- **What is said** can be quoted from its speech transcript, with the time.
 
 Limits to keep in mind:
 
-- at most 40 frames are sampled for text, however long the video;
+- at most 40 frames are sampled for text, however long the video, and no two are closer than a second apart;
 - what happens between frames is not seen;
 - what is said is not read until you make a speech transcript (see below).
 
@@ -764,13 +852,18 @@ Videos are unpacked and played on your computer. MP4, MOV and WebM files in the 
 (HEVC on some computers) do not, and the assistant will say so. AVI files are not supported.
 
 **Reviewing a video yourself.** Separately from the assistant, you can play a video in the app, capture frames with
-their time, and write comments and notes on them. See [chapter 3](03-files.md#reviewing-a-video).
+their time, and write comments and notes on them. See [Reviewing a video in chapter 3](03-files.md#reviewing-a-video).
 
 ## Speech in recordings and video
 
 The app can write out what is said in a sound recording or a video's soundtrack. The result is a speech transcript:
 a text document with one line for each stretch of speech and the time it was said, for example
 `[0:42 - 0:51] We agreed to delay the shipment.`
+
+A sound recording (MP3, WAV, M4A, AAC, OGG, Opus or FLAC) is not read until it has a speech transcript, and neither is
+what is said in a video. A finding quotes the speech transcript, with the time.
+
+### Making a speech transcript
 
 - **From the recording:** open the recording or video, or find it on the Files tab, and press **Transcribe
   speech…**. A sound recording also gets a player on its document screen, so you can listen to it. Once a recording
@@ -787,11 +880,15 @@ Choose the **language spoken** before you start. The recognizer writes in that l
 a recording in two languages comes out poorly in one of them. Viewers cannot make speech transcripts
 ([roles](10-teams.md#roles)).
 
-**It runs on your computer, unless you choose a provider.** Done on this computer, the recording is not sent to any
+### On this computer
+
+It runs on your computer, unless you choose a provider. Done on this computer, the recording is not sent to any
 model or provider. The work is done by Whisper base, a speech model published by OpenAI, running inside the app with
 no network access.
 
-**Or with a provider.** If you have connected **Groq**, **DeepInfra** or **OpenRouter** as a provider
+### With a provider
+
+If you have connected **Groq**, **DeepInfra** or **OpenRouter** as a provider
 ([chapter 13](13-ai-models.md)), the dialog has a **Where it is done** choice. Pick one of them and the speech is
 written out by that provider with Whisper large v3 turbo, a larger model than the one on your computer:
 faster, and usually more accurate.
@@ -806,15 +903,18 @@ faster, and usually more accurate.
 - The dialog remembers your choice for next time. The assistant does not use this remembered choice: in a
   session it asks you, as described above.
 
-**The speech model is downloaded once.** It does not come with the app. The first time you make a speech transcript
-on this computer, the dialog says so and the button reads **Download and transcribe** (or, when you ask the
-assistant, it tells you it will download it). The app then fetches about 132 MB from
+### The speech model is downloaded once
+
+It does not come with the app. The first time you make a speech transcript on this computer, the dialog says so and
+the button reads **Download and transcribe** (or, when you ask the assistant, it tells you it will download it). The app then fetches about 132 MB from
 `huggingface.co/onnx-community/whisper-base`, checks every file against the fingerprint the app expects, and records
 the download in the audit log. Nothing about you or your documents is sent, but that site learns that your computer
 asked. After that no connection is needed. On a computer with no internet connection, the dialog lists the files to
 fetch elsewhere and the folder to put them in; they are checked the same way before they are used.
 
-**Following it.** While it works, the dialog says what it is doing (downloading the model, unpacking the sound,
+### Following it while it works
+
+While it works, the dialog says what it is doing (downloading the model, unpacking the sound,
 starting the recognizer, writing out, saving). It shows the recording as a strip of its loudness: what has been
 written out, what is still to come and the quiet stretches it skips, with a marker where it has got to. Once it has
 heard enough to measure its speed, it gives the time left, and the latest lines appear as they are written.
@@ -825,7 +925,7 @@ is done the sidebar says so, with a notification if the app is in the background
 the cross puts it away. A transcription the assistant asked for in a session is listed the same way. Downloading the
 model can be stopped too.
 
-What to keep in mind:
+### What to keep in mind
 
 - **It can mishear.** Names, numbers, quiet speech and people talking over each other are where it goes wrong most.
   Over noise or music it can write words nobody said.

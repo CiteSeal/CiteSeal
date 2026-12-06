@@ -6,7 +6,7 @@ than one file, and single files worth a second look. Press **Download and check 
 when every folder of the project is on this computer; **Check again** once there are results). For each file that is
 new, or has changed since it was last read, the check:
 
-1. **downloads it** from Dropbox, OneDrive or Box; a file in a folder on this computer is read where it is, and
+1. **downloads it** from Dropbox or OneDrive; a file in a folder on this computer is read where it is, and
    nothing in the folder is changed;
 2. **fingerprints it and records it as evidence**, as when the assistant opens a document, with the access in the
    audit log. The log names **The app** as the one who read it, for the person who ran the check or added the folder,

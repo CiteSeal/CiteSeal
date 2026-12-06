@@ -9,7 +9,7 @@ its **⋯** menu; the rest is set up under Settings.
 
 | A person can | Owner | Reviewer | Viewer |
 |---|---|---|---|
-| Read projects they belong to, their findings, evidence and sessions | Yes (on one computer: all projects) | Yes | Yes |
+| Read projects they belong to, their findings, evidence and sessions | Yes. On one computer with no server, an owner reads every project, member of it or not | Yes | Yes |
 | Start sessions, send in shared sessions, confirm or reject findings, answers in review tables, facts in the chronology and entries in who's who; set up review tables | Yes | Yes | No |
 | Reply under highlights and captured frames, and resolve their threads | Yes | Yes | No |
 | Tag highlights, link passages, and make or change boards | Yes | Yes | No |
@@ -200,8 +200,12 @@ reviewers and owners can then send in it, and it is marked **Shared**. Viewers c
 ### Notifications
 
 A workspace server can tell your computer the moment something changes. The server you run yourself
-([chapter 16](16-running-a-server.md)) does this. With such a server the change appears at once, and when the app's
-window is not in front your operating system notifies you of:
+([chapter 16](16-running-a-server.md)) does this. CiteSeal Cloud does not send these messages yet. With a server that
+does not, there are no notifications; the app asks for teammates' changes every 20 seconds instead, so they appear
+within that time.
+
+With a server that sends them, the change appears at once, and when the app's window is not in front your operating
+system notifies you of:
 
 - a finding a teammate's assistant proposed, or a finding or note a teammate added
 - a finding a teammate confirmed, rejected or reopened
@@ -217,9 +221,7 @@ The server's message says only that something changed, and where. It never carri
 a file name, because the server cannot read them. Your computer fetches the change, checks and unlocks it as usual,
 and writes the notification itself.
 
-CiteSeal Cloud does not send these messages yet. With a server that does not, there are no notifications; the app
-asks for teammates' changes every 20 seconds instead, so they appear within that time. To turn notifications off,
-use your operating system's notification settings for CiteSeal.
+To turn notifications off, use your operating system's notification settings for CiteSeal.
 
 ### What is shared and what stays on your computer
 

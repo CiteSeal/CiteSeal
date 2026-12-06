@@ -52,6 +52,9 @@ Beyond marking and commenting, you can:
   picture" on a picture file) and takes a comment like any highlight. Press the button again, or Esc, to go back to
   selecting words. An area cannot be quoted in a finding, because there are no words to check. A frame captured from
   a video takes numbered notes instead (see [Reviewing a video](03-files.md#reviewing-a-video)).
+
+  ![An area highlight drawn around a trial exhibit sticker, listed in the panel as "An area of the page" with its comment](../screens/area-highlight.png)
+
 - **Place a numbered point:** press the pin button beside the area button (beside a transcription, choose **Place a
   numbered point** in the pane's **⋯** menu), click the spot on the page or picture,
   and pick a color. A numbered pin marks the spot, listed as "Point 3 on the page". Numbers count up on each document
@@ -94,12 +97,13 @@ same rule holds for the assistant's highlights and for the quotes in findings.
 A tag is a word to sort highlights by, such as "alibi" or "payments". You give a highlight tags on its card in the
 panel and then find every highlight with a tag on the **Highlights** tab.
 
-- **Adding a tag.** In the **+ tag** box on the highlight's card, type a tag and press Enter, or separate several
-  with commas. Tags already given to the project's highlights are offered as you type. Tags are kept in lower case,
-  each once, up to 20 on a highlight.
-- **Taking one off.** Press the **×** on the tag. Changing a highlight's color or comment keeps its tags.
-- **Finding by tag.** On the **Highlights** tab the **Tag** menu shows only the highlights with one tag, and the word
-  filter finds tags as well as quotes and comments.
+- To add a tag, type it in the **+ tag** box on the highlight's card and press Enter, or separate several with
+  commas. Tags already given to the project's highlights are offered as you type. Tags are kept in lower case, each
+  once, up to 20 on a highlight.
+- To take a tag off, press the **×** on the tag. Changing a highlight's color or comment keeps its tags.
+- To find highlights by tag, choose a tag in the **Tag** menu on the **Highlights** tab: it shows only the highlights
+  that have the tag you chose, whatever other tags they have. The menu takes one tag at a time. The word filter finds
+  tags as well as quotes and comments.
 
 Tags are shared with the project's members and written to the audit log with the highlight. A file's own tags (on the
 Files tab) are separate.
@@ -143,16 +147,17 @@ filter by words; its document always shows it whole.
 
 Above the list are the filters:
 
-- **Words.** Type in **Filter by words in a quote, comment or tag** to show only the highlights with those words. Each
+- By words: type in **Filter by words in a quote, comment or tag** to show only the highlights with those words. Each
   word typed must be in the quote, the comment or a tag, and is underlined where it occurs.
-- **File.** The file picker is the same as the audit log's: type part of a file's name and choose it from the list
+- By file: the file picker is the same as the audit log's. Type part of a file's name and choose it from the list
   (each file shows how many highlights it has) to show only that file. Escape closes the list, and again clears the
   choice.
-- **Who marked it.** **Marked by** shows only what people marked, only what the assistant marked, or one member's own
+- By who marked it: **Marked by** shows only what people marked, only what the assistant marked, or one member's own
   highlights. It appears when the assistant or more than one member has made highlights.
-- **Color.** The colored dots, with **All**, show only one color's highlights. The number beside each is how many the
+- By color: the colored dots, with **All**, show only one color's highlights. The number beside each is how many the
   other filters leave in that color, and a color with none cannot be chosen (point at a dot for the color's name).
-- **Tag.** The **Tag** menu shows only the highlights with one tag (see [Tags](#tags)).
+- By tag: the **Tag** menu shows only the highlights that have the tag you choose, whatever other tags they have. It
+  takes one tag at a time (see [Tags](#tags)).
 
 Under the filters, at the left, is how much is shown ("7 of 18 highlights in 5 files"), with **Clear filters** when a
 filter is narrowing the list. At the right, **Order** puts the documents with the newest highlight first, by file name
@@ -174,8 +179,6 @@ Before anything is marked, the tab shows a line of print with a passage highligh
 it; press a color to see the passage in it. **Browse the files** goes to the Files tab. When the filters leave nothing,
 the tab says what was asked for ("No pink highlights by the AI assistant with “DNA”.") and, under it, what letting go
 of one filter would show, such as **1 in any color** or **3 marked by anyone**; press one to let that filter go.
-
-![An area highlight drawn around a trial exhibit sticker, listed in the panel as "An area of the page" with its comment](../screens/area-highlight.png)
 
 ## The board
 

@@ -49,7 +49,7 @@ then setting up models, what the assistant can read in each kind of file, the li
 | Find a project, session, finding or person by name (Cmd+K or Ctrl+K) | [Finding anything in the app](02-projects-and-sessions.md#finding-anything-in-the-app), chapter 2 |
 | Split a volume of exhibits into its documents | [Files that hold several documents](03-files.md#files-that-hold-several-documents), chapter 3 |
 | See who emailed or messaged whom, and say by hand who an address or name belongs to | [Who wrote to whom](08-people.md#who-wrote-to-whom), chapter 8 |
-| Make "T. Becker" and "Tom Becker" one person | [People](08-people.md), chapter 8 |
+| Make "T. Becker" and "Tom Becker" one person | [Matching names by hand](08-people.md#matching-names-by-hand), chapter 8 |
 | Read a mailbox or an Outlook data file (.mbox, .pst, .ost) | [Email](14-file-types.md#email) and [Outlook data files](14-file-types.md#outlook-data-files-pst-and-ost), chapter 14 |
 | Read a WhatsApp chat export, or a screenshot of text messages | [WhatsApp chat exports](14-file-types.md#whatsapp-chat-exports) and [Screenshots of text messages](14-file-types.md#screenshots-of-text-messages), chapter 14 |
 | Read the files inside a ZIP archive | [ZIP archives](14-file-types.md#zip-archives), chapter 14 |

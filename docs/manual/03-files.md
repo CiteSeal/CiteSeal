@@ -5,8 +5,8 @@ from a citation, opens on the document screen: read it page by page, mark it up,
 
 In this chapter:
 
-- [Organizing files](#organizing-files-labels-links-and-a-timeline): the list, the graph of linked files and the
-  timeline.
+- [Organizing files](#organizing-files-labels-links-and-a-timeline): [the list](#the-list), [the graph](#the-graph) of
+  linked files and [the timeline](#the-timeline).
 - [Searching every document](#searching-every-document), by its words or [by meaning](#search-by-meaning).
 - [The document screen](#the-document-screen): reading a PDF, text document, spreadsheet, email or video; a scan
   [beside its transcript](#a-document-beside-its-transcription);
@@ -23,54 +23,6 @@ The **Files** tab has four views, chosen with the icon buttons at the top right:
 example: "Give every file a title, a category, its language and the date it was written, and link the files that
 belong together." It fills in the labels and links the views show.
 
-![The timeline: the filter by file name and "110 dated documents · 10 without a date" on the bar beside the view buttons, and under it one line of time with 2003 and 2004 as headings, each document at its date with its title and where the date came from](../screens/timeline.png)
-
-- **List:** every file in the project's folders, labeled files first, with title, category, tags and date where it
-  has them, and its size (in KB, MB or GB, rolling to the next unit before it reaches 1000; point at it for the exact
-  number of bytes). Press a column's heading to sort by it. When the app has just started, the list shows what the
-  folders held the last time it looked, without waiting for them, then looks again and updates itself if anything was
-  added, renamed or removed. Under each file are the copies the app made from it (OCR text, formatted transcripts,
-  frozen PDFs, captured frames) and the documents split from it, in page order (see
-  [Files that hold several documents](#files-that-hold-several-documents)). A plain-text file that is a copy of
-  another file in the folders is listed under that file too, marked "↳" and "Text copy of _the file_", and counted
-  apart, for example "136 files · 100 text copies" (see [Text copies in your folders](#text-copies-in-your-folders)).
-  - **Labeling:** edit any file's category, tags and date here. An empty category or date shows a dash; point at the
-    date or click in it to see the form it takes (YYYY-MM-DD). Type a tag in **+ tag** and press Enter, or separate
-    several with commas. Existing tags are suggested as you type; a tag the file already has is pointed out, not
-    added twice.
-  - **Narrowing:** use the filter box (it matches name, title, category or tag), the **Tags** menu (files with any,
-    or all, of the chosen tags), or **Filters** (categories, a range of dates written, and whether a file is labeled,
-    has a date or has tags). A date range leaves out files with no date. The filters share a line with the view
-    buttons and a count of files shown; **Clear filters** shows them all.
-  - A note above the list names any folder this computer cannot read (no account connected for it). Very large
-    projects list the first 5,000 files.
-
-  ![The Files list: every file in the project with its title and folder under its name, its category and its tags](../screens/files-list.png)
-
-- **Graph:** the files joined by their recorded relationships ("is a later version of", "is attached to", "replies
-  to"), with a table below giving each link's grounds. The assistant records links when asked; you can add one on
-  the document screen (see [Linked files](#linked-files)). A file that mentions another with **@** in a highlight's
-  comment, a reply or a finding is linked to it as well, by a **dashed line** labeled "mentions". In the table, such
-  a link's grounds list where the mention is written ("A highlight on page 3"); each opens the document there.
-  A mention link has no **Remove link**: it goes when the mention is edited out of the text.
-  - **Move around:** zoom by pinching on a trackpad or holding Cmd (Ctrl on Windows and Linux) and scrolling. Drag
-    the background to move, or use **−**, **+** and **Fit**. A plain scroll moves the page, keeping the table in
-    reach. On the keyboard, plus and minus zoom, the arrow keys move, and 0 shows everything.
-  - **Rearrange:** drag a file, or drag a link to move the two files it joins; the others shift to make room. What
-    you place stays put, marked with a ring. **Tidy up** lets everything return to where its links pull it.
-  - **Focus:** select a file to see only its links. Double-click a file to go to its line in the list, or a link to
-    its line, with its grounds, in the table.
-  - The arrangement is kept on this computer only, not in the project; teammates arrange their own.
-- **Timeline:** documents in the order they were **written**, by the date on or in each document, not when the file
-  was created or copied. Each date says where it came from. It is drawn as the chronology is: one line of time, each
-  year a heading with how many documents it has, kept at the top while its documents scroll under it, and a day said
-  once for the documents that share it. **Filter by file name**, on the bar beside the view buttons, keeps only the
-  documents whose file name has every word you type, in any order and without regard to capitals; beside it is how
-  many of the dated documents are shown, and how many labeled files have no date yet. The events the documents
-  describe go in the [chronology](06-chronology.md).
-
-![The graph: each linked file a point and each link an arrow, here search warrants joined to their supporting affidavits among other linked files, with the grounds for each link in the table below](../screens/graph.png)
-
 A **title** says what a document is when its file name does not: "Reading Procedures, Class of 2018" for
 `P001.pdf`. It appears beside the file name, which is never changed. The assistant can label a file from its name
 alone, but is told to open it before stating its title (taken from the document's own heading), language, parties or
@@ -82,6 +34,63 @@ where you can also edit its labels and link it to another file.
 
 Labels belong to the project, and nothing is written to the files or their storage. In a shared project, labels and
 links are shared with its members.
+
+### The list
+
+![The Files list: every file in the project with its title and folder under its name, its category and its tags](../screens/files-list.png)
+
+The **List** view shows every file in the project's folders, labeled files first, with title, category, tags and date
+where it has them, and its size (in KB, MB or GB, rolling to the next unit before it reaches 1000; point at it for the
+exact number of bytes). Press a column's heading to sort by it. When the app has just started, the list shows what the
+folders held the last time it looked, without waiting for them, then looks again and updates itself if anything was
+added, renamed or removed. Under each file are the copies the app made from it (OCR text, formatted transcripts,
+frozen PDFs, captured frames) and the documents split from it, in page order (see
+[Files that hold several documents](#files-that-hold-several-documents)). A plain-text file that is a copy of another
+file in the folders is listed under that file too, marked "↳" and "Text copy of _the file_", and counted apart, for
+example "136 files · 100 text copies" (see [Text copies in your folders](#text-copies-in-your-folders)).
+
+- **Labeling:** edit any file's category, tags and date here. An empty category or date shows a dash; point at the
+  date or click in it to see the form it takes (YYYY-MM-DD). Type a tag in **+ tag** and press Enter, or separate
+  several with commas. Existing tags are suggested as you type; a tag the file already has is pointed out, not added
+  twice.
+- **Narrowing:** use the filter box (it matches name, title, category or tag), the **Tags** menu (files with any, or
+  all, of the chosen tags), or **Filters** (categories, a range of dates written, and whether a file is labeled, has a
+  date or has tags). A date range leaves out files with no date. The filters share a line with the view buttons and a
+  count of files shown; **Clear filters** shows them all.
+- A note above the list names any folder this computer cannot read (no account connected for it). Very large projects
+  list the first 5,000 files.
+
+### The graph
+
+![The graph: each linked file a point and each link an arrow, here search warrants joined to their supporting affidavits among other linked files, with the grounds for each link in the table below](../screens/graph.png)
+
+The **Graph** view shows the files joined by their recorded relationships ("is a later version of", "is attached to",
+"replies to"), with a table below giving each link's grounds. The assistant records links when asked; you can add one
+on the document screen (see [Linked files](#linked-files)). A file that mentions another with **@** in a highlight's
+comment, a reply or a finding is linked to it as well, by a **dashed line** labeled "mentions". In the table, such a
+link's grounds list where the mention is written ("A highlight on page 3"); each opens the document there. A mention
+link has no **Remove link**: it goes when the mention is edited out of the text.
+
+- **Move around:** zoom by pinching on a trackpad or holding Cmd (Ctrl on Windows and Linux) and scrolling. Drag the
+  background to move, or use **−**, **+** and **Fit**. A plain scroll moves the page, keeping the table in reach. On
+  the keyboard, plus and minus zoom, the arrow keys move, and 0 shows everything.
+- **Rearrange:** drag a file, or drag a link to move the two files it joins; the others shift to make room. What you
+  place stays put, marked with a ring. **Tidy up** lets everything return to where its links pull it.
+- **Focus:** select a file to see only its links. Double-click a file to go to its line in the list, or a link to its
+  line, with its grounds, in the table.
+- The arrangement is kept on this computer only, not in the project; teammates arrange their own.
+
+### The timeline
+
+![The timeline: the filter by file name and "110 dated documents · 10 without a date" on the bar beside the view buttons, and under it one line of time with 2003 and 2004 as headings, each document at its date with its title and where the date came from](../screens/timeline.png)
+
+The **Timeline** view shows documents in the order they were **written**, by the date on or in each document, not when
+the file was created or copied. Each date says where it came from. It is drawn as the chronology is: one line of time,
+each year a heading with how many documents it has, kept at the top while its documents scroll under it, and a day
+said once for the documents that share it. **Filter by file name**, on the bar beside the view buttons, keeps only the
+documents whose file name has every word you type, in any order and without regard to capitals; beside it is how many
+of the dated documents are shown, and how many labeled files have no date yet. The events the documents describe go in
+the [chronology](06-chronology.md).
 
 ## Searching every document
 
@@ -148,21 +157,17 @@ not the page says "found". It is off until you turn it on under **Settings › T
   that matched and how near it is (**77% near**). A page the words already found is not listed again. Only pages at
   least 50% near are offered; below that, the passages rarely answer the question. Click one to open the document at
   that page. While documents are still being worked through, the section says how many of them it covers so far.
-- **What it searches.** The text of every document in the search index above, the transcripts the app made (OCR
-  text, formatted and speech transcripts, and the documents the assistant wrote), and the attachments taken out of
-  emails. A transcript is added as soon as it is made; a document as soon as it is read. Each page is cut into
-  passages of about 180 words, overlapping a little, and each passage is turned into a list of numbers (a vector)
-  that stands for what it says. A search turns your words into a vector the same way and finds the passages whose
-  vectors are closest.
+- **What it searches.** The text of every document in the search index above, the transcripts the app made (OCR text,
+  formatted and speech transcripts, and the documents the assistant wrote), and the attachments taken out of emails. A
+  transcript is added as soon as it is made; a document as soon as it is read.
 - **It works in the background**, starting a few seconds after the app opens and whenever a document or transcript
   is added, and pauses while an assistant is answering. A document is worked through again only when its text
   changes. On a computer with a graphics processor this takes a few minutes for a few hundred documents (the 242
   documents of the Avery case files, 9,587 passages, in under three minutes); without one it uses the processor and
   takes about five times as long.
-- **Nothing leaves the computer.** The model, BGE small English v1.5 (published by BAAI), runs inside the app, with no
-  network access. It is downloaded once when you turn search by meaning on: about 67 MB from
-  `huggingface.co/Xenova/bge-small-en-v1.5`, each file checked against the fingerprint the app expects. The audit log
-  records the download and each time search by meaning is turned on or off.
+- **Nothing leaves the computer.** The model runs inside the app, with no network access. It is downloaded once when
+  you turn search by meaning on (see [How it works](#how-it-works)). The audit log records the download and each time
+  search by meaning is turned on or off.
 - **English only.** The model was trained on English; a page in another language is matched poorly or not at all.
   Word search is unaffected.
 - **The assistant uses it too.** When the assistant searches the project, it gets the pages near in meaning along
@@ -175,6 +180,13 @@ searches of the same house) rather than an answer.
 
 Not finding a word is not proof it is absent. People use other words, OCR misreads, and a storage service
 searches only what it has indexed. Search by meaning narrows the first gap; it does not close it.
+
+#### How it works
+
+Each page is cut into passages of about 180 words, overlapping a little, and each passage is turned into a list of
+numbers (a vector) that stands for what it says. A search turns your words into a vector the same way and finds the
+passages whose vectors are closest. The model is BGE small English v1.5 (published by BAAI). The download is about 67
+MB from `huggingface.co/Xenova/bge-small-en-v1.5`, each file checked against the fingerprint the app expects.
 
 ## The document screen
 
@@ -258,8 +270,8 @@ Opening a document from the Files tab, a citation or a search shows it alone.
   original and **Made by** the recognizer or model that wrote it. It opens when you rest the pointer on it or tab to it,
   stays open when you press it, and closes with Esc or a press anywhere else.
 - **The divider.** Drag the bar between the panes to give one more room, or focus it and press the left and right
-  arrows (hold Shift for larger steps). Double-click it, or press Home, to share the width equally. Neither pane
-  goes narrower than 330 pixels. Where you leave it is remembered on this computer, for every document.
+  arrows (hold Shift for larger steps). Double-click it, or press Home, to share the width equally. Where you leave it
+  is remembered on this computer, for every document.
 - **Linked scrolling.** Scroll either pane and the other follows to the same page, and to the same fraction of the way
   down it, so a page and its text stay level though they are not the same height. The page navigator in either pane
   moves both. **Link scrolling** at the top right turns this off, to look at page 3 of one against page 4 of the
@@ -277,19 +289,16 @@ Opening a document from the Files tab, a citation or a search shows it alone.
     they are.
 - **The buttons in a pane's bar.** A pane that has pages shows its page navigator and zoom buttons; the **×** closes
   the pane. Everything else is in the **⋯** menu (**More for the original**, **More for the transcription**):
-  **Highlight an area**, **Place a numbered point** and **Export** (and, where they apply, **Open the
-  original**, **Open the frozen copy** and **Open the file**). A pane takes one row when it is wide enough (about 540
-  pixels, 620 when it has a list of transcriptions), and two otherwise: the name and the menu on the first, the page and
-  zoom buttons on the second. While highlighting areas or placing points is on, a button for it shows beside **⋯**;
-  press it, or Esc, to stop.
+  **Highlight an area**, **Place a numbered point** and **Export** (and, where they apply, **Open the original**,
+  **Open the frozen copy** and **Open the file**). While highlighting areas or placing points is on, a button for it
+  shows beside **⋯**; press it, or Esc, to stop.
 - **Each pane is a document screen.** Select words, highlight, draw areas, write findings and add to the chronology in
   either pane, as on a document alone. A highlight made in the transcription is made on the transcription, and its card in
   the panel says it is also recorded against the original.
-- **The details panel** is one column shared by both. It shows the details of the pane you touched last: that pane's bar
-  has a line in the accent color under it, and the panel's first line says **Details of the original** or **Details of
-  the transcription** (or the document's name, beside another document). The panel button at the top hides and shows
-  it. It starts hidden in a window narrower than 1,400 pixels, opens when you highlight or write something, and in a
-  window narrower than 1,000 pixels it opens over the panes instead of beside them.
+- **The details panel** is one column shared by both. It shows the details of the pane you touched last: that pane's
+  bar has a line in the accent color under it, and the panel's first line says **Details of the original** or
+  **Details of the transcription** (or the document's name, beside another document). The panel button at the top
+  hides and shows it.
 - **Going between one document and two.** Pressing **View transcript**, or closing a pane, does not read the document
   again. The app keeps a document for a few seconds after its last screen closes, long enough to open it on the next
   screen, and lets it go after that as it does anywhere else.
@@ -298,6 +307,14 @@ Opening a document from the Files tab, a citation or a search shows it alone.
   original. The back arrow at the top left, or Esc, goes back to the project.
 - **Opening something else.** A citation or link to one of these two documents moves the panes to its page. One to any
   other document leaves the side-by-side view and shows that document alone.
+
+#### How the two panes share the window
+
+- **The divider.** Neither pane goes narrower than 330 pixels.
+- **A pane's bar.** A pane takes one row when it is wide enough (about 540 pixels, 620 when it has a list of
+  transcriptions), and two otherwise: the name and the menu on the first, the page and zoom buttons on the second.
+- **The details panel.** It starts hidden in a window narrower than 1,400 pixels, opens when you highlight or write
+  something, and in a window narrower than 1,000 pixels it opens over the panes instead of beside them.
 - **A narrow window.** Where two panes cannot fit (under 640 pixels wide) the screen says **This window is too narrow
   for two documents** and offers **Close the original** and **Close the transcription**; widening the window brings the
   panes back.
@@ -635,20 +652,8 @@ change it and press the button again. **Cancel**, **Close** and Esc leave everyt
 
 A part is a new PDF of just those pages of the file, copied as they are. It is recorded as evidence with its own
 fingerprint, listed under the file in page order, and saved in the `_CiteSeal` folder beside the originals (see
-[Copies the app makes](#copies-the-app-makes)). If its copy is ever missing, the app makes it again exactly from the
-file. Its page numbers start at 1: page 1 of "State's Exhibit 302" is page 3 of the file.
-
-A part is **not read again**: its text, the words on its scanned pages and its tables are the file's own reading of
-those pages, so you never wait for OCR on a part. It follows the file: when the file is read again, with
-**Read again with text recognition** or after the app began reading scans differently, its parts show the new words.
-A highlight or finding on a part quotes the words it was made with. When those words change, it is treated as any
-highlight is on a file read again (see [chapter 15](15-limits-and-troubleshooting.md#troubleshooting)).
-
-The app keeps a copy of the reading beside each part, and makes it again whenever the file is read. A part shows the
-file's reading while that is kept on this computer. Otherwise (the file is not kept, which is the usual case when
-copies are not kept, or it is a part made on a teammate's computer) it opens at once from its own copy, so opening
-three pages never waits for a reading of the whole file. Only a part with neither, one made on another computer and
-never read here, reads its file the first time.
+[Copies the app makes](#copies-the-app-makes)). Its page numbers start at 1: page 1 of "State's Exhibit 302" is page 3
+of the file.
 
 ![A part's own screen: its header says which pages of the file it is, and the panel says it is pages 3–5 of the file](../screens/part-document.png)
 
@@ -663,6 +668,21 @@ either place. When you export a part's comments, the report says which pages of 
 
 The audit log records each part made, with its pages and title and who drew its boundaries (see
 [chapter 12](12-audit-evidence-and-export.md#audit-log)).
+
+**How its text is read and kept.** If a part's copy in the `_CiteSeal` folder is ever missing, the app makes it again
+exactly from the file.
+
+A part is **not read again**: its text, the words on its scanned pages and its tables are the file's own reading of
+those pages, so you never wait for OCR on a part. It follows the file: when the file is read again, with
+**Read again with text recognition** or after the app began reading scans differently, its parts show the new words.
+A highlight or finding on a part quotes the words it was made with. When those words change, it is treated as any
+highlight is on a file read again (see [chapter 15](15-limits-and-troubleshooting.md#troubleshooting)).
+
+The app keeps a copy of the reading beside each part, and makes it again whenever the file is read. A part shows the
+file's reading while that is kept on this computer. Otherwise (the file is not kept, which is the usual case when
+copies are not kept, or it is a part made on a teammate's computer) it opens at once from its own copy, so opening
+three pages never waits for a reading of the whole file. Only a part with neither, one made on another computer and
+never read here, reads its file the first time.
 
 ### The assistant
 
@@ -749,23 +769,28 @@ either file changes so that their words no longer agree.
 
 When a document is read by OCR, the app also saves the result as a plain-text file, recording which document and
 recognizer it came from. It is kept as evidence, but **not shown**: it is not listed on the Files tab or the Sources
-tab, not offered beside the original, and not found by **⌘K**. You read the scan itself, or a formatted transcript.
+tab, not offered beside the original, and not found by Cmd+K (Ctrl+K on Windows and Linux). You read the scan itself,
+or a formatted transcript.
+
 Behind the scenes it is the document's text: word search and search by meaning read it, the assistant reads it, and
 every quote from the scan is checked against it and keeps the **read by OCR** label. A finding is recorded on the
-original, never on the text version (see [chapter 5](05-findings.md#findings-are-made-on-the-original)). A citation
-made in an earlier version of the app that points at a text version still opens it, alone. Opening it is always
-recorded against the original too, so the original's entries in the audit log include every use of its text version.
-
-A page whose own text was set aside in favor of OCR's reading has that text written under it in the text version, with
-the reason (see [chapter 14](14-file-types.md#which-pages-of-a-pdf-are-read-by-ocr)). A document read again after a
-change in how the app reads scans, or read again and read differently, gets a second text version, kept beside the
-first; the first stays on record and reads as the words it held.
+original, never on the text version (see [chapter 5](05-findings.md#findings-are-made-on-the-original)). A text
+version that read the scan badly is replaced with **Read again with text recognition** on the original.
 
 Once a document has a text version, that version is its reading. The app never reads the document by OCR again on its
 own: not when it is opened again, not after its downloaded copy was let go (as it is a few seconds after its last
 screen is closed, unless sealed copies are kept), and not after the app starts reading scans differently. The text
 version is fetched from the project's folder and the document opens with it. Only **Read again with text recognition**
 reads the pages again.
+
+**How it is kept.** A citation made in an earlier version of the app that points at a text version still opens it,
+alone. Opening it is always recorded against the original too, so the original's entries in the audit log include
+every use of its text version.
+
+A page whose own text was set aside in favor of OCR's reading has that text written under it in the text version, with
+the reason (see [chapter 14](14-file-types.md#which-pages-of-a-pdf-are-read-by-ocr)). A document read again after a
+change in how the app reads scans, or read again and read differently, gets a second text version, kept beside the
+first; the first stays on record and reads as the words it held.
 
 With the text version the app keeps a second file: where each word sits on the scanned pages, and the tables found
 there. For a document in Dropbox or OneDrive it is saved beside the text version in the `_CiteSeal` folder, named
@@ -774,8 +799,6 @@ it, so a teammate's app takes it too. The document then opens from its text vers
 highlight, on every page. A text version made in an earlier version of the app has no such file; **Read again with
 text recognition** adds it (when the reading comes out the same, the text version stays the same one). Until then, a
 scanned page in view has its words found again for selecting and highlighting; its text stays the text version's.
-
-A text version that read the scan badly is replaced with **Read again with text recognition** on the original.
 
 ### A searchable PDF of a scan
 
@@ -841,6 +864,34 @@ that hold sound. Reading it in a session sends it to the session's model like an
 A speech transcript may come out differently on another computer, which is why it is kept like the app's other copies
 (see [Copies the app makes](#copies-the-app-makes)).
 
+#### A recording with its transcript
+
+A video or sound recording with a speech transcript shows it under the player. From the transcript's own page,
+**Open the recording** takes you there. A sound recording's screen is a video's without the picture: the player,
+**Transcribe speech…**, then the transcript, or a note in its place until one is made.
+
+- **Following along.** The line being said is marked and kept in view as it plays. Click a line to play from it. On
+  the keyboard, Tab to the transcript, move between lines with the up and down arrows, and press Enter.
+- **With a captured frame.** While a frame is open over the player, the transcript marks and scrolls to the line said
+  at that moment. **Back to the video** returns it to the player's position.
+- **Subtitles.** A video shows each line over the picture as it is said. **Hide subtitles** under the player turns
+  them off, remembered on this computer. Subtitles are the recognizer's hearing, shown at the transcript's times; they
+  are not part of the video or of a captured frame.
+- **Highlighting and quoting.** Select words in the transcript and pick a color, **Add a finding** or **Add to
+  chronology**, as on any text document. The item is recorded against the transcript and checked against its words.
+  The panel lists it with the time the words were said, for example "0:42 in the transcript"; click it to take the
+  recording to that moment.
+- **How exact the time is.** It is the time of the line the quote starts on, to the second, so a quote mid-way
+  through a long line goes to the line's start. A selection over several lines includes the times at the start of
+  the later ones.
+- **Coming back to it.** Elsewhere in the project, clicking the document name on a finding, fact or highlight that
+  quotes a speech transcript opens the recording at that moment, with the transcript beside it. **Open the
+  transcript** above the transcript shows it as a document of its own.
+
+When a recording has several speech transcripts, the newest is shown; the others open from the Files tab. A
+transcript not on this computer is not shown beside the recording. Opening a recording this way is logged as opening
+both the recording and its transcript.
+
 ### Deleting a transcript or text version
 
 A formatted transcript, a speech transcript or an OCR text version that came out wrong (blank or garbled pages, the
@@ -872,31 +923,3 @@ Then confirm with **Delete transcript** (or **Delete text version**).
   and a **Transcript or text version deleted** entry with who deleted it, its name and SHA-256, the model or
   recognizer that made it and the original it was made from. It cannot be undone; make a new one from the original.
 - Viewers cannot delete them ([roles](10-teams.md#roles)).
-
-#### A recording with its transcript
-
-A video or sound recording with a speech transcript shows it under the player. From the transcript's own page,
-**Open the recording** takes you there. A sound recording's screen is a video's without the picture: the player,
-**Transcribe speech…**, then the transcript, or a note in its place until one is made.
-
-- **Following along.** The line being said is marked and kept in view as it plays. Click a line to play from it. On
-  the keyboard, Tab to the transcript, move between lines with the up and down arrows, and press Enter.
-- **With a captured frame.** While a frame is open over the player, the transcript marks and scrolls to the line said
-  at that moment. **Back to the video** returns it to the player's position.
-- **Subtitles.** A video shows each line over the picture as it is said. **Hide subtitles** under the player turns
-  them off, remembered on this computer. Subtitles are the recognizer's hearing, shown at the transcript's times; they
-  are not part of the video or of a captured frame.
-- **Highlighting and quoting.** Select words in the transcript and pick a color, **Add a finding** or **Add to
-  chronology**, as on any text document. The item is recorded against the transcript and checked against its words.
-  The panel lists it with the time the words were said, for example "0:42 in the transcript"; click it to take the
-  recording to that moment.
-- **How exact the time is.** It is the time of the line the quote starts on, to the second, so a quote mid-way
-  through a long line goes to the line's start. A selection over several lines includes the times at the start of
-  the later ones.
-- **Coming back to it.** Elsewhere in the project, clicking the document name on a finding, fact or highlight that
-  quotes a speech transcript opens the recording at that moment, with the transcript beside it. **Open the
-  transcript** above the transcript shows it as a document of its own.
-
-When a recording has several speech transcripts, the newest is shown; the others open from the Files tab. A
-transcript not on this computer is not shown beside the recording. Opening a recording this way is logged as opening
-both the recording and its transcript.

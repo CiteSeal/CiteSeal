@@ -46,6 +46,9 @@ Every finding the assistant records starts as **proposed**. A person then presse
 **Reopen** undoes either. Who decided and when is recorded. The top of the tab says how many findings still wait for a
 decision; once none do, it reads **Every finding has a decision**, with how many were confirmed and rejected.
 
+Findings are decided one at a time. The chronology and review tables have **Confirm all proposed…**; the Findings tab
+has no such button.
+
 You can decide while reading too: on a document's screen, each finding that quotes the document, or is about it,
 is listed under **Findings** in the panel beside it ([chapter 3](03-files.md#findings-from-a-document)).
 

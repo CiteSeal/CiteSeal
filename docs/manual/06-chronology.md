@@ -24,7 +24,9 @@ are shown and how many of them are proposed.
 
 ![The chronology: proposed facts in date order beside a line of time, each with its people, its quote and where the quote is, and a dashed stretch marking about eight months with nothing on record](../screens/chronology.png)
 
-**Building one.** Ask the assistant, for example "Build a chronology of the events in these documents", or press
+## Building a chronology
+
+Ask the assistant, for example "Build a chronology of the events in these documents", or press
 **Ask the assistant to build one** on the empty tab. While an assistant is already at work in one of the project's
 sessions, the empty tab says so and offers **Go to the session** instead, and the facts it adds appear as it saves
 each step. The assistant adds each dated event it finds as a **proposed** fact. It reads the chronology first, so
@@ -32,7 +34,9 @@ asking again does not add the same event twice: the app refuses an event already
 When two documents give different dates or accounts of the same event, it adds each as its document gives it and records
 a finding about the conflict, quoting both.
 
-**Checking it.** Each fact has **Confirm**, **Reject** and **Reopen**, as a finding has, and who decided and when is
+## Checking the facts
+
+Each fact has **Confirm**, **Reject** and **Reopen**, as a finding has, and who decided and when is
 recorded. **Confirm all proposed…** confirms every proposed fact the list shows (with a filter on, it says how many,
 and confirms only those). It asks first: each fact is recorded as confirmed by you, and the audit log names each one
 and notes they were confirmed together, so use it only for facts whose passages you have read. **Undo**, on the line
@@ -40,18 +44,24 @@ under the filters, puts that batch back to proposed right afterward. Click a doc
 it at that page. Rejected facts are hidden. The status menu under **Filters** shows only the proposed facts (those
 still waiting for a decision), only the confirmed, only the rejected, or every fact.
 
-**Dates.** A fact's date is as precise as the documents allow: a year (`2019`), a month (`2019-03`) or a day
+## How dates are written
+
+A fact's date is as precise as the documents allow: a year (`2019`), a month (`2019-03`) or a day
 (`2019-03-04`), with a time (`2019-03-04 14:30`) when one is written. It is shown in words, such as "March 2019",
 or "About March 2019" when the documents give it only roughly. In the list, a fact dated only to a year comes before
 facts dated to a month in that year, and a month before its days.
 
-**Nothing on record.** Where the chronology has a long empty stretch, the line turns to dashes between the two facts,
+## Nothing on record
+
+Where the chronology has a long empty stretch, the line turns to dashes between the two facts,
 with the length beside it ("about 7 months") and a sentence: "Nothing on record between April 2019 and November 18,
 2019." A stretch counts when it is longer than a month and at least three times the usual space between facts in this
 chronology. It describes the chronology, not what happened: nothing may have happened then, or nothing was found or
 added. The dashes are not shown while a filter narrows the list.
 
-**Finding your way.** Type in the search box to show the facts whose statement, people, issues or quotes contain the
+## Finding your way
+
+Type in the search box to show the facts whose statement, people, issues or quotes contain the
 words. **Filters**, beside it, opens a panel to choose a person, an issue, a range of dates (a fact counts when any
 part of its date falls in it) or a status; the button counts the filters that are on. Click a person or an issue on a
 fact to show only the facts that name it; click it again to show them all. While one is chosen, a line above the

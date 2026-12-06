@@ -9,19 +9,14 @@ The assistant fills the table in and you confirm or reject each answer. You can 
 
 ![A review table of four leases: dates, rents, governing law and consent to assign, with a seal on confirmed answers and an open ring on proposed ones, and one answer opened beside the table with its quotation](../screens/review-table.png)
 
-**Setting one up.** On the **Review** tab, choose what to start from. A project with no table yet offers sets of
+## Setting up a table
+
+On the **Review** tab, choose what to start from. A project with no table yet offers sets of
 questions for the most common reviews: **Contracts**, **Leases**, **Invoices and payments**, **Correspondence** and
 **Expert reports**, each listing its questions. **Your own questions** starts a blank table. Your choice fills in the
 table's form with a name and questions, which you can change, add to or remove before the table is made; the choice
 itself is not kept. To make another table later, choose **New table…** from the **⋯** menu beside **Fill with the
 assistant…**; it starts blank.
-
-**Or ask the assistant.** In a session, ask in your own words: "Make a table of the leases in the Leases folder: when
-each ends, the monthly rent, and whether the tenant may assign." The assistant sets up a heading, a question and a form
-of answer for each column, adds the files or whole folders you named, and says what it made. It first checks for a
-table that already asks those questions, and two tables cannot share a name. The table appears on the Review tab with
-every cell empty, yours to change like any other. The audit log records that the assistant made it, in which session,
-and on whose behalf. The assistant does not change a table's questions afterward: use **Edit…** for that.
 
 Each question has a **heading**, which the column shows ("Term"), the question itself as you would ask a teammate
 ("When does the lease end?"), and the form its answer takes:
@@ -33,7 +28,18 @@ Each question has a **heading**, which the column shows ("Term"), the question i
 
 Then choose the table's documents (see [Choosing the documents](#choosing-the-documents) below) and press **Create table**.
 
-**Filling it.** A table with no answers yet shows the next step above it. With more than three documents it offers
+### Asking the assistant to make one
+
+In a session, ask in your own words: "Make a table of the leases in the Leases folder: when
+each ends, the monthly rent, and whether the tenant may assign." The assistant sets up a heading, a question and a form
+of answer for each column, adds the files or whole folders you named, and says what it made. It first checks for a
+table that already asks those questions, and two tables cannot share a name. The table appears on the Review tab with
+every cell empty, yours to change like any other. The audit log records that the assistant made it, in which session,
+and on whose behalf. The assistant does not change a table's questions afterward: use **Edit…** for that.
+
+## Filling a table
+
+A table with no answers yet shows the next step above it. With more than three documents it offers
 **Try on the first 3…**, to test the questions on a few documents before running them all, and **Fill all…**. Once
 there are answers, **Fill with the assistant…** above the table fills every open cell. Each opens a new session with
 the request written in, for you to change or send.
@@ -46,7 +52,9 @@ Every answer starts as **proposed**. With many documents, the assistant hands ba
 To fill only some documents, tick their rows and press **Fill 2 rows…** (or however many you chose). Check those
 answers, change a question with **Edit…** if it misses, then fill the rest.
 
-**Checking it.** Each cell shows its answer and a mark: an open ring for proposed, the seal for confirmed, a struck
+## Checking the answers
+
+Each cell shows its answer and a mark: an open ring for proposed, the seal for confirmed, a struck
 ring for rejected. Each column's heading says how many of its answers are confirmed, and carries the seal once all are;
 when every answer in the table is confirmed, the line above it says so. Click a cell to open it beside the table, with
 the question, the answer, the passage it quotes and who gave it. There you can **Confirm**, **Reject** or **Reopen**,
@@ -55,18 +63,22 @@ across and then down.
 
 **Confirm all proposed…** confirms every proposed answer the table shows (with a filter on, only those), and **Undo**,
 on the line above the table, puts that batch back right afterward; it works as it does for
-[the chronology](06-chronology.md).
+[the chronology](06-chronology.md#checking-the-facts).
 
 The assistant never changes a confirmed answer. A rejected or proposed answer can be answered again, and the new answer
 replaces it. The audit log keeps every answer given.
 
-**Writing an answer yourself.** In the opened cell, press **Answer it yourself** (on a cell with no answer) or
+## Writing an answer yourself
+
+In the opened cell, press **Answer it yourself** (on a cell with no answer) or
 **Write the answer** (on a cell that has one). Give the answer in the question's form, or tick **The document does
 not say**. Paste the words that give the answer, with their page; the app checks them against that file, or its OCR
 text, before it keeps the answer. A file no one has opened yet is opened then. Passages already quoted stay unless
 you untick them. An answer you write carries your name and starts as confirmed.
 
-**Changing the table.** **Edit…**, beside the table's name, renames it, adds, reorders or removes questions, and adds
+## Changing or deleting a table
+
+**Edit…**, beside the table's name, renames it, adds, reorders or removes questions, and adds
 or removes documents (see [Choosing the documents](#choosing-the-documents)). Before saving, the dialog says what the
 change will cost:
 
@@ -80,7 +92,9 @@ change will cost:
 **Delete table…**, in the same dialog, deletes the table and its answers for everyone on the project. The documents are
 not touched.
 
-**Finding your way.** Type in the box to show only the documents whose name or folder contains the words. Tick **Only
+## Finding your way
+
+Type in the box to show only the documents whose name or folder contains the words. Tick **Only
 rows not yet confirmed** to hide rows whose every answer is confirmed. Click a document's name to open it. A long table
 is drawn as you scroll: the first 100 documents at once, more as you near the end of them.
 

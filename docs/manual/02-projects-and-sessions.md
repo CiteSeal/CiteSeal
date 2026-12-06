@@ -63,8 +63,8 @@ was set up with.
 
 - **Default model.** The model a new session in this project starts on. Left at **The default under Settings › AI
   models**, a session starts on that one, as in any other project. A session can still switch to another model in
-  the model menu.
-- **Backup model for refusals.** When a session's model's provider refuses a passage for its content, a helper on
+  [the model menu](#the-model-menu). - **Backup model for refusals.** When a session's model's provider refuses a
+  passage for its content, a helper on
   this model reads it in its place, for the same task (see
   [chapter 13](13-ai-models.md#when-a-provider-refuses-what-it-is-sent)). **None** leaves the passage out and lists it
   as not read. This is the same choice as **From now on, have … read what a provider refuses in this project** on the
@@ -90,13 +90,13 @@ Open the **Sessions** tab and press **New session**.
 
 The message box is at the bottom of every session. From left to right:
 
-- **+** adds files from this computer to the project (see "Adding files" below).
+- **+** adds files from this computer to the project (see [Adding files](#adding-files)).
 - **The model's name** opens the model menu: every model profile (the provider, the company or service that runs the
-  model, as you connected it) with its models, and how hard the model thinks (see "The model menu" below). The button
-  shows the model and its thinking level, for example "deepseek-v4.1-flash-1017 · thinking low". Models that cannot
-  hold a conversation (for example those that only handle speech or images) are left out. You can change model between
-  messages; each answer records which model gave it. If a provider's list cannot be fetched, the menu shows the model
-  you set it up with.
+  model, as you connected it) with its models, and how hard the model thinks (see [The model menu](#the-model-menu)
+  and [Thinking levels](#thinking-levels)). The button shows the model and its thinking level, for example
+  "deepseek-v4.1-flash-1017 · thinking low". Models that cannot hold a conversation (for example those that only
+  handle speech or images) are left out. You can change model between messages; each answer records which model gave
+  it. If a provider's list cannot be fetched, the menu shows the model you set it up with.
 - **Send** (or Enter). While the assistant works, **Stop** appears beside it, and Send queues your message instead: it
   waits in a numbered list above the box and goes out, in order, once the answer is finished. Remove one with its ×.
   After you press Stop, the queue pauses; **Send now** sends it on.
@@ -107,6 +107,12 @@ arrow keys and Enter or Tab to choose, or click; Escape closes the list. While t
 not send. The name goes into your message as **@name**, and the assistant is told exactly which document or entry you
 mean, so it reads that document rather than searching for it by name. In the session, a mentioned document is a link
 that opens it, and a mentioned person's name is in bold.
+
+**Before the first message.** When the model chosen for a new session has refused text in this project before, a
+notice above the message box says so, for example "Qwen Token Plan refused text 14 times in this project. Its provider
+screens what it is sent; another model may read more." **Choose another model** opens
+[the model menu](#the-model-menu) on its search. You can still send with the same model; the notice only points it out
+([chapter 13](13-ai-models.md#when-a-provider-refuses-what-it-is-sent)).
 
 Pick a suggested question in the middle of the screen or type your own. Good first questions:
 
@@ -129,7 +135,7 @@ with a down arrow appears at the bottom, turning into **New messages** when more
 message, to go back to the latest. Opening a session, or coming back to the app from another window, always shows the
 latest message.
 
-**The model menu.**
+### The model menu
 
 ![The model menu: the profiles connected, each headed by what is known about it, with its default model and whether it reads pictures, the one in use ticked, and under the list the Thinking setting for glm-5.3-flash and the keys that move, choose and close](../screens/model-menu.png)
 
@@ -141,6 +147,8 @@ are using is checked. Type a few of a model's letters, in order, and only the mo
 the letters underlined: `max` finds qwen3.7-max, qwen3.8-max and qwen4-max. **↑** and **↓** move, **Enter** chooses,
 **Escape** clears what you typed and then closes the menu. A model of another profile is chosen the same way; the
 session moves to that profile.
+
+### Thinking levels
 
 Under the list, the **Thinking** slider, headed with the model it is for, runs from no thinking to the most the chosen
 model does; **Tab** from the search reaches it. The steps in between are only the levels that model offers.
@@ -155,12 +163,6 @@ and Max whether you reach it through DeepSeek, Alibaba Cloud or DeepInfra. Other
 - A model that cannot stop thinking, such as Claude Opus 5.5 or Kimi K3, starts at its lowest level.
 - One with no levels at all (GLM-5.3, Kimi K2 Thinking, MiniMax M2) shows **Always on**; one that does not think
   shows **None**.
-
-**Before the first message.** When the model chosen for a new session has refused text in this project before, a
-notice above the message box says so, for example "Qwen Token Plan refused text 14 times in this project. Its provider
-screens what it is sent; another model may read more." **Choose another model** opens the model menu on its
-search. You can still send with the same model; the notice only points it out
-([chapter 13](13-ai-models.md#when-a-provider-refuses-what-it-is-sent)).
 
 The app remembers your choice of thinking level on this computer. If you switch to a model without that level, it uses
 the nearest level the model has below it. A formatted transcript made **From the scanned text** always runs with the
@@ -310,7 +312,7 @@ When the helper is done, the assistant receives only its report: what it establi
 the findings it recorded and what it could not do. The helper's own steps and the pages it read are not sent to the
 assistant, which keeps a long session from filling up. The app keeps them with the session and in the audit log, and
 the assistant can look them up word for word when it needs a detail the report left out, as it looks back in a
-summarized session (below). Stopping the assistant stops its helpers too.
+summarized session ([Long sessions](#long-sessions)). Stopping the assistant stops its helpers too.
 
 ### Long sessions
 
@@ -320,11 +322,6 @@ the session so far: what you asked for, which documents and pages it has read, w
 record and what is still open. From then on the model gets that summary and what follows it, instead of the earlier
 conversation.
 
-With the summary the app sends two things the model did not write: every earlier message of yours, word for word, and
-a list from the app's own records of the documents the session opened, the pages returned from each, and the findings
-it recorded with their status now. So your instructions and that list do not depend on what the summary kept. Both
-appear under the summary when you open the line that marks it, and in the exported report.
-
 Nothing is removed from the session: every message, step and answer stays on screen, in the exports and in the audit
 log. A line reading **Earlier conversation summarized for the model** marks the place; click it to read the summary the
 model works from.
@@ -333,12 +330,48 @@ After that line the model no longer has the text of the documents it read before
 page again before it quotes it or records a finding from it, so expect it to reopen documents. Quotes in findings are
 still checked against the stored page text.
 
+A ring in the message box shows how full the session is ([How full the session is](#how-full-the-session-is)), and you
+can have the session summarized at a point you choose, with **Summarize now** or `/compact`
+([Summarizing when you choose](#summarizing-when-you-choose)).
+
+#### How full the session is
+
+A small ring with a percentage, to the right in the message box, shows how much of the session the model is sent, as a
+share of the summary point. It turns amber from 75%: past that, the app summarizes the session when you send your next
+message, before the assistant answers it. It runs back down once the session is summarized. Click it for the figures
+in tokens. The bar under them spans the model's whole context, with a tick at the summary point; the fainter stretch
+past the tick is room the model has but the session never uses, because it is summarized first. Under the bar the app
+says where the context size comes from (set by you, listed by the provider, or assumed), with a link to change it and
+the summary point in **Settings › AI models**
+([chapter 13](13-ai-models.md#context-size-and-when-a-session-is-summarized)). The figure is the provider's own count
+as of the assistant's last answer, where the provider gives one, plus an estimate for what was added since; before the
+first answer it is all an estimate. It is shown for your own sessions, not a teammate's.
+
+#### Summarizing when you choose
+
+You need not wait for the session to fill up. Click the ring, then **Summarize now**, or send `/compact` as a message
+on its own. While the assistant is answering the button reads **Summarize after this answer**; when there is nothing
+new to summarize it cannot be clicked and says why. This is worth doing before changing subject in a long session, so
+the summary comes at a point you chose and not partway through an answer. It works the same way as an automatic
+summary (one call to the model, the same line marking the place), and the audit log also gets an entry saying you
+asked for it. Sent while the assistant is answering, `/compact` waits its turn like any message. A session with
+nothing in it yet cannot be summarized, and the app says so.
+
+#### What the model is sent with the summary
+
+With the summary the app sends two things the model did not write: every earlier message of yours, word for word, and
+a list from the app's own records of the documents the session opened, the pages returned from each, and the findings
+it recorded with their status now. So your instructions and that list do not depend on what the summary kept. Both
+appear under the summary when you open the line that marks it, and in the exported report.
+
 The assistant can also look back. When the summary leaves out something it needs, such as your exact instruction or a
 passage it read, it searches the earlier session for the words and rereads that message word for word. It can narrow
 the search to your messages, its own, what one of its tools returned, or the work of its [helpers](#delegated-tasks),
 which it can search whether or not the session has been summarized. This shows as a step named **Looked back in this
 session** and is written to the audit log like any other step. It only looks back when it notices a gap, so if an
 early detail matters, say it again or point the assistant at the document.
+
+#### The figures behind a summary
 
 The session is summarized when it reaches the summary point: about 70% of how many tokens the model takes in one
 request, and never later than 400,000 (a token is about three quarters of a word). The app uses the figure in the
@@ -350,6 +383,12 @@ tokens. You can set both figures for a model yourself, its context size and the 
 ([chapter 13](13-ai-models.md#context-size-and-when-a-session-is-summarized)). If the provider accepts less than the
 app assumed, it refuses the session as too long; the app then summarizes it and asks again.
 
+If the session is already three-quarters of the way to the summary point when you send a message, the app summarizes
+it first, before the assistant starts reading. That way the assistant loses nothing it has just read; a summary made
+partway through an answer means reading those pages again. Writing the summary is one more call to the same model and
+can take a minute or more. Meanwhile the bottom line reads **Summarizing the session for the model**, with the app's
+seal being drawn beside it and a reminder that nothing is removed from the session.
+
 **Pictures in a long session.** Each call to the model carries the pictures the assistant has looked at recently, as
 many as fit in about a quarter of the model's context size: at least the latest four, and never more than 40. The
 oldest are left out first, and the model is told a picture is no longer attached and that what it noted about it
@@ -357,31 +396,6 @@ stands; it can look again if it needs to. A model with a large context therefore
 and one with a small context only a few. The assistant can also look at a page at a small size, about a quarter of the
 cost, to tell what kind of page it is; more of those stay attached. Reading text and handwriting is done at the full
 size.
-
-If the session is already three-quarters of the way to the summary point when you send a message, the app summarizes
-it first, before the assistant starts reading. That way the assistant loses nothing it has just read; a summary made
-partway through an answer means reading those pages again. Writing the summary is one more call to the same model and
-can take a minute or more. Meanwhile the bottom line reads **Summarizing the session for the model**, with the app's
-seal being drawn beside it and a reminder that nothing is removed from the session.
-
-**How full the session is.** A small ring with a percentage, to the right in the message box, shows how much of the
-session the model is sent, as a share of the summary point. It turns amber from 75%: past that, the app summarizes the
-session when you send your next message, before the assistant answers it. It runs back down once the session is
-summarized. Click it for the figures in tokens. The bar under them spans the model's whole context, with a tick at the
-summary point; the fainter stretch past the tick is room the model has but the session never uses, because it is
-summarized first. Under the bar the app says where the context size comes from (set by you, listed by the provider, or
-assumed), with a link to change it and the summary point in **Settings › AI models**
-([chapter 13](13-ai-models.md#context-size-and-when-a-session-is-summarized)). The figure is the provider's own count
-as of the assistant's last answer, where the provider gives one, plus an estimate for what was added since; before the
-first answer it is all an estimate. It is shown for your own sessions, not a teammate's.
-
-**Summarizing when you choose.** You need not wait for the session to fill up. Click the ring, then **Summarize now**,
-or send `/compact` as a message on its own. While the assistant is answering the button reads **Summarize after this
-answer**; when there is nothing new to summarize it cannot be clicked and says why. This is worth doing before
-changing subject in a long session, so the summary comes at a point you chose and not partway through an answer. It
-works the same way as an automatic summary (one call to the model, the same line marking the place), and the audit
-log also gets an entry saying you asked for it. Sent while the assistant is answering, `/compact` waits its turn like
-any message. A session with nothing in it yet cannot be summarized, and the app says so.
 
 ### Renaming and archiving a session
 

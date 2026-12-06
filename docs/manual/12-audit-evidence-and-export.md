@@ -20,39 +20,14 @@ recomputes this project's chain, and only this project's: a problem in another p
 result. It reports how many entries verify, or the entry and time where the chain stops.
 
 In a project shared through a workspace server, the chain checked is the project's shared log, which the server keeps
-for the project alone. On this computer, each project's entries have had a chain of their own since December 3, 2026.
-A project's entries from before then are each checked against their own fingerprint and counted, so one that was
-changed or removed still shows, but their order among themselves is not checked; the result says how many there are.
+for the project alone.
 
-One model call is not in the log: the short request that gives a new session its title. It carries only your first
-message, which the session's first logged call sends to the same model anyway (see
-[chapter 2](02-projects-and-sessions.md#starting-a-session)).
+This section covers [what is recorded](#what-is-recorded) and
+[filtering the log and opening an entry](#filtering-the-log-and-opening-an-entry), then three points of reference:
+[how splitting a file is recorded](#how-splitting-a-file-is-recorded), [why entry numbers skip](#why-entry-numbers-skip)
+and [the chain before December 2026](#the-chain-before-december-2026).
 
-When a [long session is summarized for the model](02-projects-and-sessions.md#long-sessions), the log records the call
-asking for the summary, the model's reply, and an entry saying how much conversation the summary replaced and why, with
-the summary's fingerprint. Later calls list only what was sent from then on.
-
-A call that carried pictures says how many, and how many of them were small, for example "and 6 pictures (4 small)".
-
-When the assistant [delegates a task](02-projects-and-sessions.md#delegated-tasks), the log records:
-
-- the hand-over, with the brief's fingerprint;
-- each of the helper's model calls and steps as it makes them, marked as done by a helper on that task;
-- each question the helper asked and who answered it (the assistant or you), with fingerprints of both;
-- how the helper ended, how many steps it took, and fingerprints of its report and of its whole working history.
-
-Splitting a file into documents (see [chapter 3](03-files.md#files-that-hold-several-documents)) writes one entry for
-each document made, for example: "Rey Rodrigues made pages 3 to 5 of “20181015-Day-1.pdf” a document of its own, titled
-“State's Exhibit 302”, recorded as “… .pdf” (SHA-256 …); the boundaries were drawn by a person." The last clause says who
-proposed the boundaries: **the app's detector proposed the boundaries** (taken exactly as proposed), **the boundaries
-were drawn by a person** (you changed the pages or the title, or split or merged them), or **the assistant proposed the
-boundaries**. When you used a title a model read from the first page, the entry goes on: "; the title was read from the
-first page by Qwen Token Plan · deepseek-v4.1-flash-1017 and accepted by a person." Each page picture sent for that is
-its own entry, "sent page 164 of “Exhibits Volume 13.pdf” as a picture, to read its exhibit label to …", with the
-model's answer recorded as a suggestion for a person to decide on. Looking for the documents in a file, and each time it
-is opened for that, are recorded like any other reading of it ("to look for the documents inside it", "to split it into
-documents"). A part's export lists the pages and file it was cut from (see
-[chapter 3](03-files.md#files-that-hold-several-documents)).
+### What is recorded
 
 The **What happened** column says each entry in a plain sentence, for example: "The AI assistant (for Rey Rodrigues)
 searched “20181015-Day-1.pdf” for “exhibit”." The app works the sentence out from the recorded entry by fixed rules,
@@ -72,18 +47,26 @@ search index when someone searches, the **Actor** column says **The app (for Rey
 "The app read “/Civil suit/51-Affidavit.pdf” from a folder on this computer for Rey Rodrigues and recorded it (425.0 KB,
 SHA-256 …); it read the same both times it was read." A file in a folder on this computer is fingerprinted when the
 folder is listed and again when the file is read; the two must match, or the file changed while it was read and is not
-accepted. A file from Dropbox, OneDrive or Box is checked against the fingerprint the storage service reports instead:
+accepted. A file from Dropbox or OneDrive is checked against the fingerprint the storage service reports instead:
 "…; it matched the provider's own hash." Entries written by earlier versions of the app credit these reads to the
 person who ran the check or added the folder, as they were recorded.
 
-In a project that is not shared, the **#** column is the entry's number in the whole log of this computer, which also
-holds entries that belong to no project (the app starting, a change of settings) and entries of other projects. So
-the numbers of one project's entries can skip, and the highest can be larger than the count above the log.
+When the assistant [delegates a task](02-projects-and-sessions.md#delegated-tasks), the log records:
 
-Before December 2026, two copies of the app open on the same computer at once could split the log into two chains for a
-few minutes. **Verify the audit log** reports such a split as a side branch, with when it happened and how many
-entries are on it. It does not report a break: every entry on both sides is intact and links to an earlier one, and
-none is missing. The app now continues a single chain in that case.
+- the hand-over, with the brief's fingerprint;
+- each of the helper's model calls and steps as it makes them, marked as done by a helper on that task;
+- each question the helper asked and who answered it (the assistant or you), with fingerprints of both;
+- how the helper ended, how many steps it took, and fingerprints of its report and of its whole working history.
+
+When a [long session is summarized for the model](02-projects-and-sessions.md#long-sessions), the log records the call
+asking for the summary, the model's reply, and an entry saying how much conversation the summary replaced and why, with
+the summary's fingerprint. Later calls list only what was sent from then on.
+
+A call that carried pictures says how many, and how many of them were small, for example "and 6 pictures (4 small)".
+
+One model call is not in the log: the short request that gives a new session its title. It carries only your first
+message, which the session's first logged call sends to the same model anyway (see
+[chapter 2](02-projects-and-sessions.md#starting-a-session)).
 
 ### Filtering the log and opening an entry
 
@@ -119,6 +102,38 @@ show.
 it. Click either to open it, and so walk the chain by hand the way **Verify the audit log** walks it. When the
 verification has passed since you opened the tab, the entry's fingerprint carries the seal, meaning it was recomputed
 and matched. The seal is never shown on the strength of a verification from an earlier visit.
+
+### How splitting a file is recorded
+
+Splitting a file into documents (see [chapter 3](03-files.md#files-that-hold-several-documents)) writes one entry for
+each document made, for example: "Rey Rodrigues made pages 3 to 5 of “20181015-Day-1.pdf” a document of its own, titled
+“State's Exhibit 302”, recorded as “… .pdf” (SHA-256 …); the boundaries were drawn by a person." The last clause says who
+proposed the boundaries: **the app's detector proposed the boundaries** (taken exactly as proposed), **the boundaries
+were drawn by a person** (you changed the pages or the title, or split or merged them), or **the assistant proposed the
+boundaries**. When you used a title a model read from the first page, the entry goes on: "; the title was read from the
+first page by Qwen Token Plan · deepseek-v4.1-flash-1017 and accepted by a person." Each page picture sent for that is
+its own entry, "sent page 164 of “Exhibits Volume 13.pdf” as a picture, to read its exhibit label to …", with the
+model's answer recorded as a suggestion for a person to decide on. Looking for the documents in a file, and each time it
+is opened for that, are recorded like any other reading of it ("to look for the documents inside it", "to split it into
+documents"). A part's export lists the pages and file it was cut from (see
+[chapter 3](03-files.md#files-that-hold-several-documents)).
+
+### Why entry numbers skip
+
+In a project that is not shared, the **#** column is the entry's number in the whole log of this computer, which also
+holds entries that belong to no project (the app starting, a change of settings) and entries of other projects. So
+the numbers of one project's entries can skip, and the highest can be larger than the count above the log.
+
+### The chain before December 2026
+
+On this computer, each project's entries have had a chain of their own since December 3, 2026.
+A project's entries from before then are each checked against their own fingerprint and counted, so one that was
+changed or removed still shows, but their order among themselves is not checked; the result says how many there are.
+
+Before December 2026, two copies of the app open on the same computer at once could split the log into two chains for a
+few minutes. **Verify the audit log** reports such a split as a side branch, with when it happened and how many
+entries are on it. It does not report a break: every entry on both sides is intact and links to an earlier one, and
+none is missing. The app now continues a single chain in that case.
 
 ## Evidence
 
@@ -242,9 +257,13 @@ the provider keeps to them.
 
 The PDF report's contents as a Word document, to edit or paste from. It has the same sections in the same order, with
 headings, tables and quotations as Word's own, fingerprints in a monospace face, and a line at the foot of each page
-with its number. It is written from the same pages the PDF is printed from, so it also copies the providers'
-data-handling terms as of now. The PDF's colors and layout are not carried over. Hand over the PDF when the report
-must not be changed; the audit log records the fingerprint of whichever you saved.
+with its number. The PDF's colors and layout are not carried over.
+
+**Making the Word report contacts the providers' websites too.** It is written from the same pages the PDF is printed
+from, so it also copies the providers' data-handling terms as of now: the app fetches the same pages, and each fetch is
+an entry in the audit log, as described under [PDF report](#pdf-report).
+
+Hand over the PDF when the report must not be changed; the audit log records the fingerprint of whichever you saved.
 
 ### Excel workbook of findings
 
