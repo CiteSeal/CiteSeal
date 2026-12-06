@@ -1,3 +1,4 @@
+import { openLink, openLinks } from '../../shared/brand';
 import { Fragment, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { withdrawnByAssistant } from '../../shared/assistantChanges';
 import { ChronologyLeads } from './ChronologyLeads';
@@ -61,6 +62,8 @@ export function ChronologyTab({
   /** Opens one of the project's sessions. */
   openSession?(chatId: string): void;
 }) {
+  /** In a CiteSeal Cloud workspace, each has a link a teammate can open. */
+  const links = openLinks(ctx.state.sync);
   const [facts, reload] = useLoader<Fact[]>(project.id, () => api.listFacts(project.id), ctx.notify);
   // Who's who: a fact naming someone by any of their names is theirs, so filtering by a person finds them all.
   const [listed] = useLoader<Person[]>(project.id, () => api.listPeople(project.id), ctx.notify);
@@ -543,6 +546,7 @@ export function ChronologyTab({
                     ) : (
                       <FactRow
                         f={f}
+                        link={links ? openLink(project.id, { kind: 'fact', id: f.id }) : undefined}
                         when={when}
                         className={`${edge}${focus?.factId === f.id ? ' found' : ''}${sealed.includes(f.id) ? ' just-sealed' : ''}${arrived.has(f.id) ? ' arrived' : landed === f.id ? ' landed' : ''}`}
                         pressed={sealed.includes(f.id)}
@@ -588,6 +592,7 @@ export function ChronologyTab({
 /** One fact: its date and status on the line of time, what happened, who and what it concerns, the passages that
  * show it, and who decided. */
 function FactRow({
+  link,
   f,
   when,
   className,
@@ -604,6 +609,8 @@ function FactRow({
   onStatus,
   openDocument,
 }: {
+  /** In a CiteSeal Cloud workspace: a link to this for a teammate to open. */
+  link?: string;
   f: Fact;
   /** When it happened, said against the fact above: only its time when it is on the same day. */
   when: { text: string; sameDay: boolean };
@@ -707,6 +714,7 @@ function FactRow({
           record={f}
           name={name}
           readOnly={readOnly}
+          link={link}
           onEdit={onEdit}
           onStatus={onStatus}
         />

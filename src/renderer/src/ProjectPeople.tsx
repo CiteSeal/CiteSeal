@@ -1,3 +1,4 @@
+import { openLink, openLinks } from '../../shared/brand';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { factDateLabel, factWhen, splitList } from '../../shared/chronology';
 import { type Appearance, appearances, nameKey, unlistedNames } from '../../shared/people';
@@ -43,6 +44,8 @@ export function PeopleTab({
   /** A session whose assistant is working now, which may be adding people. */
   working?: Working;
 }) {
+  /** In a CiteSeal Cloud workspace, each has a link a teammate can open. */
+  const links = openLinks(ctx.state.sync);
   const [people, reload] = useLoader<Person[]>(project.id, () => api.listPeople(project.id), ctx.notify);
   const [facts, reloadFacts] = useLoader<Fact[]>(project.id, () => api.listFacts(project.id), ctx.notify);
   useEffect(() => {
@@ -365,6 +368,7 @@ export function PeopleTab({
               ) : (
                 <PersonRow
                   key={p.id}
+                  link={links ? openLink(project.id, { kind: 'person', id: p.id }) : undefined}
                   p={p}
                   seen={seen.get(p.id)}
                   joined={landed === p.id ? joined : undefined}
@@ -530,6 +534,7 @@ export function UnlistedRow({
 
 /** One entry: who they are by the documents, the facts that name them, the passages behind it, and who decided. */
 function PersonRow({
+  link,
   p,
   seen,
   joined,
@@ -542,6 +547,8 @@ function PersonRow({
   openDocument,
   goChronology,
 }: {
+  /** In a CiteSeal Cloud workspace: a link to this for a teammate to open. */
+  link?: string;
   p: Person;
   seen: Appearance | undefined;
   /** Facts just joined to this entry by a merge. */
@@ -602,6 +609,7 @@ function PersonRow({
           record={p}
           name={name}
           readOnly={readOnly}
+          link={link}
           onEdit={onEdit}
           onStatus={onStatus}
         />

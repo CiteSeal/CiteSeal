@@ -1,7 +1,7 @@
 import { FACT_DATE_FORMS, factDateBounds, normalFactDate, splitList } from '../../shared/chronology';
 import { assistantChanges } from '../../shared/assistantChanges';
 import type { AssistantChange, EvidenceRecord, Fact, FactInput, FindingStatus } from '../../shared/types';
-import { Field, fmtDate } from './ui';
+import { CopyLink, Field, fmtDate } from './ui';
 import { Picker } from './Picker';
 
 // The fields of a fact in the chronology, as a person writes or changes one: on the Chronology tab and beside a document.
@@ -215,10 +215,13 @@ export function ReviewFoot({
   record: r,
   name,
   readOnly,
+  link,
   onEdit,
   onStatus,
 }: {
   className: string;
+  /** In a CiteSeal Cloud workspace: a link to this fact or entry for a teammate to open. */
+  link?: string;
   record: {
     author?: string | null;
     proposedBy?: string | null;
@@ -258,25 +261,30 @@ export function ReviewFoot({
           </span>
         ))}
       </span>
-      {!readOnly && (
+      {(link || !readOnly) && (
         <div className="row tight">
-          <button className="small" onClick={onEdit}>
-            Edit
-          </button>
-          {decided && (
-            <button className="small" onClick={() => onStatus('proposed')}>
-              Reopen
-            </button>
-          )}
-          {r.status !== 'rejected' && (
-            <button className="small" onClick={() => onStatus('rejected')}>
-              Reject
-            </button>
-          )}
-          {r.status !== 'confirmed' && (
-            <button className={`small${decided ? '' : ' primary'}`} onClick={() => onStatus('confirmed')}>
-              Confirm
-            </button>
+          {link && <CopyLink href={link} />}
+          {!readOnly && (
+            <>
+              <button className="small" onClick={onEdit}>
+                Edit
+              </button>
+              {decided && (
+                <button className="small" onClick={() => onStatus('proposed')}>
+                  Reopen
+                </button>
+              )}
+              {r.status !== 'rejected' && (
+                <button className="small" onClick={() => onStatus('rejected')}>
+                  Reject
+                </button>
+              )}
+              {r.status !== 'confirmed' && (
+                <button className={`small${decided ? '' : ' primary'}`} onClick={() => onStatus('confirmed')}>
+                  Confirm
+                </button>
+              )}
+            </>
           )}
         </div>
       )}
