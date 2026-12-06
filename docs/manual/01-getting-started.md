@@ -67,6 +67,10 @@ leave every other step for later, or press **Skip setup** to go straight to the 
 5. **Documents.** Connect Dropbox or OneDrive if your documents are there
    ([chapter 9](09-sources-and-cloud-storage.md)). For documents on this computer there is nothing to connect.
 
+The welcome ends on **Home**, which lists the four steps to a first answer: connect an AI model, create a project,
+point it at the documents, and ask your first question. The sidebar's **Get started** counts the same four steps
+until they are done.
+
 CiteSeal Cloud is open by invitation, and an invitation comes as an access code. **Ask for an access code** opens a
 sign-up page in your browser; the app itself sends nothing. With an access code, you can create a workspace under
 **Settings › Workspace server**.

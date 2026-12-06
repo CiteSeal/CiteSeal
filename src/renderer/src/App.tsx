@@ -262,10 +262,20 @@ export function App() {
   const project = state.projects.find((p) => p.id === projectId) ?? null;
   const me = currentMember(state.workspace);
   const canCreate = me?.role !== 'viewer';
+  // The same four steps Home lists: a model, a project, its documents, and a first question asked. Whether a question
+  // was asked is what Home last found (Setup.tsx keeps it per workspace).
+  const asked = (() => {
+    try {
+      return localStorage.getItem(`citeseal.reviewed.${state.workspace.name}`) === '1';
+    } catch {
+      return false;
+    }
+  })();
   const setupDone = [
     state.settings.modelProfiles.some(usableModel),
     state.projects.length > 0,
     state.projects.some((p) => p.sources.length > 0),
+    asked,
   ].filter(Boolean).length;
 
   const go = (to: Destination) => {
@@ -333,9 +343,9 @@ export function App() {
         <nav className="project-list top">
           <button className={`nav-item one-line${project ? '' : ' active'}`} onClick={() => setProjectId(null)}>
             <span className="nav-title">
-              <Icon name="home" /> {setupDone < 3 ? 'Get started' : 'Home'}
+              <Icon name="home" /> {setupDone < 4 ? 'Get started' : 'Home'}
             </span>
-            {setupDone < 3 && <span className="nav-count">{setupDone}/3</span>}
+            {setupDone < 4 && <span className="nav-count">{setupDone}/4</span>}
           </button>
         </nav>
         <div className="sidebar-heading">

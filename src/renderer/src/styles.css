@@ -5166,6 +5166,27 @@ button.doc-link:hover {
   gap: 12px;
   padding-top: 6px;
 }
+/* On a step longer than the window (the list of AI providers), Back and Continue stay in reach at the bottom. */
+.welcome-body > .welcome-foot {
+  position: sticky;
+  /* Held to the window's edge, past the welcome's own bottom padding. */
+  bottom: -48px;
+  z-index: 1;
+  padding: 12px 0 18px;
+  background: linear-gradient(to bottom, transparent, var(--bg) 12px);
+}
+.welcome-next {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font-size: 13px;
+  color: var(--muted);
+}
+.welcome-next strong {
+  color: var(--text);
+  font-weight: 600;
+}
 .cloud-note {
   display: flex;
   align-items: center;

@@ -133,7 +133,8 @@ export function Welcome({ ctx, invite }: { ctx: Ctx; invite?: string }) {
             </h1>
             <p className="lede">
               An AI assistant reads your documents and puts nothing on record unless it can quote the page, word for
-              word. First, who is doing the reviewing?
+              word. Setting it up takes five short steps; only your name is needed now, and the rest can wait. First,
+              who is doing the reviewing?
             </p>
             <Field label="Your name" hint="Written next to everything you do in the audit log.">
               <input value={name} onChange={(e) => setName(e.target.value)} autoFocus autoComplete="name" />
@@ -206,10 +207,7 @@ export function Welcome({ ctx, invite }: { ctx: Ctx; invite?: string }) {
             }}
           >
             <h1 className="display">What do you review, {name.trim().split(/\s+/)[0]}?</h1>
-            <p className="lede">
-              So the assistant reviews the way your field does: what it looks at first, what it counts as significant,
-              and what it leaves aside. You can change this under Settings › Your profile.
-            </p>
+            <p className="lede">Choose the closest. You can change it later under Settings › Your profile.</p>
             <ReviewerForm value={reviewer} onChange={setReviewer} />
             <div className="welcome-foot">
               <button type="button" onClick={() => setStep(0)}>
@@ -290,8 +288,8 @@ export function Welcome({ ctx, invite }: { ctx: Ctx; invite?: string }) {
                   </div>
                 </details>
                 <span className="hint">
-                  No invite yet? Carry on working on this computer. You can join later, or create a workspace on
-                  CiteSeal Cloud, under Settings › Workspace server.
+                  No invite yet? Continue on this computer. You can join a workspace later under Settings › Workspace
+                  server.
                 </span>
               </div>
             )}
@@ -301,9 +299,8 @@ export function Welcome({ ctx, invite }: { ctx: Ctx; invite?: string }) {
               <div>
                 <strong>CiteSeal Cloud is open by invitation.</strong>
                 <p>
-                  A team workspace that we run, so nobody on your team has to look after a server. Same encryption: we
-                  could not read your projects either. With an access code you can create one under Settings › Workspace
-                  server; if you were sent a link, paste it above.
+                  A team workspace that we run, so nobody on your team has to look after a server. It cannot read your
+                  projects either. With an access code, create one under Settings › Workspace server.
                 </p>
               </div>
               {asked ? (
@@ -361,6 +358,11 @@ export function Welcome({ ctx, invite }: { ctx: Ctx; invite?: string }) {
               </div>
             )}
             <CloudSetup ctx={ctx} />
+            <p className="welcome-next">
+              <strong>Next, on Home:</strong> create a project, point it at your documents and ask your first question.
+              The assistant answers with quotes it has checked against the page, and each finding waits for you to
+              confirm it.
+            </p>
             <div className="welcome-foot">
               <button onClick={() => setStep(workspaceModel ? 2 : 3)}>Back</button>
               <button className="primary" onClick={finish}>
