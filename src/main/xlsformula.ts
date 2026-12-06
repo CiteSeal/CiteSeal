@@ -1,3 +1,5 @@
+import { columnName } from './util';
+
 /**
  * The text of a formula in an Excel 97–2003 workbook (.xls), as Excel writes it: "=SUM(C2:C13)", "='Bank 2023'!B4*2",
  * "=[Book2.xls]Rates!$A$1". The file keeps a formula compiled, as a list of tokens ("parsed things", Ptgs) in reverse
@@ -236,18 +238,6 @@ export interface FormulaPlace {
 }
 
 // ---------- Writing references ----------
-
-/** A column's letters: 0 is A, 255 is IV. */
-const columnName = (index: number): string => {
-  let n = index + 1;
-  let out = '';
-  while (n > 0) {
-    const r = (n - 1) % 26;
-    out = String.fromCharCode(65 + r) + out;
-    n = Math.floor((n - 1) / 26);
-  }
-  return out;
-};
 
 /**
  * Whether Excel writes a sheet's or a book's name as it is in a reference, or in single quotes: plainly when it is a

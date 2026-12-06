@@ -350,6 +350,14 @@ function walk(headers: [string, string][], body: string, into: Collected, depth 
   });
 }
 
+/**
+ * The internet headers Outlook kept for a message, read as a message of their own: the addresses and Date as sent.
+ * They are cut at the first blank line and closed with one, so a body stored after them is not read as part of them.
+ */
+export function parseTransportHeaders(transport: string): ParsedEmail {
+  return parseEmail(Buffer.from(`${transport.replace(/\r?\n\r?\n[^]*$/, '')}\r\n\r\n`, 'utf8'));
+}
+
 /** A message from its bytes, or from its bytes already read as Latin-1 text (a message of a mailbox). */
 export function parseEmail(message: Buffer | string): ParsedEmail {
   // Read as Latin-1 so every byte survives; each part is decoded from its own character set.

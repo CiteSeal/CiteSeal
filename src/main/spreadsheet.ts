@@ -1,6 +1,6 @@
 import path from 'node:path';
 import JSZip from 'jszip';
-import { columnName } from './xlsx';
+import { columnName } from './util';
 import { normalizeForMatch } from './extract';
 import { compoundStreams, isCompoundFile, type OfficeFile } from './cfb';
 import { PasswordProtected } from './offcrypto';

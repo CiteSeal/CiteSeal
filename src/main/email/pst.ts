@@ -7,7 +7,7 @@ import { IN_MEMORY_LIMIT, sizeText } from '../connectors/types';
 import { UnsupportedDocument } from '../extract';
 import { errorText } from '../../shared/text';
 import { attachmentSize } from './read';
-import { addressText, type EmailAddress, htmlToText, parseEmail } from './mime';
+import { addressText, type EmailAddress, htmlToText, parseTransportHeaders } from './mime';
 
 /**
  * Outlook data files (.pst, and the offline copy of a mailbox, .ost) read as one mailbox: one document whose text has
@@ -434,9 +434,7 @@ export function firstDate(dateText: string | undefined): string | undefined {
 /** The people on an item: its sender, and its recipients by kind, from the headers it arrived with where it kept them. */
 function partiesOf(item: PSTMessage) {
   const transport = tryRead(() => item.transportMessageHeaders) ?? '';
-  const sent = transport.trim()
-    ? parseEmail(Buffer.from(`${transport.replace(/\r?\n\r?\n[^]*$/, '')}\r\n\r\n`, 'utf8'))
-    : null;
+  const sent = transport.trim() ? parseTransportHeaders(transport) : null;
   const recipients: { type: number; address: EmailAddress }[] = [];
   const count = tryRead(() => item.numberOfRecipients) ?? 0;
   for (let i = 0; i < count; i++) {

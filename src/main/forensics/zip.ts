@@ -1,6 +1,7 @@
 import zlib from 'node:zlib';
 import { IN_MEMORY_LIMIT } from '../connectors/types';
 import { errorText } from '../../shared/text';
+import { sizeText as formatSize } from '../util';
 
 /**
  * ZIP archives read as documents: what an archive holds, read from its central directory, and each file in it unpacked
@@ -229,16 +230,7 @@ export function entryName(path: string, fallback = 'file'): string {
   return parts.join('/').slice(-240) || fallback;
 }
 
-/** A size in words: "812 bytes", "14 KB", "2.3 MB". */
-export function sizeText(n: number): string {
-  return n < 1024
-    ? `${n} bytes`
-    : n < 1024 * 1024
-      ? `${Math.round(n / 1024)} KB`
-      : n < 1024 * 1024 * 1024
-        ? `${(n / 1024 / 1024).toFixed(1)} MB`
-        : `${(n / 1024 / 1024 / 1024).toFixed(1)} GB`;
-}
+const sizeText = (n: number) => formatSize(n, 'listing');
 
 const count = (n: number, one: string, many: string) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
 

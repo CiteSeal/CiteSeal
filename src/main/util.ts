@@ -151,3 +151,41 @@ export function readJson<T>(file: string, fallback: T): T {
 export function truncate(text: string, max: number): string {
   return text.length <= max ? text : `${text.slice(0, max)}… [${text.length - max} more chars]`;
 }
+
+/** A column's letters in a spreadsheet: 0 is A, 25 is Z, 26 is AA. */
+export function columnName(index: number): string {
+  let n = index + 1;
+  let out = '';
+  while (n > 0) {
+    const r = (n - 1) % 26;
+    out = String.fromCharCode(65 + r) + out;
+    n = Math.floor((n - 1) / 26);
+  }
+  return out;
+}
+
+/**
+ * A number of bytes as a person reads it. The default "limit" style trims a decimal only when there is one ("200 MB",
+ * "1.5 GB"), which suits the acquisition limits. The "listing" style is the fixed shape of an archive or attachment
+ * listing ("812 bytes", "14 KB" whole, "2.3 MB" with a decimal); it is kept apart because those lines are written into
+ * text that is read, and hashed, as it stands.
+ */
+export function sizeText(bytes: number, style: 'limit' | 'listing' = 'limit'): string {
+  if (style === 'listing') {
+    return bytes < 1024
+      ? `${bytes} bytes`
+      : bytes < 1024 * 1024
+        ? `${Math.round(bytes / 1024)} KB`
+        : bytes < 1024 * 1024 * 1024
+          ? `${(bytes / 1024 / 1024).toFixed(1)} MB`
+          : `${(bytes / 1024 / 1024 / 1024).toFixed(1)} GB`;
+  }
+  const units = ['bytes', 'KB', 'MB', 'GB', 'TB'];
+  let n = bytes;
+  let u = 0;
+  while (n >= 1024 && u < units.length - 1) {
+    n /= 1024;
+    u += 1;
+  }
+  return `${u === 0 ? n : Number(n.toFixed(1))} ${units[u]}`;
+}

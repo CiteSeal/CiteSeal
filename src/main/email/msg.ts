@@ -4,7 +4,7 @@ import {
   type EmailAttachment,
   htmlToText,
   parseAddresses,
-  parseEmail,
+  parseTransportHeaders,
   type ParsedEmail,
 } from './mime';
 
@@ -71,9 +71,7 @@ export function parseMsg(bytes: Buffer): ParsedEmail {
 
   // The internet headers it arrived with, if Outlook kept them: the addresses and Date as sent.
   const transport = msg.text(0x007d);
-  const sent = transport
-    ? parseEmail(Buffer.from(`${transport.replace(/\r?\n\r?\n[^]*$/, '')}\r\n\r\n`, 'utf8'))
-    : null;
+  const sent = transport ? parseTransportHeaders(transport) : null;
 
   const recipients: { type: number; address: EmailAddress }[] = folders(streams, '__recip_version1.0_').map((f) => {
     const r = properties(streams, f, 8);

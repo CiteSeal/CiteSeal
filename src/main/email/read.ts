@@ -2,6 +2,7 @@ import { isCompoundFile } from '../cfb';
 import { splitSections } from '../extract';
 import { addressText, type EmailAddress, parseEmail, type ParsedEmail } from './mime';
 import { parseMsg } from './msg';
+import { sizeText } from '../util';
 
 /**
  * Email files read as text the assistant can quote and the app can check: each message as its headers (From, To, Cc,
@@ -58,7 +59,7 @@ export function emailMessages(bytes: Buffer, ext: string): ParsedEmail[] {
 
 /** An attachment's size as the Attachments line gives it: "812 bytes", "34 KB", "2.1 MB". */
 export const attachmentSize = (n: number) =>
-  n < 1024 ? `${n} bytes` : n < 1024 * 1024 ? `${Math.round(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`;
+  n < 1024 * 1024 * 1024 ? sizeText(n, 'listing') : `${(n / 1024 / 1024).toFixed(1)} MB`;
 const list = (a: EmailAddress[]) => a.map(addressText).join(', ');
 
 /** A message as text: its headers, a blank line, then its body. */

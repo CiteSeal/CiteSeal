@@ -1,4 +1,4 @@
-import { columnName } from './xlsx';
+import { columnName } from './util';
 import {
   cellNumber,
   formatKind,

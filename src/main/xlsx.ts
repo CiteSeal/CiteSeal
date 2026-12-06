@@ -1,4 +1,8 @@
 import JSZip from 'jszip';
+import { columnName } from './util';
+
+/** Re-exported for the callers that already take it from here. */
+export { columnName };
 
 /**
  * A plain Excel workbook (.xlsx): sheets of text, numbers, dates and formulas, a bold first row kept in view while
@@ -24,18 +28,6 @@ const esc = (text: string) =>
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
-
-/** A column's letters: 0 is A, 25 is Z, 26 is AA. */
-export function columnName(index: number): string {
-  let n = index + 1;
-  let out = '';
-  while (n > 0) {
-    const r = (n - 1) % 26;
-    out = String.fromCharCode(65 + r) + out;
-    n = Math.floor((n - 1) / 26);
-  }
-  return out;
-}
 
 /** Excel's own limit on a cell's text. */
 const MAX_CELL = 32767;

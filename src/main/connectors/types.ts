@@ -1,5 +1,9 @@
 import { createHash } from 'node:crypto';
+import { sizeText } from '../util';
 import type { CloudEntry, CloudPage, CloudProvider, SourceAnchor, SourceProvider } from '../../shared/types';
+
+/** Re-exported for the callers that already take it from here. */
+export { sizeText };
 
 export type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
 
@@ -209,18 +213,6 @@ export function acquisitionRoute(
   const dot = name.lastIndexOf('.');
   const ext = dot > 0 ? name.slice(dot).toLowerCase() : '';
   return limits.largeKinds.has(ext) && bytes <= limits.large ? 'stream' : 'refuse';
-}
-
-/** A number of bytes as a person reads it: "200 MB", "50 GB", "1.5 GB" (1024-based, as the limits are set). */
-export function sizeText(bytes: number): string {
-  const units = ['bytes', 'KB', 'MB', 'GB', 'TB'];
-  let n = bytes;
-  let u = 0;
-  while (n >= 1024 && u < units.length - 1) {
-    n /= 1024;
-    u += 1;
-  }
-  return `${u === 0 ? n : Number(n.toFixed(1))} ${units[u]}`;
 }
 
 /** Why a file `acquisitionRoute` refuses is not acquired, in words a person can act on. */

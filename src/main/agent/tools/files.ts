@@ -7,7 +7,8 @@ import { linkFiles, noteFile } from '../../fileindex';
 import { allLinks, notesByKey } from '../../mentionLinks';
 import { textCopiesIn, textCopyLink } from '../../textCopies';
 import { sheetCells } from '../../spreadsheet';
-import { type Cell, columnName, dateSerial, type Sheet, xlsxBytes } from '../../xlsx';
+import { columnName } from '../../util';
+import { type Cell, dateSerial, type Sheet, xlsxBytes } from '../../xlsx';
 import { pageOf, whoOf } from './define';
 import { type AgentTool, defineTool, type ToolKit } from './define';
 
