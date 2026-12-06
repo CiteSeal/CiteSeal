@@ -75,13 +75,16 @@ const queueContext = (projectId: string, chatId: string, id: string) => `chat-qu
 const headContext = (projectId: string, chatId: string) => `chat-head|${projectId}|${chatId}`;
 const bodyContext = (projectId: string, chatId: string) => `chat-body|${projectId}|${chatId}`;
 
+/** What servers from before refusals carried a code said when a session key had been replaced. For those servers only: matching it is the fallback, `stale_key` is the code. */
+const LEGACY_STALE_KEY_MESSAGE = 'Settings come with a new key only';
+
 /** The server refused the request because the session key it was made with has been replaced. */
 const isStaleEpoch = (err: unknown) =>
   err instanceof SyncHttpError &&
   (err.code === 'stale_key' ||
     err.status === 409 ||
     // Servers from before refusals carried a code said it in these words.
-    (err.status === 400 && err.message.includes('Settings come with a new key only')));
+    (err.status === 400 && err.message.includes(LEGACY_STALE_KEY_MESSAGE)));
 
 export function createSharedChats(deps: {
   sync: SyncClient;

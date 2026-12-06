@@ -30,6 +30,17 @@ import { csv, fileNameBase, newId, now, saveChosenFile, sha256Hex } from '../uti
 import { xlsxBytes } from '../xlsx';
 import { clientInfo, type ApiContext } from './context';
 
+/** Mailbox summaries kept in memory; all dropped past this, since each is made again from the stored mailbox. */
+const SUMMARY_CACHE_MAX = 200;
+/** Page pictures kept in memory, dropped all at once past this. */
+const PICTURE_CACHE_MAX = 5000;
+/** Documents whose hold is remembered, dropped all at once past this. */
+const HOLDING_CACHE_MAX = 200;
+/** The largest captured video frame kept: a still is far smaller, and a larger one is a mistake. */
+const FRAME_GRAB_MAX_BYTES = 12 * 1024 * 1024;
+/** The most marks a person can draw on one captured frame. */
+const FRAME_NOTES_MAX = 60;
+
 /** One of a page's tables, by its place in the list; throws when there is none there. */
 function tableOf(tables: PageTable[], index: number): PageTable {
   const table = tables[index];
@@ -103,7 +114,7 @@ export function documentMethods(
         if (name) people.add(name);
       }
     const summary = { messages, rebuilt, people: [...people].slice(0, 4), peopleCount: people.size };
-    if (summaries.size >= 200) summaries.clear();
+    if (summaries.size >= SUMMARY_CACHE_MAX) summaries.clear();
     summaries.set(key, summary);
     return summary;
   };
@@ -123,7 +134,7 @@ export function documentMethods(
     } catch {
       return null;
     }
-    if (pictures.size >= 5000) pictures.clear();
+    if (pictures.size >= PICTURE_CACHE_MAX) pictures.clear();
     pictures.set(key, found);
     return found;
   };
@@ -181,7 +192,7 @@ export function documentMethods(
   const holding = new Map<string, number | null>();
   const holdsOf = (sha256: string, text: Parameters<typeof holdsDocuments>[0]): number | undefined => {
     if (!holding.has(sha256)) {
-      if (holding.size > 200) holding.clear();
+      if (holding.size > HOLDING_CACHE_MAX) holding.clear();
       holding.set(sha256, holdsDocuments(text) ?? null);
     }
     return holding.get(sha256) ?? undefined;
@@ -713,7 +724,7 @@ export function documentMethods(
         throw new Error('That is not a moment in the video.');
       const bytes = Buffer.from(input.jpeg, 'base64');
       if (detectType(bytes) !== 'jpeg') throw new Error('The captured frame is not a picture the app can keep.');
-      if (bytes.length > 12 * 1024 * 1024) throw new Error('The captured frame is too large to keep.');
+      if (bytes.length > FRAME_GRAB_MAX_BYTES) throw new Error('The captured frame is too large to keep.');
       const frame = evidence.addFrame(video, bytes, input.atSeconds, member.id);
       const existing = db.frameGrabs.find((g) => g.projectId === projectId && g.frameEvidenceId === frame.id);
       if (existing) return existing;
@@ -754,7 +765,7 @@ export function documentMethods(
       if (!grab) throw new Error('That captured frame no longer exists.');
       if (input.comment !== undefined) grab.comment = input.comment.trim().slice(0, 8000);
       if (input.notes !== undefined) {
-        grab.notes = input.notes.slice(0, 60).map((n) => ({
+        grab.notes = input.notes.slice(0, FRAME_NOTES_MAX).map((n) => ({
           id: n.id || newId('fn'),
           text: String(n.text ?? '')
             .trim()

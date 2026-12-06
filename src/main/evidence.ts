@@ -291,6 +291,34 @@ export function inFolderOf(filePath: string, root: CloudEntry | null): string | 
 /** How many pages earlier versions of the app read by text recognition, at most. */
 const OLD_OCR_LIMIT = 300;
 
+/** Parsed text files held in memory at once; past this the oldest is dropped, so a long session does not hold every document it read. */
+const PARSED_TEXT_CACHE_MAX = 8;
+/** Dismissal views held in memory; past this all are dropped, since each is cheap to make again from the kept text. */
+const DISMISSED_VIEWS_MAX = 400;
+/** Page layouts held for tables a person dismissed; few, since each holds the words of every page of a document. */
+const DISMISSED_LAYOUTS_MAX = 4;
+/** Slack after a grace period ends, so the release runs after the last hold has expired, not as it does. */
+const GRACE_SLACK_MS = 50;
+
+/**
+ * The words written into a text version's file, frozen. That file's SHA-256 is stored with the document and checked
+ * each time it is read, and a text version made again must come out byte for byte the same as the one on record. So
+ * these strings are part of a hashed format: do not edit them, fix a typo in them, or translate them. A change of
+ * wording is a new version of the format (a `_V2` beside this, chosen by what the record says), never an edit.
+ * tests/evidence.test.ts pins the bytes and their hash.
+ */
+const TEXT_VERSION_FORMAT_V1 = {
+  header: (name: string, sha256: string, engine: string) =>
+    `Plain-text version of "${name}"\nMade from the file with SHA-256 ${sha256}\nRecogniser: ${engine}\n` +
+    'OCR can misread characters. Check anything that matters against the original.',
+  where: (unit: string, n: number) => `${unit} ${n}`,
+  whereTimed: (unit: string, n: number, seconds: number) => `${unit} ${n} at ${seconds.toFixed(1)} seconds`,
+  howOcr: (confidence: number) => `read by OCR, confidence ${confidence}%`,
+  howFile: 'text taken from the file',
+  setAside: (unit: string, n: number, reasons: string[], text: string) =>
+    `\n\n--- ${unit} ${n}: ${ASIDE_LABEL} (${reasons.join('; ')}) ---\n${text}`,
+} as const;
+
 /**
  * Content-addressed evidence store. Every document the agent reads is first
  * acquired here: stat'ed, downloaded, hashed, checked against the provider's
@@ -497,7 +525,7 @@ export class EvidenceStore {
       // Closed on every screen: kept only for the grace, which ends the short hold for opening it as well.
       if (!open && h.open === 0) {
         h.until = Date.now() + this.graceMs;
-        setTimeout(() => this.afterGrace?.(), this.graceMs + 50).unref?.();
+        setTimeout(() => this.afterGrace?.(), this.graceMs + GRACE_SLACK_MS).unref?.();
       }
       this.held.set(sha, h);
     }
@@ -1595,24 +1623,17 @@ export class EvidenceStore {
    * nothing set aside is written exactly as it always was.
    */
   private textVersionBytes(rec: EvidenceRecord, text: ExtractedText): Buffer {
+    const F = TEXT_VERSION_FORMAT_V1;
     const body = text.pages
       .map((page, i) => {
-        const where = text.times
-          ? `${text.unit} ${i + 1} at ${text.times[i].toFixed(1)} seconds`
-          : `${text.unit} ${i + 1}`;
-        const how =
-          text.ocr![i + 1] !== undefined ? `read by OCR, confidence ${text.ocr![i + 1]}%` : 'text taken from the file';
+        const where = text.times ? F.whereTimed(text.unit, i + 1, text.times[i]) : F.where(text.unit, i + 1);
+        const how = text.ocr![i + 1] !== undefined ? F.howOcr(text.ocr![i + 1]) : F.howFile;
         const aside = text.own?.[i + 1];
-        const setAside = aside
-          ? `\n\n--- ${text.unit} ${i + 1}: ${ASIDE_LABEL} (${aside.reasons.join('; ')}) ---\n${aside.text}`
-          : '';
+        const setAside = aside ? F.setAside(text.unit, i + 1, aside.reasons, aside.text) : '';
         return `--- ${where} (${how}) ---\n${page}${setAside}`;
       })
       .join('\n\n');
-    return Buffer.from(
-      `Plain-text version of "${rec.name}"\nMade from the file with SHA-256 ${rec.sha256}\nRecogniser: ${this.ocrEngine}\n` +
-        `OCR can misread characters. Check anything that matters against the original.\n\n${body}\n`,
-    );
+    return Buffer.from(F.header(rec.name, rec.sha256, this.ocrEngine) + `\n\n${body}\n`);
   }
 
   /**
@@ -1900,7 +1921,7 @@ export class EvidenceStore {
     const value = readJson<CachedText | null>(file, null);
     this.parsedText.delete(file);
     this.parsedText.set(file, { ino: stat.ino, mtimeMs: stat.mtimeMs, size: stat.size, value });
-    if (this.parsedText.size > 8) this.parsedText.delete(this.parsedText.keys().next().value!);
+    if (this.parsedText.size > PARSED_TEXT_CACHE_MAX) this.parsedText.delete(this.parsedText.keys().next().value!);
     return value;
   }
 
@@ -2398,7 +2419,7 @@ export class EvidenceStore {
         }),
       };
     }
-    if (this.dismissedViews.size > 400) this.dismissedViews.clear();
+    if (this.dismissedViews.size > DISMISSED_VIEWS_MAX) this.dismissedViews.clear();
     this.dismissedViews.set(key, view);
     return view;
   }
@@ -2417,7 +2438,7 @@ export class EvidenceStore {
         .sort((a, b) => a - b);
       const tagged = tagPages(read.map((n) => this.keptWords(from, n) ?? []));
       layouts = new Map(read.map((n, i) => [n, tagged[i]]));
-      if (this.dismissedLayouts.size > 4) this.dismissedLayouts.clear();
+      if (this.dismissedLayouts.size > DISMISSED_LAYOUTS_MAX) this.dismissedLayouts.clear();
       this.dismissedLayouts.set(key, layouts);
     }
     const shift = rootBase ? offset : 0;

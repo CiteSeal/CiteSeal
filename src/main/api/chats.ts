@@ -41,6 +41,10 @@ import { clientInfo, tokenKey, type ApiContext } from './context';
 
 /** The longest name a session can be given. */
 const MAX_TITLE = 120;
+/** How often watched shared sessions are looked at when the server's notices may have been missed. */
+const SHARED_POLL_MS = 10_000;
+/** While notices are arriving, only every this many looks is made: a net under a missed notice, once a minute. */
+const NOTICE_BACKSTOP_EVERY = 6;
 
 /** What a shared session's turn runs with, in place of this computer's own copy and settings. */
 interface SharedTurn {
@@ -605,9 +609,10 @@ export function chatMethods(
       let turn = 0;
       poll = setInterval(() => {
         turn += 1;
-        if (share.noticesConnected() && turn % 6 !== 0) return;
+        // While notices arrive, only every sixth look (once a minute) is made.
+        if (share.noticesConnected() && turn % NOTICE_BACKSTOP_EVERY !== 0) return;
         for (const [id, w] of watched) void checkShared(id, w.projectId);
-      }, 10_000);
+      }, SHARED_POLL_MS);
       poll.unref?.();
     }
   };

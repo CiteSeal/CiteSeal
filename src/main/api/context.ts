@@ -58,6 +58,11 @@ import { createBatchJobs } from './batchJobs';
 import { createSpeechJobs } from './speechJobs';
 import { documentPasswords } from '../passwords';
 
+/** Once the app is up, the meaning index is looked at after this wait, so start-up is not slowed by it. */
+const MEANING_FIRST_KICK_MS = 20_000;
+/** And then this often, for documents read on a teammate's computer that arrive in the log. */
+const MEANING_KICK_EVERY_MS = 15 * 60_000;
+
 /** State several parts of the API read and change; kept on one object so every reader sees the latest value. */
 export interface ApiState {
   /** How the connection to the workspace server stands, as Settings and the sidebar show it. */
@@ -705,8 +710,8 @@ export function createContext(rawDeps: ApiDeps): ApiContext {
       meaning.kick();
   };
   // At the start, once the app is up, and now and then: documents read on a teammate's computer arrive in the log.
-  setTimeout(() => meaning.kick(), 20_000).unref?.();
-  setInterval(() => meaning.kick(), 15 * 60_000).unref?.();
+  setTimeout(() => meaning.kick(), MEANING_FIRST_KICK_MS).unref?.();
+  setInterval(() => meaning.kick(), MEANING_KICK_EVERY_MS).unref?.();
 
   const search = createSearch({
     dataDir: store.dataDir,

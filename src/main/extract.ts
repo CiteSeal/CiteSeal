@@ -11,6 +11,7 @@ import { readPage } from './forensics/readpage';
 import { suspectTextLayer } from './forensics/textlayer';
 import { LOW_OCR_CONFIDENCE, errorText } from '../shared/text';
 import type { PageTable, ScanWord } from '../shared/types';
+import type { SkipKind } from './skipReason';
 import { openProtected, PasswordProtected } from './offcrypto';
 import { compoundStreams, isCompoundFile, type OfficeFile } from './cfb';
 import { chatSections, recognizeChat } from '../shared/whatsapp';
@@ -224,10 +225,13 @@ export function onWhite(rgba: Uint8Array): Uint8Array {
 export class UnsupportedDocument extends Error {
   /** The document is protected with a password to open: nothing in it can be read until that password is given. */
   readonly password: boolean;
+  /** Why it has no text, when that is a reason the app acts on; the message is only for a person to read. */
+  readonly kind: SkipKind | undefined;
 
-  constructor(message: string, options?: { cause?: unknown; password?: boolean }) {
+  constructor(message: string, options?: { cause?: unknown; password?: boolean; kind?: SkipKind }) {
     super(message, options);
     this.password = options?.password === true;
+    this.kind = options?.kind;
   }
 }
 
@@ -611,6 +615,7 @@ export async function extractPages(bytes: Buffer, fileName: string, options: Ext
   throw new UnsupportedDocument(
     `Text extraction is not supported for "${ext || 'files without an extension'}". ` +
       'Supported: PDF (including scans), Word (DOCX, DOC), PowerPoint (PPTX, PPT), Excel and OpenDocument workbooks (XLSX, XLS, ODS), email (EML, MSG, MBOX), ZIP archives, images, videos, and any plain-text file such as source code, scripts and logs. The file was still acquired and hashed; inspect_metadata still works on it.',
+    { kind: 'unsupported-type' },
   );
 }
 

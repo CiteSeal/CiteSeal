@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { EvidenceRecord } from '../shared/types';
 import type { ExtractedText } from './extract';
+import { legacySkipKind, type SkipKind } from './skipReason';
 
 /**
  * The words of every document the app has read, kept in the app's database for full-text search (SQLite FTS5).
@@ -31,6 +32,8 @@ export interface IndexedFile {
   pages: number;
   /** Why it has no text: an unsupported type, too large, could not be opened. */
   skipped?: string;
+  /** The reason it has no text, as a code the app acts on; `skipped` is only the words shown. */
+  skipKind?: SkipKind;
   /** No longer in the project's folders: its text is dropped, and it is not taken back from the record. */
   gone?: boolean;
   indexedAt: string;
@@ -82,10 +85,13 @@ export function createFullText(db: DatabaseSync) {
     CREATE VIRTUAL TABLE IF NOT EXISTS text_page USING fts5(
       body, project_id UNINDEXED, file_key UNINDEXED, page UNINDEXED, tokenize = 'unicode61 remove_diacritics 2');
   `);
+  // A database made before reasons had codes lacks the column: those rows are read by their wording (legacySkipKind).
+  if (!(db.prepare('PRAGMA table_info(text_file)').all() as { name: string }[]).some((c) => c.name === 'skip_kind'))
+    db.exec('ALTER TABLE text_file ADD COLUMN skip_kind TEXT');
   const getFile = db.prepare('SELECT * FROM text_file WHERE project_id = ? AND file_key = ?');
   const putFile = db.prepare(
-    `INSERT OR REPLACE INTO text_file (project_id, file_key, source_id, name, path, version, evidence_id, unit, ocr, pages, skipped, indexed_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT OR REPLACE INTO text_file (project_id, file_key, source_id, name, path, version, evidence_id, unit, ocr, pages, skipped, indexed_at, skip_kind)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
   const deletePages = db.prepare('DELETE FROM text_page WHERE project_id = ? AND file_key = ?');
   const putPage = db.prepare('INSERT INTO text_page (body, project_id, file_key, page) VALUES (?, ?, ?, ?)');
@@ -105,6 +111,7 @@ export function createFullText(db: DatabaseSync) {
     ocr: string | null;
     pages: number;
     skipped: string | null;
+    skip_kind: string | null;
     indexed_at: string;
     gone: number;
   };
@@ -118,6 +125,10 @@ export function createFullText(db: DatabaseSync) {
       if (had && had.pages > 0) deletePages.run(projectId, fileKey);
     },
   };
+  const skipKindOf = (r: FileRow): { skipKind?: SkipKind } => {
+    const kind = (r.skip_kind as SkipKind | null) ?? legacySkipKind(r.skipped);
+    return kind ? { skipKind: kind } : {};
+  };
   const fromRow = (r: FileRow): IndexedFile => ({
     projectId: r.project_id,
     fileKey: r.file_key,
@@ -130,6 +141,7 @@ export function createFullText(db: DatabaseSync) {
     ...(r.ocr ? { ocr: JSON.parse(r.ocr) as number[] } : {}),
     pages: r.pages,
     ...(r.skipped ? { skipped: r.skipped } : {}),
+    ...skipKindOf(r),
     ...(r.gone ? { gone: true } : {}),
     indexedAt: r.indexed_at,
   });
@@ -199,6 +211,7 @@ export function createFullText(db: DatabaseSync) {
           text.pages.length,
           null,
           at,
+          null,
         );
       });
       this.onPut?.(rec.projectId);
@@ -209,10 +222,25 @@ export function createFullText(db: DatabaseSync) {
       f: { projectId: string; fileKey: string; sourceId: string; name: string; path: string; version: string | null },
       reason: string,
       at: string,
+      kind?: SkipKind,
     ): void {
       inTransaction(() => {
         dropPages.run(f.projectId, f.fileKey);
-        putFile.run(f.projectId, f.fileKey, f.sourceId, f.name, f.path, f.version, null, null, null, 0, reason, at);
+        putFile.run(
+          f.projectId,
+          f.fileKey,
+          f.sourceId,
+          f.name,
+          f.path,
+          f.version,
+          null,
+          null,
+          null,
+          0,
+          reason,
+          at,
+          kind ?? null,
+        );
       });
     },
 

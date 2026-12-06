@@ -7,6 +7,8 @@ import { IMAGE_DROPPED, type ModelProvider, type ModelRequest, type ModelRespons
 type MessageParam = Anthropic.Beta.BetaMessageParam;
 type ContentBlockParam = Anthropic.Beta.BetaContentBlockParam;
 
+/** The most a reply may run to: the largest the models in use allow, so a long answer is not cut short. */
+const MAX_OUTPUT_TOKENS = 64000;
 const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
 /** Models whose safety classifiers can decline a request and that accept server-side fallbacks. */
 const SUPPORTS_FALLBACK = /^claude-(fable-5|mythos-5|opus-5|sonnet-5-5)/;
@@ -102,7 +104,7 @@ export class AnthropicProvider implements ModelProvider {
       const stream = this.client.beta.messages.stream(
         {
           model: profile.model,
-          max_tokens: 64000,
+          max_tokens: MAX_OUTPUT_TOKENS,
           system: req.system,
           messages: toAnthropicMessages(req.turns, native ? profile.id : '', req.images),
           tools: req.tools.map((t) => ({
@@ -187,7 +189,7 @@ export class AnthropicProvider implements ModelProvider {
       level && level !== 'off' && level !== 'minimal' ? level : level === 'minimal' ? 'low' : profile.effort;
     return {
       model: profile.model,
-      max_tokens: 64000,
+      max_tokens: MAX_OUTPUT_TOKENS,
       system: req.system,
       messages: toAnthropicMessages(req.turns, profile.id, req.images),
       tools: req.tools.map((t) => ({

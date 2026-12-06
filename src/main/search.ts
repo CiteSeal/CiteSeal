@@ -19,6 +19,8 @@ import { DERIVED_FOLDER } from './connectors/derived';
 import type { AccessInfo, EvidenceStore } from './evidence';
 import { now } from './util';
 import { fileKey } from './fileindex';
+import { UnsupportedDocument } from './extract';
+import { TOO_LARGE_REASON } from './skipReason';
 import { SHEET_EXT } from './spreadsheet';
 import { isArchiveEntry } from '../shared/parts';
 
@@ -74,6 +76,9 @@ export interface IndexStatus {
 
 /** The most files one reading of a project's folders takes on. */
 const MAX_FILES = 5000;
+/** How much of a page is shown before and after the first match in a snippet: enough to read the sentence it is in. */
+const SNIPPET_BEFORE = 110;
+const SNIPPET_AFTER = 230;
 /** How many files to ask each storage provider for. */
 export const PROVIDER_MATCHES = 50;
 /** A source whose files would have to be downloaded to be read. */
@@ -186,12 +191,10 @@ export function createSearch(deps: {
       const ext = path.extname(entry.name).toLowerCase();
       // An Outlook data file passed over before the app read them (as unsupported, or as too large) is read now.
       const outlookSince =
-        isOutlookDataFile(entry.name) &&
-        (known?.skipped?.startsWith('Text extraction is not supported') === true ||
-          known?.skipped === 'larger than the acquisition limit');
+        isOutlookDataFile(entry.name) && (known?.skipKind === 'unsupported-type' || known?.skipKind === 'too-large');
       const readableSince =
         outlookSince ||
-        (known?.skipped?.startsWith('Text extraction is not supported') === true && READ_SINCE.has(ext)) ||
+        (known?.skipKind === 'unsupported-type' && READ_SINCE.has(ext)) ||
         (known !== null && !known.skipped && known.indexedAt < (READ_AGAIN_IF_BEFORE[ext] ?? ''));
       if (
         known &&
@@ -221,8 +224,8 @@ export function createSearch(deps: {
       // A file too large for memory is read for search only when it is of a kind read from disk (an Outlook data file,
       // streamed into the store and read from there); anything else that large is not acquired at all.
       if (acquisitionRoute(entry.name, entry.size, deps.evidence.limits) === 'refuse') {
-        fullText.putSkipped(base, 'larger than the acquisition limit', now());
-        reading.failed.push({ name: entry.name, path: entry.path, reason: 'larger than the acquisition limit' });
+        fullText.putSkipped(base, TOO_LARGE_REASON, now(), 'too-large');
+        reading.failed.push({ name: entry.name, path: entry.path, reason: TOO_LARGE_REASON });
         continue;
       }
       try {
@@ -243,7 +246,7 @@ export function createSearch(deps: {
         if (deps.evidence.isArchive(rec)) await readArchive(project, rec, access);
       } catch (err) {
         const reason = errorText(err).slice(0, 160);
-        fullText.putSkipped(base, reason, now());
+        fullText.putSkipped(base, reason, now(), err instanceof UnsupportedDocument ? err.kind : undefined);
         reading.failed.push({ name: entry.name, path: entry.path, reason });
       } finally {
         // A downloaded copy is not kept past its reading unless sealed copies are kept.
@@ -289,6 +292,7 @@ export function createSearch(deps: {
           },
           errorText(err).slice(0, 160),
           now(),
+          err instanceof UnsupportedDocument ? err.kind : undefined,
         );
       } finally {
         deps.releaseWhenIdle?.();
@@ -543,10 +547,10 @@ export function createSearch(deps: {
       const doc = perDocument.get(f.evidenceId) ?? { evidenceId: f.evidenceId, name: f.name, path: f.path, pages: 0 };
       doc.pages += 1;
       perDocument.set(f.evidenceId, doc);
-      const from = Math.max(0, first - 110);
+      const from = Math.max(0, first - SNIPPET_BEFORE);
       // Transcripts print a column of line numbers down each page; in a snippet they are only noise.
       const around = text
-        .slice(from, first + 230)
+        .slice(from, first + SNIPPET_AFTER)
         .replace(/(?:\b\d{1,2}\b\s+){6,}/g, ' ')
         .trim();
       hits.push({

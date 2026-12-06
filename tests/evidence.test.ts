@@ -196,6 +196,10 @@ describe('evidence store', () => {
         '--- page 2 (text taken from the file) ---\nA stamp from the file\n\n' +
         '--- page 3 (text taken from the file) ---\n\n',
     );
+    // Pinned for a fixed input: these bytes are hashed and checked on every read, so no wording of them may drift.
+    expect(sha256Hex(Buffer.from(bytes.toString().replace(rec.sha256, '<sha>')))).toBe(
+      '21c3ffdab406b28e2c38d256c31782aae6112508626a9b7d616bce4f0fa1e410',
+    );
   });
 });
 

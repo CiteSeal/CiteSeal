@@ -89,6 +89,23 @@ export function exhibitLabel(stamp: string): string | null {
 
 /** Fewer characters than this, once whitespace is collapsed and digits set aside, makes a page's text "short". */
 const SHORT = 200;
+
+// How sure a part's start is, by the evidence that begins it (see the weighing described above `findParts`).
+/** A stamp or a bookmark: the file says outright where a part begins. */
+const CONF_STRONG = 0.9;
+/** Several pages with the same short text: likely, but a repeated line can be a running header. */
+const CONF_SHORT_REPEAT = 0.75;
+/** Added when more than one kind of strong evidence agrees on a page, up to the cap. */
+const CONF_AGREE_BONUS = 0.07;
+const CONF_AGREE_CAP = 0.98;
+/** A cover page found by its title alone. */
+const CONF_COVER = 0.6;
+/** Weak signs only (a change of scan or page size, a signature block): one, two, or three or more together. */
+const CONF_WEAK_ONE = 0.4;
+const CONF_WEAK_TWO = 0.5;
+const CONF_WEAK_THREE = 0.55;
+/** Pages no evidence reaches, named by their page range. */
+const CONF_RANGE_ONLY = 0.3;
 const EXPORT_MARK = /Comments and findings exported by/i;
 
 /** Whether a page's text is the page CiteSeal appends to an export, which belongs to no document. */
@@ -502,14 +519,15 @@ export function findParts(pages: PartPage[], outline: OutlineEntry[] = []): Prop
     while (to > from && !isIn(to)) to -= 1;
     const b = boundaries.get(from)!;
     const title = b.title ?? pageRange(from + 1, to + 1);
-    const kinds = b.strong.size;
+    const strongCount = b.strong.size;
     let confidence: number;
     if (b.strong.size > 0) {
-      const base = Math.max(...[...b.strong].map((s) => (s === 'short' ? 0.75 : 0.9)));
-      confidence = kinds > 1 ? Math.min(0.98, base + 0.07) : base;
-    } else if (b.title === 'Cover') confidence = 0.6;
-    else if (b.weak.size > 0) confidence = b.weak.size >= 3 ? 0.55 : b.weak.size === 2 ? 0.5 : 0.4;
-    else confidence = 0.3;
+      const base = Math.max(...[...b.strong].map((s) => (s === 'short' ? CONF_SHORT_REPEAT : CONF_STRONG)));
+      confidence = strongCount > 1 ? Math.min(CONF_AGREE_CAP, base + CONF_AGREE_BONUS) : base;
+    } else if (b.title === 'Cover') confidence = CONF_COVER;
+    else if (b.weak.size > 0)
+      confidence = b.weak.size >= 3 ? CONF_WEAK_THREE : b.weak.size === 2 ? CONF_WEAK_TWO : CONF_WEAK_ONE;
+    else confidence = CONF_RANGE_ONLY;
     const reasons = [...b.reasons];
     if (reasons.length === 0)
       reasons.push(
