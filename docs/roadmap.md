@@ -88,8 +88,14 @@ rows and columns named; a long sheet in parts of whole rows; a quotation checked
 recorded with it (`'Bank 2023'!B3:D3`) and shown wherever the quotation is; the document screen draws a sheet as a
 grid the width of the screen, a citation's cells outlined on it. Older Excel .xls (from the compound file, with notes), OpenDocument .ods and comments on cells followed the same
 day, and Word documents, .doc and .docx, with footnotes, headers, comments, and tracked changes and hidden text
-marked. Still open: the text of
-.xls formulas, and everything else in this item.
+marked. **All of an .xls built on December 6, 2026**
+([chapter 14](manual/14-file-types.md#what-else-an-xls-gives)): the text of its formulas as Excel writes them (every
+token of [MS-XLS], 477 built-in functions and the Excel 4.0 macro commands; shared and array formulas and data tables
+at each cell; a formula not read with certainty said so, never guessed), its hyperlinks, data validation, text boxes,
+headers and footers, charts' series, defined names, links to other workbooks, VBA modules named and Excel 4.0 macro
+sheets read; Excel 5.0/95 workbooks in their code page; workbooks Excel encrypted only against changes; a file cut
+short read as far as it goes; time past a day ("[h]:mm") as Excel shows it in every workbook; workbooks read the old
+way read again. Still open: the same lists for .xlsx, and everything else in this item.
 
 Read the file types that are acquired but not read today
 ([chapter 15](manual/15-limits-and-troubleshooting.md#what-the-app-does-not-do)):

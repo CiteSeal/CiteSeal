@@ -61,9 +61,36 @@ function xlsBook(): Buffer {
     rec(0x00fd, Buffer.concat([cell(3, 1, 0), u32(4)])),
     rec(0x0205, Buffer.concat([cell(3, 3, 0), Buffer.from([1, 0])])),
     rec(0x00fd, Buffer.concat([cell(5, 1, 0), u32(5)])),
-    rec(0x0006, Buffer.concat([cell(5, 2, 0), f64(4500.4), u16(0), u32(0), u16(0)])),
-    // A formula whose result is text, which follows in a STRING record.
-    rec(0x0006, Buffer.concat([cell(6, 1, 0), Buffer.from([0, 0, 0, 0, 0, 0, 0xff, 0xff]), u16(0), u32(0), u16(0)])),
+    // =SUM(C2:C3): PtgArea C2:C3 (both relative), then PtgFuncVar SUM of one argument.
+    rec(
+      0x0006,
+      Buffer.concat([
+        cell(5, 2, 0),
+        f64(4500.4),
+        u16(0),
+        u32(0),
+        u16(13),
+        Buffer.from([0x25]),
+        u16(1, 2, 0xc002, 0xc002),
+        Buffer.from([0x42, 1]),
+        u16(4),
+      ]),
+    ),
+    // A formula whose result is text, which follows in a STRING record: =PROPER("CHECKED").
+    rec(
+      0x0006,
+      Buffer.concat([
+        cell(6, 1, 0),
+        Buffer.from([0, 0, 0, 0, 0, 0, 0xff, 0xff]),
+        u16(0),
+        u32(0),
+        u16(13),
+        Buffer.from([0x17, 7, 0]),
+        Buffer.from('CHECKED', 'latin1'),
+        Buffer.from([0x41]),
+        u16(114),
+      ]),
+    ),
     rec(0x0207, xlString('Checked')),
     rec(0x00fd, Buffer.concat([cell(6, 2, 0), u32(6)])),
     // A chart embedded in the sheet: its own BOF … EOF, whose records are not the sheet's cells.
@@ -137,8 +164,8 @@ describe('older Excel workbooks (.xls)', () => {
       '6\t\tChecked\tCafé Zürich',
       '',
       'Formulas:',
-      'C5\t(a formula: its text is not read from .xls files)',
-      'B6\t(a formula: its text is not read from .xls files)',
+      'C5\t=SUM(C2:C3)',
+      'B6\t=PROPER("CHECKED")',
       '',
       'Comments:',
       'B2\tJ. Smith: Paid twice',
@@ -147,6 +174,9 @@ describe('older Excel workbooks (.xls)', () => {
     expect(pages[1]).toContain('1\tDo not send to auditors');
     expect(sheetCells(pages[0], 'Paid twice')).toBe("'Bank 2023'!B2 (comment)");
     expect(sheetCells(pages[0], 'Café Zürich')).toBe("'Bank 2023'!C6");
+    // The formulas' text is not a cell's: a value is found and cited as it was before formulas were read.
+    expect(sheetCells(pages[0], 'Total 4500.4')).toBe("'Bank 2023'!B5:C5");
+    expect(sheetCells(pages[0], '=SUM(C2:C3)')).toBeNull();
   });
 
   it('is read by the text extractor as sheets, and a broken or protected one says why', async () => {

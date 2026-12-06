@@ -240,7 +240,14 @@ interface Positions {
 const at4 = (n: number) => Math.round(n * 1e4) / 1e4;
 
 /** `fromVersion`: taken from a text version on record, which is the document's reading whichever recognizer made it. */
-type CachedText = ExtractedText & { name?: string; v?: number; engine?: string; fromVersion?: boolean };
+type CachedText = ExtractedText & {
+  name?: string;
+  v?: number;
+  engine?: string;
+  fromVersion?: boolean;
+  /** The reader that made it, for kinds of file in `READER`. */
+  reader?: string;
+};
 
 /** The way of reading text in use now; kept text says which way it was read. */
 const TEXT_VERSION = 6;
@@ -258,6 +265,18 @@ const TEXT_READ_SINCE: Record<string, number> = {
   '.eml': 5,
   ...Object.fromEntries([...IMAGE_EXT, ...HEIF_EXT].map((ext) => [ext, 6])),
 };
+
+/**
+ * Kinds of file whose reader has changed in a way that has nothing to do with text recognition, with the reading their
+ * kept text must say it was made by to be taken. Raising TEXT_VERSION instead would also set aside every scan's
+ * recognized words and tables, which are kept under it. "sheets-2" (December 6, 2026): an .xls is read with the text
+ * of its formulas, its hyperlinks, data validation, text boxes, headers and footers, charts, defined names, links and
+ * macros, and its Excel 4.0 macro sheets' cells; every workbook writes time counted past a day ("[h]:mm") as Excel
+ * shows it, and a formula's line breaks as spaces.
+ */
+const READER: Record<string, string> = Object.fromEntries(
+  ['.xls', '.xlsx', '.xlsm', '.ods'].map((ext) => [ext, 'sheets-2']),
+);
 
 /**
  * Content-addressed evidence store. Every document the agent reads is first
@@ -1903,6 +1922,7 @@ export class EvidenceStore {
     const read = cached.ocr !== undefined && Object.keys(cached.ocr).length > 0;
     const current =
       (cached.v ?? 0) >= (TEXT_READ_SINCE[ext] ?? 2) &&
+      (READER[ext] === undefined || cached.reader === READER[ext]) &&
       path.extname(cached.name ?? '').toLowerCase() === ext &&
       (!read || cached.engine === this.ocrEngine || cached.fromVersion === true);
     if (!current && !anyVersion) return null;
@@ -2210,6 +2230,9 @@ export class EvidenceStore {
         ...extracted,
         name: rec.name,
         v: TEXT_VERSION,
+        ...(READER[path.extname(rec.name).toLowerCase()]
+          ? { reader: READER[path.extname(rec.name).toLowerCase()] }
+          : {}),
         ...(extracted.ocr && Object.keys(extracted.ocr).length > 0 ? { engine: this.ocrEngine } : {}),
       }),
     );

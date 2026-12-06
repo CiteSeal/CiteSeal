@@ -116,6 +116,60 @@ describe('evidence store', () => {
     expect(f.store.db.evidence).toEqual([]);
   });
 
+  it('reads a workbook again whose text an earlier reader of workbooks kept, and takes the text it keeps now', async () => {
+    const f = fixture();
+    // An .xls of one sheet whose B1 holds =A1*2: a workbook stream saved on its own, which the reader takes as one.
+    const rec = (type: number, ...parts: number[][]) => {
+      const data = Buffer.from(parts.flat());
+      const head = Buffer.alloc(4);
+      head.writeUInt16LE(type, 0);
+      head.writeUInt16LE(data.length, 2);
+      return Buffer.concat([head, data]);
+    };
+    const u16 = (n: number) => [n & 0xff, n >> 8];
+    const bof = (dt: number) => rec(0x0809, u16(0x0600), u16(dt), Array(12).fill(0));
+    const eof = rec(0x000a);
+    // After the BOF (20 bytes), the BOUNDSHEET (13) and the EOF (4).
+    const sheetAt = 20 + 13 + 4;
+    const book = Buffer.concat([
+      bof(5),
+      rec(0x0085, [sheetAt, 0, 0, 0, 0, 0, 1, 0], [...Buffer.from('S')]),
+      eof,
+      bof(0x10),
+      rec(
+        0x0006,
+        u16(0),
+        u16(1),
+        u16(0),
+        Array(8).fill(0),
+        u16(0),
+        Array(4).fill(0),
+        u16(9),
+        [0x44, 0, 0, 0, 0xc0, 0x1e, 2, 0, 0x05],
+      ),
+      eof,
+    ]);
+    f.drive.put('/Case/ledger.xls', book);
+    const ledger = await f.evidence.acquire({
+      projectId: f.project.id,
+      source: f.source,
+      connector: f.drive,
+      fileRef: '/Case/ledger.xls',
+      actor: 'a',
+    });
+    const now = await f.evidence.text(ledger);
+    expect(now.pages[0]).toContain('B1\t=A1*2');
+    // Kept as the app kept it before it read the text of .xls formulas: no reader named.
+    const file = path.join(f.dir, 'evidence', `${ledger.sha256}.text.json`);
+    const kept = JSON.parse(fs.readFileSync(file, 'utf8'));
+    expect(kept.reader).toBe('sheets-2');
+    fs.writeFileSync(
+      file,
+      JSON.stringify({ ...kept, reader: undefined, pages: ['B1\t(a formula: its text is not read from .xls files)'] }),
+    );
+    expect((await f.evidence.text(ledger)).pages).toEqual(now.pages);
+  });
+
   it('writes a text version byte for byte as the versions already on record were written', async () => {
     const f = fixture();
     f.evidence.ocrEngine = 'test recognizer';

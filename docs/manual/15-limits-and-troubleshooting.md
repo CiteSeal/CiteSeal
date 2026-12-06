@@ -29,9 +29,12 @@
   by its sender, date, subject and opening words; two copies that differ in those are counted apart.
 - **Open a document saved with a password to open without its password.** The app does not guess it. Enter it on
   the document screen, and every document of the project it opens is read from then on (see
-  [chapter 14](14-file-types.md#documents-saved-with-a-password-to-open)). Nor can it read an Excel 5.0/95 file, or
-  the text of an .xls file's formulas (their values are read).
+  [chapter 14](14-file-types.md#documents-saved-with-a-password-to-open)). An Excel 5.0/95 workbook saved with a
+  password to open is not opened even with its password.
 - **Calculate a workbook's formulas.** The value the file last saved is read, with the formula beside it.
+- **Read an Excel 2.x–4.0 workbook, or run or read a workbook's macros.** A workbook from before 1993 is acquired and
+  fingerprinted but not read. A workbook's VBA macros are named but their code is not read, and nothing in a workbook
+  is run (see [chapter 14](14-file-types.md#what-else-an-xls-gives)).
 - **Recognize text in languages other than English.** Text recognition (OCR) handles English only.
 - **Make a provider read what its filter refuses.** Some providers refuse pages for their content (Qwen, Azure OpenAI,
   OpenAI). The app does not reword or slip text past a filter: it leaves the pages out, lists them as not read, and has

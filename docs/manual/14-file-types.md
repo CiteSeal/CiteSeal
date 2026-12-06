@@ -11,7 +11,7 @@ the assistant can read.
 | PowerPoint presentation (.pptx, .ppt, and slide shows: .ppsx, .pps) | Each slide's text, a slide to a unit, in the order of the slide show, with its speaker notes and comments (see [below](#powerpoint-presentations)). | Yes, with the slide |
 | WhatsApp chat export (a .txt file, on its own or in a ZIP) | Each message with its date, time and sender; the files it names open when the project has them (see [below](#whatsapp-chat-exports)). | Yes |
 | ZIP archive (.zip) | The list of the files in it; each file is unpacked as a document of its own and read as what it is (see [below](#zip-archives)). | The list, yes; each file, as a document of its own |
-| Spreadsheet: Excel (.xlsx, .xlsm, .xls) or OpenDocument (.ods) | Each sheet's cells, row by row, with its formulas, comments and what it keeps hidden (see below). | Yes, with the sheet and cells |
+| Spreadsheet: Excel (.xlsx, .xlsm, .xls) or OpenDocument (.ods) | Each sheet's cells, row by row, with its formulas, comments and what it keeps hidden; an .xls also its hyperlinks, data validation, text boxes, headers and footers, charts, defined names, links and macros (see below). | Yes, with the sheet and cells |
 | Scanned PDF, photograph or screenshot of a document (PNG, JPEG, WebP, BMP, GIF, HEIC) | Read by text recognition (OCR) on this computer: the app reads the printed text in the picture or scan. | Yes, labeled "read by OCR" |
 | Photograph of something else | The details stored inside the file (such as its author, dates and the software that made it), and the model can look at it. | No (see below) |
 | Video (MP4, MOV, WebM) | Up to 40 frames spread across the video, no closer than a second apart, with on-screen writing read by OCR; the model can look at frames. What is said is read once you make a speech transcript. | On-screen writing, labeled with frame and time; speech, from its transcript |
@@ -64,6 +64,8 @@ right one and the document is read like any other.
   document is encrypted in a way the app does not read" and names the method. It is still acquired and fingerprinted.
 - A password that only stops a document being changed (Word's "restrict editing", or Excel's protection of a sheet or
   of the workbook's structure) is not a password to open. Such a file is not encrypted and is read like any other.
+  Excel 97–2003 does encrypt an .xls protected only against changes, with a password of its own that every copy of
+  Excel knows; the app opens such a workbook without asking.
 
 Earlier versions of the app could not read a document saved with a password to open at all.
 
@@ -301,18 +303,27 @@ inside three others are listed but not unpacked.
 
 ## Spreadsheets
 
-A workbook (Excel's .xlsx and .xlsm, the older Excel 97–2003 .xls, or OpenDocument's .ods from LibreOffice and
-others) is read sheet by sheet, in the order of its tabs. Each sheet is a unit the assistant cites, like a page of a
-PDF: "sheet 2". A sheet of more than about 20,000 characters is split into parts of whole rows, each numbered as a
-sheet of its own and saying which part it is ("rows 1–850, part 1 of 3").
+A workbook (Excel's .xlsx and .xlsm, the older Excel 97–2003 .xls and Excel 5.0/95 .xls, or OpenDocument's .ods from
+LibreOffice and others) is read sheet by sheet, in the order of its tabs. Each sheet is a unit the assistant cites,
+like a page of a PDF: "sheet 2". A sheet of more than about 20,000 characters is split into parts of whole rows, each
+numbered as a sheet of its own and saying which part it is ("rows 1–850, part 1 of 3").
 
-- **Values as the file stores them.** A number is read without its display format: 4500.1, not $4,500.10. Dates are
-  written out as 2023-03-14 (with the time where there is one). Text is as typed, and a cell's line breaks read as
-  spaces.
+- **Values as the file stores them.** A number is read without its display format: 4500.1, not $4,500.10, and 0.25,
+  not 25%. Dates are written out as 2023-03-14 (with the time where there is one), in whichever date system the
+  workbook uses (Excel for the Mac once counted from 1904). Time counted past a day, formatted as `[h]:mm`, reads as
+  Excel shows it: 30:00, not 06:00. Text is as typed, and a cell's line breaks read as spaces.
 - **Formulas** are listed under each sheet's rows, cell by cell (`C14  =SUM(C2:C13)`), beside the value the file
-  last saved for the cell. The app does not calculate anything again. An .xls file keeps its formulas in a compiled
-  form the app does not turn back into words, so for an .xls the list says which cells hold a formula but not what it
-  is; the value is read as usual.
+  last saved for the cell. The app does not calculate anything again. A formula reads as Excel writes it in English,
+  with commas between arguments, whichever language the workbook was made in: references to other sheets
+  (`'Bank 2023'!B4`) and other workbooks (`[Book2.xls]Rates!$A$1`), defined names, Excel's 477 built-in functions,
+  add-in functions, and the spaces the author typed. In an .xls:
+  - a formula filled down or across is listed at each cell it fills, with that cell's own references;
+  - an array formula is shown in braces at each of its cells (`{=SUM(A2:A9*B2:B9)}`), and a cell of a data table as
+    `{=TABLE(B1,)}`, as Excel shows them;
+  - a formula the app cannot read with certainty (part of the file damaged, or a part of a formula it does not know)
+    is listed as "(a formula whose text could not be read)", with its value read as usual, and the line at the top of
+    the sheet says how many there are ("3 formulas could not be read"). The app never guesses at a formula.
+  A line break typed inside a formula reads as a space.
 - **Comments** on cells are listed under the rows too, each with its cell, who wrote it and, where the file records
   it, when (`B2  J. Smith, 2023-04-02 10:15: Paid twice`). Quote a comment like a cell; its cell is recorded with
   the quotation as `Ledger!B2 (comment)`.
@@ -327,10 +338,43 @@ sheet of its own and saying which part it is ("rows 1–850, part 1 of 3").
 
 [Spreadsheets in chapter 3](03-files.md#spreadsheets) describes the grid a sheet is shown as.
 
-Charts, pictures and formatting (colors, bold) are not read. Neither is an Excel 5.0/95 workbook; the app says so,
-and the file is still acquired and fingerprinted. A workbook saved with a password to open asks for it on the
-document screen, as a Word document does (see
-[Documents saved with a password to open](#documents-saved-with-a-password-to-open)).
+### What else an .xls gives
+
+An .xls is also read for the words it keeps outside its cells. Each kind is listed under the sheet's rows, under a
+heading of its own:
+
+- **Hyperlinks**, with their cells and where they go: a web address, a file, or a place in the workbook, and the
+  tooltip shown over them. Quoted, a hyperlink is recorded as `Ledger!A3 (hyperlink)`.
+- **Data validation**: the cells a rule is on, what it allows ("a value from the list Open, Closed"), and the input
+  and error messages it shows. Quoted, as `Ledger!C2:C10 (data validation)`.
+- **Text boxes and shapes**: the words in each, with what it is ("Text box", "Button").
+- **Page header and footer**, written out: "left: Draft; right: Page [page] of [pages]".
+- **Charts**: what each chart drawn on the sheet plots (`series values: =Data!$B$1:$B$12`) and the words in it. A
+  chart sheet says the same; the picture itself is not drawn.
+
+What belongs to the workbook as a whole goes with its first sheet:
+
+- **Defined names** and what each refers to, which sheet it belongs to, and whether it is hidden or a macro
+  (`Auto_Open (hidden; a macro): =Macro1!$A$1`).
+- **Links to other files**: the other workbooks its formulas refer to, by their path, and DDE links to other programs.
+- **Macros**: whether the workbook holds Visual Basic (VBA) macros, and the names of their modules; and its Excel 4.0
+  macro sheets. A macro sheet is read like any other sheet, its line at the top saying "Excel 4.0 macro sheet", so its
+  formulas are listed. Nothing is ever run, and VBA code is not read.
+
+An Excel 5.0/95 workbook is read the same way, its text in the code page (the character set) the workbook names; its
+hyperlinks, data validation and text boxes are not read, and neither is a reference from its formulas to another
+workbook. A file cut short is read as far as it goes, and the sheet where it ends says that what came after is missing.
+
+Pictures and formatting (colors, bold, merged cells) are not read; neither are an .xlsx's hyperlinks, data validation,
+text boxes, headers and footers, charts, defined names or macros. An Excel 2.x–4.0 workbook (from before 1993) is not
+read; the app says so, and the file is still acquired and fingerprinted. A workbook saved with a password to open
+asks for it on the document screen, as a Word document does (see
+[Documents saved with a password to open](#documents-saved-with-a-password-to-open)); an Excel 5.0/95 one is not
+opened with a password, and the app says so.
+
+Earlier versions of the app read an .xls without the text of its formulas, the lists above or its macro sheets' cells,
+and wrote time past a day as the time of day. A workbook read that way is read again the next time it is opened or an
+automated check runs. Its cells read as before, so quotations from them are still found and cited the same way.
 
 ## HEIC photographs
 

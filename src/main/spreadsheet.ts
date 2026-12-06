@@ -13,7 +13,8 @@ import { SHEET_HEADER, sheetRef } from '../shared/sheet';
  * starts with its row number, cells in column order separated by tabs, under a line naming the columns. Values are as
  * the file stores them: numbers without their display format, dates written out (YYYY-MM-DD), text as typed.
  * Formulas and comments on cells are listed under the rows, and hidden sheets, rows and columns are named, so nothing
- * the workbook keeps out of view is lost.
+ * the workbook keeps out of view is lost. A reader that finds more (an .xls's hyperlinks, data validation, text boxes,
+ * defined names) lists it after them, each under a heading of its own (`ReadSheet.sections`).
  *
  * A quotation is checked against this text like any other; `sheetCells` then finds which cells the quoted words
  * are in, so a citation can name them ("'Bank 2023'!C14:D14", or "Ledger!B3 (comment)").
@@ -64,13 +65,36 @@ function isDateCode(code: string): boolean {
   return /[dmyhs]/i.test(bare) && !/^[#0.,%\s]*$/.test(bare);
 }
 
-/** What an Excel number format shows a number as: "date", "time", or null for a plain number. */
-export function formatKind(id: number, code: string | undefined): 'date' | 'time' | null {
+/**
+ * What an Excel number format shows a number as: "date", "time", or null for a plain number; or, for a format that
+ * counts time past a day ("[h]:mm", "[mm]:ss", "[ss]"), the unit it counts in: "hours", "minutes" or "seconds".
+ */
+export type NumberKind = 'date' | 'time' | 'hours' | 'minutes' | 'seconds' | null;
+
+/** What an Excel number format shows a number as (see `NumberKind`). */
+export function formatKind(id: number, code: string | undefined): NumberKind {
   if (code !== undefined) {
+    const unquoted = code.replace(/"[^"]*"/g, '').replace(/\\./g, '');
+    const elapsed = /\[(h+|m+|s+)\]/i.exec(unquoted)?.[1][0].toLowerCase();
+    if (elapsed) return elapsed === 'h' ? 'hours' : elapsed === 'm' ? 'minutes' : 'seconds';
     if (!isDateCode(code)) return null;
     return /[dy]/i.test(code.replace(/"[^"]*"/g, '')) ? 'date' : 'time';
   }
+  // Built-in format 46 is "[h]:mm:ss".
+  if (id === 46) return 'hours';
   return DATE_FORMAT_IDS.has(id) ? (TIME_ONLY_IDS.has(id) ? 'time' : 'date') : null;
+}
+
+/**
+ * Time past a day as a format such as "[h]:mm" shows it: 1.25 days as "30:00" in hours, "1800:00" in minutes,
+ * "108000" in seconds; with the seconds after the minutes where there are any.
+ */
+function elapsedText(days: number, unit: 'hours' | 'minutes' | 'seconds'): string {
+  const secs = Math.round(days * 86_400);
+  const two = (n: number) => String(n).padStart(2, '0');
+  if (unit === 'seconds') return String(secs);
+  if (unit === 'minutes') return `${Math.floor(secs / 60)}:${two(secs % 60)}`;
+  return `${Math.floor(secs / 3600)}:${two(Math.floor(secs / 60) % 60)}${secs % 60 ? `:${two(secs % 60)}` : ''}`;
 }
 
 /** A serial date as Excel counts it, written out: "2023-03-14", "2023-03-14 09:30", or "09:30" for a time alone. */
@@ -87,9 +111,10 @@ export function serialDate(serial: number, date1904: boolean, timeOnly = false):
 }
 
 /** A number in a cell formatted as a date or time, written out; a plain number as Excel shows its value. */
-export function cellNumber(n: number, kind: 'date' | 'time' | null, date1904: boolean): string {
-  if (kind && Number.isFinite(n) && n >= 0 && n < 2_958_466) return serialDate(n, date1904, kind === 'time');
-  return numberText(n);
+export function cellNumber(n: number, kind: NumberKind, date1904: boolean): string {
+  if (!kind || !Number.isFinite(n) || n < 0 || n >= 2_958_466) return numberText(n);
+  if (kind === 'date' || kind === 'time') return serialDate(n, date1904, kind === 'time');
+  return elapsedText(n, kind);
 }
 
 /** A stored number as Excel shows its value: at most 15 significant digits, so 0.1+0.2 reads 0.3. */
@@ -112,6 +137,24 @@ export interface ReadSheet {
   hiddenCols: number[];
   columns: number;
   chart: boolean;
+  /** More to say in the line at the top of the sheet: what kind of sheet it is, formulas not read. */
+  notes: string[];
+  /** What a sheet without cells is, in place of "This sheet is empty." */
+  about?: string;
+  /**
+   * More of what the sheet holds, each under a heading of its own after the formulas and comments (hyperlinks, data
+   * validation, text boxes): a line for each, with the cell or cells it belongs to where it belongs to some.
+   */
+  sections: { heading: string; lines: { ref?: string; text: string }[] }[];
+}
+
+/** A line under `heading` on a sheet (see `ReadSheet.sections`), for the cell or cells `ref` ("B3", "B3:D4") or none. */
+export function sheetLine(sheet: ReadSheet, heading: string, text: string, ref?: string): void {
+  const t = text.replace(/\s+/g, ' ').trim();
+  if (!t) return;
+  let section = sheet.sections.find((s) => s.heading === heading);
+  if (!section) sheet.sections.push((section = { heading, lines: [] }));
+  section.lines.push(ref ? { ref, text: t } : { text: t });
 }
 
 /** Collects one sheet's cells in any order, and gives them back as ReadSheet rows. */
@@ -129,6 +172,8 @@ export class SheetBuilder {
       hiddenCols: [],
       columns: 0,
       chart: false,
+      notes: [],
+      sections: [],
     };
   }
   /** A cell's text (row from 1, column from 0); an empty one is left out. */
@@ -142,7 +187,13 @@ export class SheetBuilder {
     row_[col] = text;
   }
   formula(row: number, col: number, formula: string): void {
-    if (formula) this.sheet.formulas.push({ ref: `${columnName(col)}${row}`, formula });
+    // A line break typed in a formula would read as another line of the list.
+    const text = formula.replace(/[\r\n\t]+/g, ' ');
+    if (text) this.sheet.formulas.push({ ref: `${columnName(col)}${row}`, formula: text });
+  }
+  /** A line under `heading` (see `ReadSheet.sections`), for the cell or cells `ref` ("B3", "B3:D4") or none. */
+  line(heading: string, text: string, ref?: string): void {
+    sheetLine(this.sheet, heading, text, ref);
   }
   comment(row: number, col: number, text: string, author?: string, date?: string): void {
     let t = text.replace(/\s+/g, ' ').trim();
@@ -359,11 +410,25 @@ export function sheetPages(sheets: ReadSheet[]): string[] {
       sheet.hidden !== 'visible' ? (sheet.hidden === 'veryHidden' ? 'very hidden sheet' : 'hidden sheet') : '',
       sheet.hiddenRows.length ? `hidden rows ${ranges(sheet.hiddenRows)}` : '',
       sheet.hiddenCols.length ? `hidden columns ${sheet.hiddenCols.map(columnName).join(', ')}` : '',
+      ...sheet.notes,
     ].filter(Boolean);
     const sheetNo = `sheet ${i + 1} of ${sheets.length}`;
-    if (sheet.chart || (sheet.rows.length === 0 && sheet.comments.length === 0)) {
+    // The row a section's line belongs to, or 0 for a line of the sheet as a whole, which goes with its first part.
+    const sectionRows = sheet.sections.map((s) =>
+      s.lines.map((l) => (l.ref ? parseCellRef(l.ref.split(':')[0])!.row : 0)),
+    );
+    const sectionLines = (keep: (row: number) => boolean) =>
+      sheet.sections.flatMap((s, n) => {
+        const lines = s.lines.filter((_l, m) => keep(sectionRows[n][m]));
+        return lines.length ? ['', `${s.heading}:`, ...lines.map((l) => (l.ref ? `${l.ref}\t${l.text}` : l.text))] : [];
+      });
+    if (sheet.chart || (sheet.rows.length === 0 && sheet.comments.length === 0 && sheet.formulas.length === 0)) {
       pages.push(
-        `${name} (${sheetNo}${notes.length ? `; ${notes.join('; ')}` : ''})\n${sheet.chart ? 'A chart sheet: it has no cells.' : 'This sheet is empty.'}`,
+        [
+          `${name} (${sheetNo}${notes.length ? `; ${notes.join('; ')}` : ''})`,
+          sheet.about ?? (sheet.chart ? 'A chart sheet: it has no cells.' : 'This sheet is empty.'),
+          ...sectionLines(() => true),
+        ].join('\n'),
       );
       continue;
     }
@@ -390,8 +455,10 @@ export function sheetPages(sheets: ReadSheet[]): string[] {
     // Each reference's row is read once, not again for every part.
     const formulaRows = sheet.formulas.map((f) => parseCellRef(f.ref)!.row);
     const commentRows = sheet.comments.map((c) => parseCellRef(c.ref)!.row);
-    const lastRow = commentRows.reduce((a, b) => Math.max(a, b), 0);
-    if (chunks.length === 0) chunks.push({ from: 1, to: lastRow, lines: [] });
+    const lastRow = [...commentRows, ...sectionRows.flat()].reduce((a, b) => Math.max(a, b), 0);
+    // A sheet whose formulas all came out empty has no rows of its own; its part spans the formulas.
+    if (chunks.length === 0)
+      chunks.push({ from: 1, to: formulaRows.reduce((a, b) => Math.max(a, b), lastRow), lines: [] });
     else chunks[chunks.length - 1].to = Math.max(chunks[chunks.length - 1].to, lastRow);
     const inRows = (row: number, from: number, to: number, k: number) =>
       (k === 0 || row >= from) && (k === chunks.length - 1 || row <= to);
@@ -409,6 +476,7 @@ export function sheetPages(sheets: ReadSheet[]): string[] {
           ...chunk.lines,
           ...(formulas.length ? ['', 'Formulas:', ...formulas.map((f) => `${f.ref}\t${f.formula}`)] : []),
           ...(comments.length ? ['', 'Comments:', ...comments.map(commentLine)] : []),
+          ...sectionLines((row) => (row === 0 ? k === 0 : inRows(row, chunk.from, chunk.to, k))),
         ].join('\n'),
       );
     }
@@ -424,9 +492,15 @@ export function sheetPages(sheets: ReadSheet[]): string[] {
  * (`openProtected`).
  */
 export async function readWorkbook(file: OfficeFile): Promise<string[]> {
-  if (!Buffer.isBuffer(file) || isCompoundFile(file)) {
+  const biff = Buffer.isBuffer(file) && file.length >= 8 ? file.readUInt16LE(0) : null;
+  if (!Buffer.isBuffer(file) || isCompoundFile(file) || biff === 0x0809) {
     const { readXls, malformed } = await import('./xls');
-    const streams = Buffer.isBuffer(file) ? compoundStreams(file, malformed) : file;
+    // A workbook's stream saved on its own, outside a compound file, as some programs write one.
+    const streams = !Buffer.isBuffer(file)
+      ? file
+      : biff === 0x0809
+        ? new Map([[file.readUInt16LE(4) === 0x0500 ? 'Book' : 'Workbook', file]])
+        : compoundStreams(file, malformed);
     if (streams.has('EncryptedPackage')) throw new PasswordProtected('workbook');
     try {
       return sheetPages(readXls(streams));
@@ -437,6 +511,11 @@ export async function readWorkbook(file: OfficeFile): Promise<string[]> {
       throw err;
     }
   }
+  // Excel 2.x, 3.0 and 4.0 saved a workbook as a bare stream of records starting with one of these.
+  if (biff === 0x0009 || biff === 0x0209 || biff === 0x0409)
+    throw new Error(
+      'This is an Excel 2.x–4.0 workbook (1987–1992), older than the formats the app reads. Save it as .xlsx in Excel or LibreOffice to read it.',
+    );
   let zip: JSZip;
   try {
     zip = await JSZip.loadAsync(file);
@@ -454,8 +533,9 @@ export async function readWorkbook(file: OfficeFile): Promise<string[]> {
 
 /**
  * The cells a quotation was taken from on a page of a workbook, as a reference: "Ledger!C14", "'Bank 2023'!B3:D3",
- * or across rows "Ledger!B3:D5"; or the cell whose comment it quotes, "Ledger!B3 (comment)". Null when the page is
- * not a sheet's or the quote is not found within its cells or comments (it was quoted from the heading or formulas).
+ * or across rows "Ledger!B3:D5"; or the cell whose comment, hyperlink or data validation rule it quotes,
+ * "Ledger!B3 (comment)". Null when the page is not a sheet's or the quote is not found within its cells or those lists
+ * (it was quoted from the heading, the formulas, or what the sheet holds that is not in a cell).
  */
 export function sheetCells(pageText: string, quote: string): string | null {
   const lines = pageText.split('\n');
@@ -493,13 +573,23 @@ export function sheetCells(pageText: string, quote: string): string | null {
       return `${sheet}!${from === to ? from : `${from}:${to}`}`;
     }
   }
-  // A comment: the quotation is within one comment's line.
-  const comments = lines.indexOf('Comments:', i);
-  if (comments >= 0)
-    for (const line of lines.slice(comments + 1)) {
+  // A comment, a hyperlink or a data validation rule: the quotation is within one line of its list, which names its
+  // cells. A list ends at the blank line before the next.
+  for (const [heading, what] of CITED_LISTS) {
+    const start = lines.indexOf(heading, i);
+    if (start < 0) continue;
+    for (const line of lines.slice(start + 1)) {
       const tab = line.indexOf('\t');
-      if (tab > 0 && normalizeForMatch(line.slice(tab + 1)).includes(q))
-        return `${sheet}!${line.slice(0, tab)} (comment)`;
+      if (tab <= 0) break;
+      if (normalizeForMatch(line.slice(tab + 1)).includes(q)) return `${sheet}!${line.slice(0, tab)} (${what})`;
     }
+  }
   return null;
 }
+
+/** The lists under a sheet's rows whose lines each name their cells, and what a quotation from one is cited as. */
+const CITED_LISTS: [heading: string, what: string][] = [
+  ['Comments:', 'comment'],
+  ['Hyperlinks:', 'hyperlink'],
+  ['Data validation:', 'data validation'],
+];

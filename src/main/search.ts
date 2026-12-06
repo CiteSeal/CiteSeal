@@ -38,11 +38,14 @@ const READ_SINCE = new Set([
 ]);
 /**
  * Kinds of file the app reads more of than it did, with when: one indexed before then is read again once. A .docx
- * has been read with its tracked changes, hidden text, notes, headers and comments since this date.
+ * has been read with its tracked changes, hidden text, notes, headers and comments since this date; an .xls with the
+ * text of its formulas and the rest of what it holds, and every workbook with time past a day as Excel shows it,
+ * since December 6.
  */
 const READ_AGAIN_IF_BEFORE: Record<string, string> = {
   '.docx': '2026-12-03T21:00:00.000Z',
   '.eml': '2026-12-03T21:40:00.000Z',
+  ...Object.fromEntries(['.xls', '.xlsx', '.xlsm', '.ods'].map((ext) => [ext, '2026-12-06T01:00:00.000Z'])),
 };
 import type { FullText } from './fullText';
 import type { MeaningIndex } from './meaning';

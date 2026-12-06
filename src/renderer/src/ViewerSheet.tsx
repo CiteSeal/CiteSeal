@@ -35,6 +35,11 @@ interface Sheet {
   rows: string[][];
   formulas: [string, string][];
   comments: [string, string][];
+  /**
+   * The other lists under the rows (hyperlinks, data validation, text boxes, defined names), each a line with the
+   * cells it is on, or none.
+   */
+  sections: { heading: string; lines: [string | null, string][] }[];
   hiddenRows: Set<number>;
   hiddenColumns: Set<string>;
   /** What follows the heading on a sheet without cells. */
@@ -64,8 +69,19 @@ function parseSheet(text: string): Sheet {
       .filter(Boolean),
   );
   const base = { title, meta, name: named ? named[1].replace(/""/g, '"') : '', hiddenRows, hiddenColumns };
-  if (!(lines[1] ?? '').startsWith('row\t'))
-    return { ...base, columns: null, rows: [], formulas: [], comments: [], note: lines.slice(1).join('\n') };
+  if (!(lines[1] ?? '').startsWith('row\t')) {
+    // What the sheet is ("A chart sheet: it has no cells."), then any lists after a blank line.
+    const blank = lines.indexOf('', 1);
+    return {
+      ...base,
+      columns: null,
+      rows: [],
+      formulas: [],
+      comments: [],
+      sections: blank < 0 ? [] : otherLists(lines.slice(blank)),
+      note: lines.slice(1, blank < 0 ? undefined : blank).join('\n'),
+    };
+  }
   const rows: string[][] = [];
   let i = 2;
   for (; i < lines.length && lines[i] !== '' && lines[i] !== 'Formulas:' && lines[i] !== 'Comments:'; i++)
@@ -87,9 +103,30 @@ function parseSheet(text: string): Sheet {
     rows,
     formulas: listed('Formulas:'),
     comments: listed('Comments:'),
+    sections: otherLists(lines.slice(i)),
     note: '',
   };
 }
+
+/** The lists after a blank line other than the formulas and comments, a line each up to the next blank line. */
+function otherLists(lines: string[]): Sheet['sections'] {
+  const out: Sheet['sections'] = [];
+  for (let k = 0; k + 1 < lines.length; k++) {
+    const heading = lines[k + 1];
+    if (lines[k] !== '' || !heading.endsWith(':') || heading === 'Formulas:' || heading === 'Comments:') continue;
+    const section: Sheet['sections'][number] = { heading, lines: [] };
+    for (k += 2; k < lines.length && lines[k] !== ''; k++) {
+      const m = /^([A-Z]{1,3}\d+(?::[A-Z]{1,3}\d+)?)\t(.*)$/.exec(lines[k]);
+      section.lines.push(m ? [m[1], m[2]] : [null, lines[k]]);
+    }
+    k -= 1;
+    out.push(section);
+  }
+  return out;
+}
+
+/** What a quotation from a list's line is cited as ("Ledger!A3 (hyperlink)"), by the list's heading. */
+const CITED_AS: Record<string, string> = { 'Hyperlinks:': 'hyperlink', 'Data validation:': 'data validation' };
 
 /** "C14" as its column (1 for A) and row. */
 function cellPlace(ref: string): { col: number; row: number } | null {
@@ -100,12 +137,23 @@ function cellPlace(ref: string): { col: number; row: number } | null {
   return { col, row: Number(m[2]) };
 }
 
-/** The cells a citation names ("'Bank 2023'!B3:D3", "Ledger!B3 (comment)"): the corners, and whether it is a comment. */
-function citedRange(cells: string): { from: string; to: string; comment: boolean } | null {
-  const m = /!\$?([A-Z]{1,3})\$?(\d+)(?::\$?([A-Z]{1,3})\$?(\d+))?( \(comment\))?$/.exec(cells);
+/**
+ * The cells a citation names ("'Bank 2023'!B3:D3", "Ledger!B3 (comment)", "Ledger!A3:B3 (hyperlink)"): the corners,
+ * whether it is a comment, and the line of another list it quotes.
+ */
+function citedRange(cells: string): { from: string; to: string; comment: boolean; listed?: string } | null {
+  const m = /!\$?([A-Z]{1,3})\$?(\d+)(?::\$?([A-Z]{1,3})\$?(\d+))?(?: \((comment|hyperlink|data validation)\))?$/.exec(
+    cells,
+  );
   if (!m) return null;
   const from = `${m[1]}${m[2]}`;
-  return { from, to: m[3] ? `${m[3]}${m[4]}` : from, comment: Boolean(m[5]) };
+  const to = m[3] ? `${m[3]}${m[4]}` : from;
+  return {
+    from,
+    to,
+    comment: m[5] === 'comment',
+    ...(m[5] && m[5] !== 'comment' ? { listed: `${m[5]} ${m[3] ? `${from}:${to}` : from}` } : {}),
+  };
 }
 
 /** The cells of a range that the grid has, in reading order. */
@@ -124,6 +172,7 @@ function cellsOf(body: HTMLElement, from: string, to: string): HTMLElement[] {
 function scopeOf(el: HTMLElement, mark: Mark): HTMLElement[] {
   const range = mark.cells ? citedRange(mark.cells) : null;
   if (!range) return [];
+  if (range.listed) return [...el.querySelectorAll<HTMLElement>(`[data-listed="${range.listed}"]`)];
   return range.comment
     ? [...el.querySelectorAll<HTMLElement>(`[data-comment="${range.from}"]`)]
     : cellsOf(el, range.from, range.to);
@@ -258,7 +307,7 @@ export function SheetSection(props: {
       const cells = current
         ? cellsOf(el, current, current)
         : range
-          ? cellsOf(el, range.from, range.comment ? range.from : range.to)
+          ? cellsOf(el, range.from, range.comment || range.listed ? range.from : range.to)
           : [];
       setFocus(boxOf(cells, origin));
     };
@@ -425,6 +474,29 @@ export function SheetSection(props: {
               ))}
             </div>
           )}
+          {sheet.sections.map((section) => (
+            <div key={section.heading} className="sheet-list">
+              <div className="sheet-list-head">{section.heading}</div>
+              {section.lines.map(([ref, words], k) => {
+                const cell = ref?.split(':')[0];
+                const as = CITED_AS[section.heading];
+                return (
+                  <div
+                    key={`${ref ?? ''}-${k}`}
+                    className="sheet-list-line"
+                    data-listed={ref && as ? `${as} ${ref}` : undefined}
+                  >
+                    {ref && (
+                      <button className="sheet-ref" data-goto={cell} title={`Go to ${cell}`}>
+                        {ref}
+                      </button>
+                    )}
+                    <span>{words}</span>
+                  </div>
+                );
+              })}
+            </div>
+          ))}
         </div>
       </div>
       <div className="page-number">sheet {props.n}</div>

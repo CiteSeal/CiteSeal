@@ -308,7 +308,9 @@ Word formatting (fonts, tables, pictures). There is no area highlight, since the
 
 A spreadsheet (Excel or OpenDocument) is shown sheet by sheet, each as a grid the width of the screen. A wide sheet
 scrolls sideways; the line naming the sheet and what it keeps hidden, the column letters and the row numbers stay in
-view as you scroll. Under the grid are the sheet's formulas and comments. Select words in one cell or across several
+view as you scroll. Under the grid are the sheet's formulas and comments, and for an .xls its hyperlinks, data
+validation, text boxes and the rest of what the file holds (see
+[chapter 14](14-file-types.md#what-else-an-xls-gives)); a cell named there is a button that goes to the cell. Select words in one cell or across several
 to highlight them or quote them in a finding, as in a text document; the app records which cells they are in. See
 [chapter 14](14-file-types.md#spreadsheets) for how values, dates, comments and hidden rows are read.
 
