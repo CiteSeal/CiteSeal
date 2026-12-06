@@ -78,8 +78,24 @@ If the address is taken or the code is not accepted, the app shows the service's
 1. An owner sends you a one-time **invite link**. A CiteSeal Cloud link looks like
    `https://cloud.citeseal.org/your-team/join#…`; a link to your organization's own server starts with that server's
    address.
-2. In the app, open **Settings › Workspace server**, choose **I have an invite link** (chosen when the screen
-   opens), paste the link under **Invite link**, and press **Join the workspace**. Joining can take a few seconds.
+2. Open the link. Its page has two buttons:
+   - **Open in CiteSeal** starts the app, or brings it forward, with the link already filled in. Nothing is joined
+     yet: press **Join the workspace** in the app. The first time, your browser asks whether to open CiteSeal.
+   - **Download CiteSeal** is for a computer that does not have the app. Install and open it, then come back to
+     the page and press **Open in CiteSeal**, or paste the link as below.
+3. Or paste the link yourself. Copy the whole address, the part after the `#` included, and paste it in the app:
+   - the first time the app opens, on the welcome's first screen under **Have an invite link?**
+     ([chapter 1](01-getting-started.md#the-welcome));
+   - at any time, under **Settings › Workspace server**: choose **I have an invite link** (chosen when the screen
+     opens), paste the link under **Invite link**, and press **Join the workspace**.
+
+Joining can take a few seconds. The workspace knows who the link was made for, so your name comes with it. A link
+to a new CiteSeal Cloud workspace can also bring the workspace's AI setup, and then there is no model to connect
+([chapter 13](13-ai-models.md)). If the computer is already in a workspace, a link opened from its page is not used,
+and the app says so.
+
+The link's page never receives the secret part of the link, which is everything after the `#`: a browser keeps that
+to itself. **Open in CiteSeal** hands the whole link to the app on your computer and to nothing else.
 
 The app contacts a server only when you paste a link or an address and ask to connect. Once you are connected to a
 CiteSeal Cloud workspace, the screen says so under the address.

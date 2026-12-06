@@ -1,6 +1,6 @@
 import { CLOUD_HOST } from '../../shared/brand';
 import { currentMember } from './derived';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ReviewerProfile } from '../../shared/personas';
 import { usableModel } from '../../shared/providers';
 import { api } from './api';
@@ -20,7 +20,7 @@ const STEPS = ['You', 'Your work', 'Where you work', 'AI model', 'Documents'] as
 /** Where people sign up to hear about the hosted service. They enter their own details there; the app sends nothing. */
 const CLOUD_URL = 'https://citeseal.org/cloud';
 
-export function Welcome({ ctx }: { ctx: Ctx }) {
+export function Welcome({ ctx, invite }: { ctx: Ctx; invite?: string }) {
   const { state } = ctx;
   const me = currentMember(state.workspace);
   const [step, setStep] = useState(0);
@@ -28,7 +28,14 @@ export function Welcome({ ctx }: { ctx: Ctx }) {
   const [email, setEmail] = useState(me?.email ?? '');
   const [reviewer, setReviewer] = useState<ReviewerProfile>(state.settings.reviewer ?? {});
   const [mode, setMode] = useState<'local' | 'team' | null>(state.sync.signedIn ? 'team' : null);
-  const [link, setLink] = useState('');
+  const [link, setLink] = useState(invite ?? '');
+  // A link the computer handed to the app is filled in on the first screen, where "Have an invite link?" asks for it.
+  useEffect(() => {
+    if (!invite) return;
+    setLink(invite);
+    if (!state.sync.signedIn) setStep(0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new link brings the first screen back
+  }, [invite]);
   const [serverUrl, setServerUrl] = useState('');
   const [busy, setBusy] = useState(false);
   const [asked, setAsked] = useState(false);
@@ -61,6 +68,25 @@ export function Welcome({ ctx }: { ctx: Ctx }) {
       await (how === 'link' ? api.syncJoin(link, name) : api.syncJoinSso(serverUrl));
       await ctx.refresh();
       setStep((await api.getState()).workspaceProvider.setup ? 4 : 3);
+    } catch (err) {
+      ctx.notify(errorText(err));
+    }
+    setBusy(false);
+  };
+  /**
+   * Joining from the first screen, before anything else is filled in. The workspace knows who the link was made for,
+   * so the name it has is written in the box when that is still empty, and the person goes on from this screen: the
+   * steps after it skip what the workspace already settled.
+   */
+  const joinFirst = async () => {
+    setBusy(true);
+    try {
+      await api.syncJoin(link, name);
+      await ctx.refresh();
+      const joined = currentMember((await api.getState()).workspace);
+      if (!name.trim() && joined?.name && joined.name !== 'Owner') setName(joined.name);
+      if (!email.trim() && joined?.email) setEmail(joined.email);
+      setMode('team');
     } catch (err) {
       ctx.notify(errorText(err));
     }
@@ -131,6 +157,43 @@ export function Welcome({ ctx }: { ctx: Ctx }) {
                 Continue <Icon name="arrow" size={14} />
               </button>
             </div>
+            <section className="welcome-invite" aria-labelledby="welcome-invite-title">
+              <h2 id="welcome-invite-title">Have an invite link?</h2>
+              {state.sync.signedIn ? (
+                <div className="banner good" role="status">
+                  You are connected to {state.sync.team}
+                  {workspaceModel ? `, which came with its AI model (${workspaceModel.name})` : ''}. Check your name
+                  above and continue.
+                </div>
+              ) : (
+                <>
+                  <p className="muted">
+                    If you were sent a link to a workspace, on CiteSeal Cloud or a server your organization runs, paste
+                    it here. It works once, and it brings your name and the workspace's AI setup when it has one.
+                  </p>
+                  <div className="row">
+                    <input
+                      value={link}
+                      onChange={(e) => setLink(e.target.value)}
+                      placeholder={`https://${CLOUD_HOST}/your-team/join#…`}
+                      aria-label="Invite link"
+                      spellCheck={false}
+                      onKeyDown={(e) => {
+                        // Enter here joins; it does not send the form above on to the next step.
+                        if (e.key !== 'Enter') return;
+                        e.preventDefault();
+                        if (!busy && link.trim()) void joinFirst();
+                      }}
+                    />
+                    <button type="button" disabled={busy || !link.trim()} onClick={() => void joinFirst()}>
+                      <Busy on={busy} label="Joining…">
+                        Join the workspace
+                      </Busy>
+                    </button>
+                  </div>
+                </>
+              )}
+            </section>
           </form>
         )}
 

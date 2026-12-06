@@ -28,7 +28,18 @@ import { Picker } from './Picker';
 const SECTIONS = ['Your profile', 'This computer', 'AI models', 'Cloud storage', 'Workspace server', 'Team'] as const;
 export type Section = (typeof SECTIONS)[number];
 
-export function SettingsModal({ ctx, onClose, initial }: { ctx: Ctx; onClose(): void; initial?: Section }) {
+export function SettingsModal({
+  ctx,
+  onClose,
+  initial,
+  invite,
+}: {
+  ctx: Ctx;
+  onClose(): void;
+  initial?: Section;
+  /** An invite link the computer handed to the app, to fill in under Workspace server. */
+  invite?: string;
+}) {
   const [section, setSection] = useState<Section>(initial ?? 'Your profile');
   const isOwner = currentMember(ctx.state.workspace)?.role === 'owner';
   return (
@@ -58,7 +69,7 @@ export function SettingsModal({ ctx, onClose, initial }: { ctx: Ctx; onClose(): 
           <KeepCopies ctx={ctx} card />
         </>
       )}
-      {section === 'Workspace server' && <ServerSection ctx={ctx} />}
+      {section === 'Workspace server' && <ServerSection ctx={ctx} invite={invite} />}
       {section === 'Team' && <TeamSection ctx={ctx} />}
     </Modal>
   );
@@ -249,9 +260,13 @@ function WorkSection({ ctx }: { ctx: Ctx }) {
 
 // ---------- Workspace server ----------
 
-function ServerSection({ ctx }: { ctx: Ctx }) {
+function ServerSection({ ctx, invite }: { ctx: Ctx; invite?: string }) {
   const { sync } = ctx.state;
-  const [link, setLink] = useState('');
+  const [link, setLink] = useState(invite ?? '');
+  // A second link handed over while this is open takes the first one's place.
+  useEffect(() => {
+    if (invite) setLink(invite);
+  }, [invite]);
   const [name, setName] = useState('');
   const [serverUrl, setServerUrl] = useState(ctx.state.settings.sync.serverUrl);
   const [busy, setBusy] = useState<'link' | 'sso' | null>(null);
@@ -273,6 +288,11 @@ function ServerSection({ ctx }: { ctx: Ctx }) {
         Share projects with your team through CiteSeal Cloud or your organization's own server. Everything is encrypted
         on this computer first: the server never receives documents and cannot read what it stores.
       </p>
+      {sync.signedIn && invite && (
+        <div className="banner" role="status">
+          You opened an invite link, but this computer is already in {sync.team}. The link was not used.
+        </div>
+      )}
       {sync.signedIn ? (
         <div className="card stack">
           <div className="row between">

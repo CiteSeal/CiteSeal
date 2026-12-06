@@ -30,6 +30,7 @@ import { printToPdf } from './print';
 import { createMeaningEmbedder, type Embedder } from './meaningEmbed';
 import { showSplash, type Splash } from './splash';
 import { createTray } from './tray';
+import { APP_SCHEME, inviteFromArguments, inviteFromDeepLink } from '../shared/inviteLink';
 import { createRequire } from 'node:module';
 
 /**
@@ -364,9 +365,32 @@ function startEngineProcess(): RpcPeer<EngineCalls & Record<string, never>> {
 // its window back, instead of starting a second engine on the same data. A run with its own data folder
 // (development, tests, screenshots) is left alone.
 if (!process.env.CITESEAL_DATA_DIR && !app.requestSingleInstanceLock()) app.exit(0);
-app.on('second-instance', () => {
-  if (app.isReady()) openMain();
+app.on('second-instance', (_event, argv) => {
+  // Windows and Linux start the app again to hand it an address; the copy already running is told what it was.
+  const link = inviteFromArguments(argv);
+  if (link) takeInvite(link);
+  else if (app.isReady()) openMain();
 });
+
+// An invite link's page offers to open the app, with an address of the app's own kind (see src/shared/inviteLink.ts).
+// The link is filled in where it would be pasted; nothing is joined until the person presses the button.
+let pendingInvite: string | null = inviteFromArguments(process.argv);
+function takeInvite(link: string): void {
+  pendingInvite = link;
+  if (!app.isReady()) return;
+  openMain();
+  broadcast('invite-link', link);
+}
+// A Mac hands the address to the running app, or to the app as it starts, with this event.
+app.on('open-url', (event, address) => {
+  const link = inviteFromDeepLink(address);
+  if (!link) return;
+  event.preventDefault();
+  takeInvite(link);
+});
+// Only the installed app asks the computer for its kind of address: a copy run from source, or with a data folder of
+// its own for tests and screenshots, would take the address away from it. Such a copy can still be started with one.
+if (app.isPackaged && !process.env.CITESEAL_DATA_DIR) app.setAsDefaultProtocolClient(APP_SCHEME);
 
 // Cmd+Shift+Q on a Mac, Ctrl+Shift+Q elsewhere, in any of the app's windows: quit for real, as "Quit CiteSeal"
 // in the menu bar or notification area does, engine and all. Plain Cmd+Q still only sends the app to the
@@ -420,6 +444,13 @@ void app.whenReady().then(async () => {
     app.exit(1);
     return;
   }
+
+  // A window asks once, as it opens, for a link that arrived before it could be told.
+  ipcMain.handle('app:take-invite-link', () => {
+    const link = pendingInvite;
+    pendingInvite = null;
+    return link;
+  });
 
   for (const method of API_METHODS) {
     ipcMain.handle(`api:${method}`, async (_event, ...args: unknown[]) => {

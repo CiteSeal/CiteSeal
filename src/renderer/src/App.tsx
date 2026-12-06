@@ -2,7 +2,7 @@ import { usableModel } from '../../shared/providers';
 import { currentMember } from './derived';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import type { AppState } from '../../shared/types';
-import { api, onStateChanged, windowReady } from './api';
+import { api, onInviteLink, onStateChanged, windowReady } from './api';
 import { type Destination, MOD, Palette } from './Palette';
 import { type Jump, ProjectView } from './Project';
 import { ProjectMenu } from './ProjectMenu';
@@ -51,6 +51,18 @@ export function App() {
   const [state, setState] = useState<AppState | null>(null);
   const [projectId, setProjectId] = useState<string | null>(null);
   const [settingsAt, setSettingsAt] = useState<Section | null>(null);
+  /**
+   * An invite link the computer handed to the app (the link's page has "Open in CiteSeal"). It is filled in where a
+   * link is pasted, on the welcome screen or under Settings, and joined with only when the person presses the button.
+   */
+  const [invite, setInvite] = useState<string | null>(null);
+  useEffect(() => onInviteLink(setInvite), []);
+  const firstRun = state?.firstRun;
+  useEffect(() => {
+    // On the welcome screen the link is filled in there; once that is done with, under Settings.
+    if (invite && firstRun === false) setSettingsAt('Workspace server');
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a link arriving opens Settings, not the welcome ending
+  }, [invite]);
   const [showNew, setShowNew] = useState(false);
   const [searching, setSearching] = useState(false);
   /** Where in a project a search result pointed; the project view goes there when it changes. */
@@ -272,7 +284,7 @@ export function App() {
   if (state.firstRun) {
     return (
       <>
-        <Welcome ctx={ctx} />
+        <Welcome ctx={ctx} invite={invite ?? undefined} />
         {toast && <Toast notice={toast} onDismiss={dismiss} />}
       </>
     );
@@ -386,7 +398,17 @@ export function App() {
         )}
       </main>
 
-      {settingsAt && <SettingsModal ctx={ctx} initial={settingsAt} onClose={() => setSettingsAt(null)} />}
+      {settingsAt && (
+        <SettingsModal
+          ctx={ctx}
+          initial={settingsAt}
+          invite={invite ?? undefined}
+          onClose={() => {
+            setSettingsAt(null);
+            setInvite(null);
+          }}
+        />
+      )}
       {showNew && (
         <Modal title="New project" onClose={() => setShowNew(false)} wide>
           <ProjectCreator

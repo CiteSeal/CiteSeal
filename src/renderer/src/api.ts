@@ -6,6 +6,8 @@ interface Bridge {
   onStateChanged(handler: (change?: StateChange) => void): () => void;
   /** Absent in windows opened without the app's preload, such as tests. */
   ready?(): void;
+  onInviteLink?(handler: (link: string) => void): () => void;
+  takeInviteLink?(): Promise<string | null>;
 }
 
 declare global {
@@ -44,3 +46,14 @@ export const onProjectChanged = (projectId: string, parts: ('project' | 'chats' 
   onStateChanged((change) => {
     if (changeTouches(change, projectId, parts)) handler();
   });
+
+/**
+ * An invite link the computer handed to the app, from a page's "Open in CiteSeal": the one that arrived before this
+ * window was listening, then each as it arrives.
+ */
+export const onInviteLink = (handler: (link: string) => void): (() => void) => {
+  void window.bridge.takeInviteLink?.().then((link) => {
+    if (link) handler(link);
+  });
+  return window.bridge.onInviteLink?.(handler) ?? (() => {});
+};

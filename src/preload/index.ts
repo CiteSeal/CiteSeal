@@ -11,6 +11,18 @@ contextBridge.exposeInMainWorld('bridge', {
       ipcRenderer.removeListener('agent-event', listener);
     };
   },
+  // An invite link the computer handed to the app (a citeseal:// address): told as it arrives, and kept for a window
+  // that opens after it did.
+  onInviteLink: (handler: (link: string) => void) => {
+    const listener = (_e: unknown, link: unknown) => {
+      if (typeof link === 'string') handler(link);
+    };
+    ipcRenderer.on('invite-link', listener);
+    return () => {
+      ipcRenderer.removeListener('invite-link', listener);
+    };
+  },
+  takeInviteLink: () => ipcRenderer.invoke('app:take-invite-link'),
   // The first screen has what it shows: the main window may take the splash's place.
   ready: () => ipcRenderer.send('app:ready'),
   onStateChanged: (handler: (change: unknown) => void) => {

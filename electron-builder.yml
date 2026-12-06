@@ -40,6 +40,11 @@ asarUnpack:
   - node_modules/tesseract.js-core/**
   - node_modules/@tesseract.js-data/**
 artifactName: ${productName}-${version}-${os}-${arch}.${ext}
+# The address an invite link's page opens the app with (src/shared/inviteLink.ts). A Mac and Linux learn it from the
+# package; on Windows the app registers it when it starts.
+protocols:
+  - name: CiteSeal invite link
+    schemes: [citeseal]
 mac:
   category: public.app-category.productivity
   target:

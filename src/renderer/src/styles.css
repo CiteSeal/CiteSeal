@@ -5181,6 +5181,35 @@ button.doc-link:hover {
   font-size: 13px;
 }
 
+/* The question under the first screen's steps: someone sent a link joins from here. */
+.welcome-invite {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.welcome-invite h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.welcome-invite p {
+  margin: 0;
+  font-size: 13px;
+}
+.welcome-invite .row {
+  gap: 8px;
+}
+.welcome-invite .row input {
+  flex: 1;
+  min-width: 0;
+}
+.welcome-invite .row button {
+  flex: none;
+}
+
 /* ---------- The person at the foot of the sidebar, and their menu ---------- */
 kbd {
   font:

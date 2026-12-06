@@ -19,7 +19,8 @@ Copy the `server` folder to the machine and run:
 
 The script starts the database, the server and a web server that handles HTTPS itself, then prints a one-time
 **owner invite link**. In the app, go to **Settings › Workspace server**, paste the link under **Invite link**
-and press **Join the workspace**. You are now the team's first owner.
+and press **Join the workspace**. You are now the team's first owner. Opening the link in a browser instead shows a
+page with **Open in CiteSeal**, which fills the link in for you ([chapter 10](10-teams.md#joining)).
 
 To try it on your own computer first:
 

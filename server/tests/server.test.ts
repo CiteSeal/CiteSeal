@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { createApp, ensureBootstrap, LiveHub, type LiveMessage, newOwnerInvite } from '../src/app.ts';
 import { loadConfig } from '../src/config.ts';
@@ -145,5 +146,30 @@ describe("a host's own routes", () => {
     });
     expect((await rev.call('GET', '/host-extra')).status).toBe(403);
     expect((await h.newComputer().call('GET', '/host-extra')).status).toBe(401);
+  });
+});
+
+describe('the page behind an invite link', () => {
+  it('offers to open the app with the whole link, and runs nothing but its own script', async () => {
+    const h = await harness();
+    const res = await h.request('/join');
+    expect(res.status).toBe(200);
+    const page = await res.text();
+    expect(page).toContain('Open in CiteSeal');
+    expect(page).toContain('https://citeseal.org/download/');
+    expect(page).toContain('Have an invite link?');
+    // The link's secret part is after the #, which the page reads in the browser and the server never sees.
+    expect(page).toContain("'citeseal://join?link='+encodeURIComponent(l)");
+    // Only the script and the style on the page may run, each named by its hash; nothing loads from anywhere.
+    const policy = res.headers.get('Content-Security-Policy') ?? '';
+    const hash = (text: string) => `'sha256-${createHash('sha256').update(text).digest('base64')}'`;
+    const script = /<script>([\s\S]*?)<\/script>/.exec(page)![1];
+    const style = /<style>([\s\S]*?)<\/style>/.exec(page)![1];
+    expect(policy).toContain("default-src 'none'");
+    expect(policy).toContain(`script-src ${hash(script)}`);
+    expect(policy).toContain(`style-src ${hash(style)}`);
+    expect(page.match(/<script/g)).toHaveLength(1);
+    expect(page).not.toMatch(/ on[a-z]+=| style=/);
+    expect(res.headers.get('Referrer-Policy')).toBe('no-referrer');
   });
 });

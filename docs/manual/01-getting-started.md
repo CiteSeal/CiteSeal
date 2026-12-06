@@ -53,9 +53,13 @@ The welcome appears once, the first time the app opens, and asks five things. On
 leave every other step for later, or press **Skip setup** to go straight to the app.
 
 1. **You.** Your name, and optionally your email address and organization. They stay on this computer; the app does
-   not send them anywhere. Your name and email label what you do in the audit log and in exports.
+   not send them anywhere. Your name and email label what you do in the audit log and in exports. Under these, the
+   screen asks **Have an invite link?** If you were sent a link to a workspace, paste it there and press **Join the
+   workspace**: the app joins, writes in the name the workspace has for you, and says which workspace you are
+   connected to. Then check your name and continue (see [Joining](10-teams.md#joining)).
 2. **Your work.** What kind of work you do, and what you will use CiteSeal for. See [Your field](#your-field) below.
-3. **Where you work.** On this computer alone, or with a team workspace (paste the invite link you were sent). This
+3. **Where you work.** On this computer alone, or with a team workspace (paste the invite link you were sent, if you
+   did not on the first screen). This
    step also mentions **CiteSeal Cloud**, a team workspace run for you, so nobody on your team has to look after a
    server. You can join a workspace later from Settings.
 4. **AI model.** Connect the model that will read your documents ([chapter 13](13-ai-models.md)). If you joined a
