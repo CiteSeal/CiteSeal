@@ -24,7 +24,7 @@ import {
 } from '../../reviewTables';
 import { fileKey } from '../../fileindex';
 import { isArchiveEntry, standsAlone } from '../../../shared/parts';
-import { DERIVED_FOLDER } from '../../connectors/derived';
+import { walkFolder } from '../../connectors/walk';
 import { OutOfScopeError } from '../../evidence';
 import { now, newId } from '../../util';
 import { type AgentTool, defineTool, LIST_PAGE, type ToolKit, whoOf } from './define';
@@ -108,27 +108,13 @@ export function reviewTableTools(kit: ToolKit): AgentTool[] {
         if (!connector.within(top, source.root))
           throw new OutOfScopeError(`"${top.path}" is outside the folder this source is limited to.`);
       }
-      const pending = [top];
       let found = 0;
-      while (pending.length > 0) {
-        const folder = pending.shift()!;
-        let cursor: string | undefined;
-        do {
-          const page = await connector.list(folder, cursor);
-          for (const e of page.entries) {
-            if (!connector.within(e, source.root)) continue;
-            if (e.kind === 'folder') {
-              if (e.name !== DERIVED_FOLDER) pending.push(e);
-              continue;
-            }
-            if (++found > MAX_FOLDER_FILES)
-              throw new Error(
-                `"${top?.path ?? '/'}" holds more than ${MAX_FOLDER_FILES} files. Name a folder further down, or the files themselves.`,
-              );
-            add(source.id, e);
-          }
-          cursor = page.nextCursor;
-        } while (cursor);
+      for await (const e of walkFolder(connector, top, source.root, { skipDerived: true })) {
+        if (++found > MAX_FOLDER_FILES)
+          throw new Error(
+            `"${top?.path ?? '/'}" holds more than ${MAX_FOLDER_FILES} files. Name a folder further down, or the files themselves.`,
+          );
+        add(source.id, e);
       }
     }
     return out;

@@ -18,6 +18,7 @@ import { CLOUD_LABEL } from '../shared/types';
 import type { Usage } from '../../server/protocol/wire.ts';
 import type { AuditLog } from './audit';
 import type { Connector } from './connectors';
+import { walkFolder } from './connectors/walk';
 import { type EvidenceStore, inFolderOf } from './evidence';
 import { fileKey } from './fileindex';
 import type { createShare } from './share';
@@ -81,20 +82,7 @@ export function createMove(deps: MoveDeps) {
   /** Every file under a cloud folder. */
   const walk = async (connector: Connector, root: CloudEntry | null): Promise<CloudEntry[]> => {
     const files: CloudEntry[] = [];
-    const pending: (CloudEntry | null)[] = [root];
-    while (pending.length > 0 && files.length < MAX_WALK) {
-      const folder = pending.shift()!;
-      let cursor: string | undefined;
-      do {
-        const page = await connector.list(folder, cursor);
-        for (const e of page.entries) {
-          if (!connector.within(e, root)) continue;
-          if (e.kind === 'folder') pending.push(e);
-          else files.push(e);
-        }
-        cursor = page.nextCursor;
-      } while (cursor && files.length < MAX_WALK);
-    }
+    for await (const e of walkFolder(connector, root, root, { stop: () => files.length >= MAX_WALK })) files.push(e);
     return files;
   };
 

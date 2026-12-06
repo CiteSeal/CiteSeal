@@ -15,7 +15,7 @@ import type { AuditLog } from './audit';
 import type { Connector } from './connectors/types';
 import { acquisitionRoute } from './connectors/types';
 import { isOutlookDataFile } from './email/read';
-import { DERIVED_FOLDER } from './connectors/derived';
+import { walkFolder } from './connectors/walk';
 import type { AccessInfo, EvidenceStore } from './evidence';
 import { now } from './util';
 import { fileKey } from './fileindex';
@@ -119,21 +119,7 @@ export function createSearch(deps: {
 
   /** Every file under a source's folder, walking into subfolders, leaving out the copies the app keeps for itself. */
   async function* walk(connector: Connector, source: Source): AsyncGenerator<CloudEntry> {
-    const pending: (CloudEntry | null)[] = [source.root];
-    while (pending.length > 0) {
-      const folder = pending.shift()!;
-      let cursor: string | undefined;
-      do {
-        const page = await connector.list(folder, cursor);
-        for (const e of page.entries) {
-          if (!connector.within(e, source.root)) continue;
-          if (e.kind === 'folder') {
-            if (e.name !== DERIVED_FOLDER) pending.push(e);
-          } else yield e;
-        }
-        cursor = page.nextCursor;
-      } while (cursor);
-    }
+    yield* walkFolder(connector, source.root, source.root, { skipDerived: true });
   }
 
   /** The label a folder is named by when it cannot be reached. */

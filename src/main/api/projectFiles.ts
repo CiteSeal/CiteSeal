@@ -1,5 +1,6 @@
 import type { CloudEntry, FileNote, Project } from '../../shared/types';
 import { type Connector } from '../connectors';
+import { walkFolder } from '../connectors/walk';
 import { fileKey } from '../fileindex';
 import type { ApiDeps } from '../api';
 
@@ -71,35 +72,11 @@ export function createProjectWalker({
             });
             return false;
           };
-          if (connector.listAll) {
-            // One listing of everything under the folder, rather than a request for each folder in it.
-            let cursor: string | undefined;
-            do {
-              const page = await connector.listAll(source.root ?? null, cursor);
-              for (const e of page.entries) {
-                if (e.kind === 'folder' || !connector.within(e, source.root ?? null)) continue;
-                if (add(e)) break;
-              }
-              cursor = truncated ? undefined : page.nextCursor;
-            } while (cursor);
-            continue;
-          }
-          const pending: (CloudEntry | null)[] = [source.root ?? null];
-          while (pending.length > 0 && !truncated) {
-            const folder = pending.shift()!;
-            let cursor: string | undefined;
-            do {
-              const page = await connector.list(folder, cursor);
-              for (const e of page.entries) {
-                if (!connector.within(e, source.root ?? null)) continue;
-                if (e.kind === 'folder') {
-                  pending.push(e);
-                  continue;
-                }
-                if (add(e)) break;
-              }
-              cursor = truncated ? undefined : page.nextCursor;
-            } while (cursor);
+          // Where the provider has it, one listing of everything under the folder, rather than a request for each folder in it.
+          for await (const e of walkFolder(connector, source.root ?? null, source.root ?? null, {
+            flat: Boolean(connector.listAll),
+          })) {
+            if (add(e)) break;
           }
         } catch {
           // No account for this source on this computer, or it cannot be reached right now.
