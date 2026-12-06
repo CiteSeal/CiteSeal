@@ -1,6 +1,7 @@
 # Roadmap
 
-What CiteSeal could add next, from a review of the app against about twenty competing products on 2 December 2026.
+What CiteSeal could add next, from a review of the app against about twenty competing products on 2 December 2026,
+and against LiquidText, a reading and annotation app, on 5 December 2026.
 
 This is an internal planning note, not a promise. The website must not claim anything here until it ships and is in
 the manual (see `PRODUCT.md`). Facts about competitors come from vendor pages, release notes and trade press as of
@@ -233,6 +234,45 @@ the quality-check step.
 Hand batches of documents to reviewers, with a quality-check step before work is accepted. Everlaw Workflows has
 routing, assignment and QC sampling; Harvey assigns rows of a review table to people.
 
+### Active reading, from LiquidText
+
+LiquidText is a reading and annotation app (iPad, Mac, Windows) that lawyers use to pull passages out of documents,
+lay them out beside one another and link them. It has no AI and no evidence record; its strength is reading many
+documents at once.
+
+**Built on December 5 and 6, 2026** (manual, [chapter 4](manual/04-highlights.md) and
+[chapter 3](manual/03-files.md#any-two-documents-side-by-side)):
+
+- **The board** for LiquidText's workspace: highlights from any document as cards, notes, groups, several boards a
+  project, zoom and pan with Fit, cards sized by hand, each card opening its passage. A card holds only its
+  highlight's id, so what it quotes was checked when the highlight was made.
+- **Passage links** for its Ink Links: two highlights joined with a reason, listed under both, drawn as lines on the
+  board, shown side by side at a press.
+- **Tags on highlights**, filtered on the Highlights tab.
+- **Side by side** for its Pinch and parallel documents: any two documents, or one document twice, each pane at its
+  own place, and a document in sections saying where each pane is.
+- **PowerPoint**, which it imports: `.pptx` and `.ppt`, a slide to a unit, with speaker notes.
+
+**Still open**, roughly in the order they matter:
+
+- **The board beside the document.** LiquidText's workspace sits next to the page being read; ours is a tab of its
+  own, covered when a passage is opened. This is what defines the product.
+- **A board exported** to PDF or Word, as LiquidText exports its workspace; today a board cannot leave the app.
+- **Area highlights as pictures on cards**: the part of the page itself, as LiquidText's freeform excerpts show it,
+  not "An area of page 3".
+- **Collapsing a document to its search hits or highlights**, each with a little of what is around it, as its
+  Collapse and HighlightView do; our Highlights tab lists quotes without their surroundings.
+- **Acting on every search hit at once**: highlight, tag or link all of them.
+- **Saving web pages** into a project, which LiquidText imports from a browser.
+- **Links beyond two highlights**: a note linked to a passage, one link to several passages, links with a name.
+- **Three documents at once** (LiquidText allows three, five on Windows).
+- **One comment on several passages at once**, in different documents.
+
+- **Who has it:** LiquidText (Pro and Live tiers for most of the above); Hebbia and Harvey have cited workspaces of
+  their own, built on AI answers rather than on a reader's own excerpts.
+- **Fits with:** findings and the chronology could take cards from a board; the audit log already records every
+  change to one.
+
 ## Later
 
 - **A map** of the GPS positions in photographs. The app already reads them. Cellebrite, Belkasoft, Oxygen, Intella
@@ -263,6 +303,15 @@ routing, assignment and QC sampling; Harvey assigns rows of a review table to pe
   Exterro recognize faces; Magnet and Cellebrite detect edited or generated media. Both go against the app's rule that
   the assistant reports what it sees as something to corroborate
   ([chapter 14](manual/14-file-types.md#pictures)).
+- **Freehand ink, drawing with a finger, drawn comment boxes and a 32-color highlighter** (LiquidText): pen and tablet
+  features. Area highlights and numbered points cover what a forensic review needs to mark without words.
+- **Replacing a document with a newer version and keeping its notes** (LiquidText's Document Replace). It goes against
+  the fingerprint of each document; a recorded link to the newer version ("is a later version of") fits the evidence
+  record better.
+- **Bookmarks, Zotero and Mendeley, a second device as a second screen, and iPad, iPhone and Vision Pro apps**
+  (LiquidText).
+- **Making each document or board private within a shared project** (LiquidText Unlimited+). A project's members see
+  what it holds; who sees what is decided by who is on the project.
 
 ## Products reviewed
 
@@ -290,8 +339,13 @@ routing, assignment and QC sampling; Harvey assigns rows of a review table to pe
 | i2 Analyst's Notebook | Link analysis | Link, network and time analysis |
 | MindBridge | Audit analytics, SaaS | Every ledger transaction scored; Benford analysis; MCP server |
 | Valid8 | Forensic accounting, cloud | Transactions extracted with a link to their source; flow of funds |
+| LiquidText | Reading and annotation, desktop and tablet | Workspace of excerpts beside the document; Ink Links; Pinch and Collapse; real-time collaboration |
 
 ### Sources
+
+- LiquidText features, tiers and legal use (read on 5 December 2026): https://www.liquidtext.net/features,
+  https://www.liquidtext.net/pricing-features, https://www.liquidtext.net/legal,
+  https://www.liquidtext.net/enterprise, https://apps.apple.com/us/app/liquidtext/id922765270
 
 - Relativity aiR for Review results and validation:
   https://help.relativity.com/RelativityOne/Content/Relativity/aiR_for_Review/aiR_for_Review_results.htm
