@@ -652,6 +652,25 @@ h2.display {
   flex: none;
   overflow-x: auto;
   scrollbar-width: none;
+  /* A bar wider than the window fades out at the right edge while there is more to scroll to, so a tab cut off
+     there reads as continuing, not as its whole name. A bar that fits has no scroll timeline and no fade. */
+  mask-image: linear-gradient(to right, #000 calc(100% - var(--tabs-fade, 0px)), transparent);
+  animation: tabs-fade linear both;
+  animation-timeline: scroll(self x);
+}
+@property --tabs-fade {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes tabs-fade {
+  0%,
+  96% {
+    --tabs-fade: 36px;
+  }
+  100% {
+    --tabs-fade: 0px;
+  }
 }
 .tabs button {
   border: none;
