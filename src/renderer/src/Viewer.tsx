@@ -22,6 +22,7 @@ import { openLink, openLinks } from '../../shared/brand';
 import { api, onProjectChanged } from './api';
 import { mentionable, useViewedDocument } from './useViewedDocument';
 import { useFrames } from './useFrames';
+import { NoTranscript, SoundStage, useRecording, VideoStage } from './ViewerMedia';
 import { usePageTracking } from './usePageTracking';
 import { byPage, marksOf } from './viewerMarks';
 import { showSpeechLine, SpeechPane, useSpeechTranscript, useSubtitles } from './ViewerSpeech';
@@ -293,17 +294,9 @@ function DocumentPane(
   const [openingLinked, setOpeningLinked] = useState(false);
   /** The link just made, or the one just followed to this file: its card is marked as it appears. */
   const [freshLink, setFreshLink] = useState<string | null>(null);
-  // Video: the player, the captured frame open over it (if any), and the frames' pictures as they are fetched.
-  const video = useRef<HTMLVideoElement>(null);
-  const audio = useRef<HTMLAudioElement>(null);
-  const [now, setNow] = useState(0);
-  /** The pane the recording's speech transcript scrolls in. */
-  const speechPane = useRef<HTMLDivElement>(null);
   const [focusNote, setFocusNote] = useState<string | null>(null);
   /** The note on a captured frame that has the reader's attention: its pin and its line in the panel are marked together. */
   const [hotNote, setHotNote] = useState<string | null>(null);
-  /** Counts captures, so the shutter is drawn afresh for each. */
-  const [shutter, setShutter] = useState(0);
   /** The panel beside the page can be put away to give the page the width. Remembered on this computer. */
   const [ownPanel, setOwnPanel] = useState(() => {
     // In a narrow window the details open over the page, so the page is shown first.
@@ -321,8 +314,6 @@ function DocumentPane(
   const panelBox = useRef<HTMLElement>(null);
   /** Where the pages were scrolled to last, so the color bar can follow them. */
   const scrolled = useRef({ left: 0, top: 0 });
-  /** Where the speech transcript beside a recording was scrolled to last. */
-  const speechScrolled = useRef({ left: 0, top: 0 });
 
   /**
    * The color bar is fixed to the window, so when the pane under it scrolls it moves by as much rather
@@ -800,6 +791,8 @@ function DocumentPane(
       comment: '',
     });
   };
+  // Video: the player, the captured frame open over it (if any), and the frames' pictures as they are fetched.
+  const { video, audio, now, setNow, speechPane, speechScrolled, media } = useRecording(doc);
   const { openGrab, setOpenGrab, pictures, capture, saveGrab, seek } = useFrames({
     projectId: project.id,
     doc,
@@ -821,12 +814,6 @@ function DocumentPane(
       line?.querySelector('input')?.focus();
     });
   };
-
-  // The player keeps the address it started with. Each reading of the document is given a new one, and handing
-  // that to the player would start the recording over every time something is saved.
-  const played = useRef<{ id: string; url: string } | null>(null);
-  if (doc?.media && played.current?.id !== doc.record.id) played.current = { id: doc.record.id, url: doc.media };
-  const media = doc?.media ? played.current?.url : undefined;
 
   // A recording's speech transcript is read beside it: its lines follow the player, and words marked or quoted in it carry their time.
   const { speech, rows: speechRows, cues } = useSpeechTranscript(project.id, doc);
@@ -1686,84 +1673,36 @@ function DocumentPane(
               />
             ))}
           {doc.kind === 'video' && (
-            <div className="video-stage">
-              <div className="stage-view">
-                {/* Kept in place while a captured frame is open over it, so it is where it was left. */}
-                <video
-                  ref={video}
-                  src={media}
-                  controls
-                  preload="metadata"
-                  crossOrigin="anonymous"
-                  hidden={Boolean(openFrame)}
-                  onTimeUpdate={(e) => setNow(e.currentTarget.currentTime)}
-                  onSeeked={(e) => setNow(e.currentTarget.currentTime)}
-                  onError={() =>
-                    ctx.notify(
-                      'This video cannot be played here. Its format may be one the app cannot decode; it is still fingerprinted and recorded.',
-                    )
-                  }
-                />
-                {openFrame && (
-                  <FrameStage
-                    grab={openFrame}
-                    picture={pictures[openFrame.id]}
-                    readOnly={readOnly}
-                    hot={hotNote}
-                    fresh={focusNote}
-                    onPick={pickNote}
-                    onAdd={(x, y) => {
-                      const id = `fn_${Date.now().toString(36)}`;
-                      setFocusNote(id);
-                      void saveGrab(openFrame.id, { notes: [...openFrame.notes, { id, x, y, text: '' }] });
-                    }}
-                  />
-                )}
-                {/* The shutter: a brief flash over the picture as the frame is taken. */}
-                {shutter > 0 && <span key={shutter} className="shutter" aria-hidden="true" />}
-              </div>
-              <div className="video-bar">
-                {openFrame ? (
-                  <button onClick={() => setOpenGrab(null)}>Back to the video</button>
-                ) : (
-                  !readOnly && (
-                    <button
-                      id="capture-frame"
-                      className="primary"
-                      disabled={!doc.media}
-                      onClick={() => {
-                        setShutter((n) => n + 1);
-                        void capture();
-                      }}
-                    >
-                      Capture this frame
-                    </button>
-                  )
-                )}
-                {!openFrame && canHear && (
-                  <button id="transcribe-speech" onClick={() => setHearing(true)}>
-                    Transcribe speech…
-                  </button>
-                )}
-                {!openFrame && withSpeech && (
-                  <button
-                    id="subtitles"
-                    aria-pressed={subtitles}
-                    title="Show the speech transcript's lines over the video as they are said"
-                    onClick={() => setSubtitles(!subtitles)}
-                  >
-                    {subtitles ? 'Hide subtitles' : 'Show subtitles'}
-                  </button>
-                )}
-                <span className="muted small">
-                  {openFrame
-                    ? readOnly
-                      ? 'A frame captured from the video.'
-                      : 'Click the picture to put a note on that spot.'
-                    : `At ${clock(now)}. A captured frame is kept as a picture with its moment and its own fingerprint; comment on it in the panel.`}
-                </span>
-              </div>
-            </div>
+            <VideoStage
+              video={video}
+              media={media}
+              playable={Boolean(doc.media)}
+              now={now}
+              onTime={setNow}
+              onError={() =>
+                ctx.notify(
+                  'This video cannot be played here. Its format may be one the app cannot decode; it is still fingerprinted and recorded.',
+                )
+              }
+              openFrame={openFrame}
+              picture={openFrame && pictures[openFrame.id]}
+              readOnly={readOnly}
+              hot={hotNote}
+              fresh={focusNote}
+              onPickNote={pickNote}
+              onAddNote={(frame, at) => {
+                const id = `fn_${Date.now().toString(36)}`;
+                setFocusNote(id);
+                void saveGrab(frame.id, { notes: [...frame.notes, { id, ...at, text: '' }] });
+              }}
+              onBack={() => setOpenGrab(null)}
+              onCapture={() => void capture()}
+              canHear={canHear}
+              onHear={() => setHearing(true)}
+              withSpeech={Boolean(withSpeech)}
+              subtitles={subtitles}
+              onSubtitles={setSubtitles}
+            />
           )}
           {doc.kind === 'image' && (
             <div className="video-stage">
@@ -1803,54 +1742,24 @@ function DocumentPane(
             </div>
           )}
           {sound && (
-            <div className="video-stage">
-              <audio
-                ref={audio}
-                src={media}
-                controls
-                preload="metadata"
-                onTimeUpdate={(e) => setNow(e.currentTarget.currentTime)}
-                onSeeked={(e) => setNow(e.currentTarget.currentTime)}
-                onError={() =>
-                  ctx.notify(
-                    'This recording cannot be played here. Its format may be one the app cannot decode; it is still fingerprinted and recorded.',
-                  )
-                }
-              />
-              <div className="video-bar">
-                {canHear && (
-                  // The one thing to do with a recording that has no transcript yet.
-                  <button
-                    id="transcribe-speech"
-                    className={doc.speechId ? undefined : 'primary'}
-                    onClick={() => setHearing(true)}
-                  >
-                    Transcribe speech…
-                  </button>
-                )}
-                <span className="muted small">
-                  At {clock(now)}.
-                  {withSpeech &&
-                    !readOnly &&
-                    ' Highlights, findings and facts are made on the transcript, and keep the time the words were said.'}
-                </span>
-              </div>
-            </div>
+            <SoundStage
+              audio={audio}
+              media={media}
+              now={now}
+              onTime={setNow}
+              onError={() =>
+                ctx.notify(
+                  'This recording cannot be played here. Its format may be one the app cannot decode; it is still fingerprinted and recorded.',
+                )
+              }
+              canHear={canHear}
+              transcribed={Boolean(doc.speechId)}
+              onHear={() => setHearing(true)}
+              withSpeech={Boolean(withSpeech)}
+              readOnly={readOnly}
+            />
           )}
-          {(sound || doc.kind === 'video') && doc.media && !doc.speechId && (
-            <section className="spoken-pane none" aria-label="Speech transcript">
-              <div className="spoken-pane-head">
-                <div>
-                  <h2>Speech transcript</h2>
-                  <span className="muted small">
-                    {canHear
-                      ? 'What is said has not been written out yet. Press Transcribe speech… and the transcript is shown here, with a time on every line, following the recording as it plays.'
-                      : 'What is said in this recording has not been written out.'}
-                  </span>
-                </div>
-              </div>
-            </section>
-          )}
+          {(sound || doc.kind === 'video') && doc.media && !doc.speechId && <NoTranscript canHear={canHear} />}
           {withSpeech && (
             <SpeechPane
               pane={speechPane}
