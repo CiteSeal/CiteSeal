@@ -52,6 +52,8 @@ export function createLive(deps: { core: ShareCore; store: Store; sync: SyncClie
   let onLive: ((projectId: string, from: { memberId: string; deviceId: string }, message: LiveMessage) => void) | null =
     null;
   let onChatNotice: ((projectId: string, chatId: string, change: string) => void) | null = null;
+  /** Told each time notices start arriving again: for every project (null), or for one with a stream of its own. */
+  let onReady: ((projectId: string | null) => void) | null = null;
   const listening = new Map<string, AbortController>();
   let liveQueue: Promise<unknown> = Promise.resolve();
   const LIVE_MAX_AGE_MS = 60_000;
@@ -124,8 +126,10 @@ export function createLive(deps: { core: ShareCore; store: Store; sync: SyncClie
           await sync.stream(
             `/projects/${projectId}/live`,
             (event, data) => {
-              if (event === 'ready') failures = 0;
-              else if (event === 'chat') heardChat(projectId, data);
+              if (event === 'ready') {
+                failures = 0;
+                onReady?.(projectId);
+              } else if (event === 'chat') heardChat(projectId, data);
               else if (event === 'live') heardLive(projectId, data);
             },
             control.signal,
@@ -216,6 +220,7 @@ export function createLive(deps: { core: ShareCore; store: Store; sync: SyncClie
   const onNotice = (event: string, data: string): void => {
     if (event === 'ready') {
       connected = true;
+      onReady?.(null);
       return hooks?.reconcile(false);
     }
     let d: { projectId?: unknown; headSeq?: unknown; chatId?: unknown };
@@ -339,6 +344,10 @@ export function createLive(deps: { core: ShareCore; store: Store; sync: SyncClie
     },
     setChatNoticeHandler(handler: typeof onChatNotice): void {
       onChatNotice = handler;
+    },
+    /** Notices missed while disconnected (the computer asleep, say) are not sent again: this is told to look. */
+    setReadyHandler(handler: typeof onReady): void {
+      onReady = handler;
     },
     setEventHooks(h: EventHooks): void {
       hooks = h;

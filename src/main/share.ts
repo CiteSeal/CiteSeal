@@ -326,6 +326,7 @@ export function createShare(deps: ShareDeps) {
     syncListeners,
     setLiveHandler: live.setLiveHandler,
     setChatNoticeHandler: live.setChatNoticeHandler,
+    setReadyHandler: live.setReadyHandler,
     setEventHooks: live.setEventHooks,
     noticesConnected: live.noticesConnected,
     sharedChats,

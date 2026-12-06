@@ -649,6 +649,30 @@ export function chatMethods(
     if (!head || state.lock || head.memberId !== me().id || !(await fromMyPhone(head.deviceId))) return;
     await runShared(chatId, projectId, 0);
   };
+  /**
+   * A question asked on the phone while this computer was asleep or offline sent its notice then, and the notice is
+   * not sent again. So each time notices start arriving, the queues of this person's shared sessions are looked at
+   * once, and what their phone left waiting is run.
+   */
+  let sweeping = false;
+  const sweepPhone = async (projectId: string | null): Promise<void> => {
+    if (sweeping || !(await answeringPhone())) return;
+    sweeping = true;
+    try {
+      const mine = db.projects.filter(
+        (p) => (projectId === null || p.id === projectId) && p.memberIds.includes(me().id) && share.isShared(p.id),
+      );
+      for (const p of mine) {
+        const listed = await share.listChats(p.id).catch(() => []);
+        // Each runs on its own, so a long answer in one session does not hold up the others.
+        for (const c of listed.filter((x) => x.shared && !watched.has(x.id)))
+          void checkPhone(c.id, p.id).catch(() => {});
+      }
+    } finally {
+      sweeping = false;
+    }
+  };
+  share.setReadyHandler?.((projectId) => void sweepPhone(projectId).catch(() => {}));
   share.setChatNoticeHandler?.((projectId, chatId, change) => {
     if (watched.has(chatId)) void checkShared(chatId, projectId);
     else if (!change || change === 'queue') void checkPhone(chatId, projectId).catch(() => {});
