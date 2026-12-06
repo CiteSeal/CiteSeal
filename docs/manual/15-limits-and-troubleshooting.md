@@ -7,9 +7,10 @@
 - **Tell speakers apart, or hear anything but speech.** A speech transcript (see
   [chapter 14](14-file-types.md#speech-in-recordings-and-video)) writes out what is said and when, not who said it,
   and nothing about tone, music or other sounds. It can mishear, so the recording stays the evidence.
-- **Read chat exports, older PowerPoint files** (.ppt), **OpenDocument text and presentations, or archives other
+- **Read chat exports, OpenDocument text and presentations, or archives other
   than ZIP** (.rar, .7z, .tar). They are acquired and given a fingerprint, but not read. Spreadsheets, Excel's and
-  OpenDocument's, are read (see [chapter 14](14-file-types.md#spreadsheets)), and so are ZIP archives (see
+  OpenDocument's, are read (see [chapter 14](14-file-types.md#spreadsheets)), and so are PowerPoint presentations
+  (see [chapter 14](14-file-types.md#powerpoint-presentations)) and ZIP archives (see
   [chapter 14](14-file-types.md#zip-archives)).
 - **Unpack everything in a ZIP archive.** A file protected by a password, one over 200 MB, the files after the first
   5,000 or past 2 GB unpacked from one archive in all, the clutter a Mac adds, and a damaged file are listed but not

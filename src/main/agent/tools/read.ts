@@ -211,7 +211,7 @@ export function readTools(kit: ToolKit): AgentTool[] {
       'Acquire a file as evidence and start reading it. The file is downloaded read-only, hashed (SHA-256), checked against ' +
         "the provider's hash and recorded in the chain-of-custody log. Returns an evidence_id plus the text of the first " +
         'pages. Use read_pages with next_start_page to continue. If the question is what documents a long PDF holds or where each ' +
-        'begins (a volume of exhibits), call find_document_parts on it instead of reading it page by page. Text is read from PDF, Word (DOCX and DOC, with notes, headers, comments, tracked changes and hidden text), spreadsheets (XLSX, XLS, ' +
+        'begins (a volume of exhibits), call find_document_parts on it instead of reading it page by page. Text is read from PDF, Word (DOCX and DOC, with notes, headers, comments, tracked changes and hidden text), PowerPoint (PPTX and PPT; one slide per unit, with its speaker notes and comments), spreadsheets (XLSX, XLS, ' +
         'ODS; one sheet per unit) and plain-text files; a ZIP archive reads as the list of the files in it, each unpacked ' +
         'as a document of its own that open_archive_entry opens; ' +
         'photographs and scans of documents are read by OCR on this computer, and so is the writing visible in a video ' +

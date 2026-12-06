@@ -14,7 +14,7 @@ import type { PageTable, ScanWord } from '../shared/types';
 import { openProtected, PasswordProtected } from './offcrypto';
 import { compoundStreams, isCompoundFile, type OfficeFile } from './cfb';
 
-export type TextUnit = 'page' | 'section' | 'frame' | 'sheet' | 'message';
+export type TextUnit = 'page' | 'section' | 'frame' | 'sheet' | 'message' | 'slide';
 
 export interface ExtractedText {
   /**
@@ -566,6 +566,24 @@ export async function extractPages(bytes: Buffer, fileName: string, options: Ext
     }
   }
 
+  // PowerPoint: a slide to a unit, with its speaker notes and comments.
+  if (['.pptx', '.pptm', '.ppsx', '.ppsm'].includes(ext)) {
+    const { readPptx } = await import('./pptx');
+    try {
+      return { unit: 'slide', pages: await readPptx(office(bytes, options.passwords)) };
+    } catch (err) {
+      throw unreadable(err);
+    }
+  }
+  if ((ext === '.ppt' || ext === '.pps') && isCompoundFile(bytes)) {
+    const { readPpt } = await import('./ppt');
+    try {
+      return { unit: 'slide', pages: readPpt(office(bytes, options.passwords)) };
+    } catch (err) {
+      throw unreadable(err);
+    }
+  }
+
   if (ext === '.docx' || ext === '.docm') {
     const { readDocx } = await import('./docx');
     try {
@@ -588,7 +606,7 @@ export async function extractPages(bytes: Buffer, fileName: string, options: Ext
 
   throw new UnsupportedDocument(
     `Text extraction is not supported for "${ext || 'files without an extension'}". ` +
-      'Supported: PDF (including scans), Word (DOCX, DOC), Excel and OpenDocument workbooks (XLSX, XLS, ODS), email (EML, MSG, MBOX), ZIP archives, images, videos, and any plain-text file such as source code, scripts and logs. The file was still acquired and hashed; inspect_metadata still works on it.',
+      'Supported: PDF (including scans), Word (DOCX, DOC), PowerPoint (PPTX, PPT), Excel and OpenDocument workbooks (XLSX, XLS, ODS), email (EML, MSG, MBOX), ZIP archives, images, videos, and any plain-text file such as source code, scripts and logs. The file was still acquired and hashed; inspect_metadata still works on it.',
   );
 }
 

@@ -18,7 +18,7 @@ import type { OfficeFile } from './cfb';
 
 /** The document is protected with a password, and none of those given opens it. */
 export class PasswordProtected extends Error {
-  constructor(what: 'Word document' | '.doc document' | 'workbook' | '.xls workbook') {
+  constructor(what: 'Word document' | '.doc document' | 'workbook' | '.xls workbook' | 'presentation') {
     super(
       `This ${what} is protected with a password, so its ${what.endsWith('workbook') ? 'cells' : 'text'} cannot be ` +
         'read. Enter its password on the document screen to read it.',

@@ -23,7 +23,19 @@ import { SHEET_EXT } from './spreadsheet';
 import { isArchiveEntry } from '../shared/parts';
 
 /** Kinds of file earlier versions of the app passed over as unreadable, which it reads now. */
-const READ_SINCE = new Set([...SHEET_EXT, '.doc', '.msg', '.mbox', '.zip']);
+const READ_SINCE = new Set([
+  ...SHEET_EXT,
+  '.doc',
+  '.msg',
+  '.mbox',
+  '.zip',
+  '.pptx',
+  '.pptm',
+  '.ppsx',
+  '.ppsm',
+  '.ppt',
+  '.pps',
+]);
 /**
  * Kinds of file the app reads more of than it did, with when: one indexed before then is read again once. A .docx
  * has been read with its tracked changes, hidden text, notes, headers and comments since this date.

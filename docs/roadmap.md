@@ -27,8 +27,8 @@ On December 3, 2026 the three items under **Now**, and cite-checking, the second
 wrote to whom, findings as Excel, and the gaps left in review tables and the chronology were built. Everything else
 below is tabled until it is taken up again:
 
-- reading older PowerPoint files (.ppt) and chat exports (Slack, Teams, WhatsApp) (ZIP archives, and Outlook data
-  files, PST and OST, were built on December 5, 2026);
+- reading chat exports (Slack, Teams, WhatsApp) (ZIP archives, and Outlook data files, PST and OST, were built on
+  December 5, 2026; PowerPoint, .pptx and .ppt, on December 6);
 - languages other than English; first-pass coding with measured accuracy; reusable instructions;
 - the assistant saving a document as Word, and captured frames in the exports;
 - a quality-check step and batches in review (rows can be given to teammates);
@@ -95,7 +95,8 @@ Read the file types that are acquired but not read today
 
 - email containers: PST, MBOX and MSG (MBOX and MSG read since December 3, 2026, PST and OST since December 5);
 - spreadsheets: XLSX (forensic accountants cannot work without them);
-- older Office formats: .doc, .xls, .ppt (.doc and .xls read since December 3, 2026);
+- older Office formats: .doc, .xls, .ppt (.doc and .xls read since December 3, 2026; .ppt, with .pptx, since
+  December 6);
 - ZIP archives (read since December 5, 2026);
 - chat exports (Slack, Teams, WhatsApp).
 
@@ -124,7 +125,10 @@ own fingerprint and audit entry, searched, listed under the archive on the Files
 and opened by the assistant (`open_archive_entry`); taken from the archive again when its copy is missing, never saved a
 second time beside the originals. Limits: 200 MB a file, 5,000 files and 2 GB an archive, three archives deep; files
 protected by a password, the clutter a Mac adds and damaged files listed with the reason. Still open: other archive
-kinds (.rar, .7z, .tar), password-protected ZIPs, PST, .ppt and chat exports.
+kinds (.rar, .7z, .tar), password-protected ZIPs and chat exports. **PowerPoint built on December 6, 2026** (manual,
+[chapter 14](manual/14-file-types.md#powerpoint-presentations)): `.pptx` and `.ppt` read a slide to a unit in the
+order of the slide show, with speaker notes, and a `.pptx`'s tables, picture descriptions, hidden slides and comments;
+a `.pptx` with a password to open asks for it. Still open: a `.ppt`'s comments, and encrypted `.ppt` files.
 
 - **Who has it:** every eDiscovery platform (Relativity, Everlaw, DISCO, Reveal, Logikcull), Nuix, Intella.
 - **Notes:** each item unpacked from a container needs its own evidence record pointing at the container, the way OCR

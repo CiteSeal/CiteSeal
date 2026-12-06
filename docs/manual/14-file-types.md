@@ -8,6 +8,7 @@ the assistant can read.
 |---|---|---|
 | PDF with text, Word (.docx and .doc, see below), and any plain-text file: text, CSV, HTML, source code, scripts, logs | The text is taken from the file. A page that is a scan, or whose text is a poor reading, is read by OCR instead (see [below](#text-read-by-ocr)). | Yes |
 | Email: a message (.eml, Outlook .msg) or a mailbox (.mbox, or an Outlook data file: .pst, .ost) | Each message's headers and body; its attachments open as documents of their own (see below). | Yes |
+| PowerPoint presentation (.pptx, .ppt, and slide shows: .ppsx, .pps) | Each slide's text, a slide to a unit, in the order of the slide show, with its speaker notes and comments (see [below](#powerpoint-presentations)). | Yes, with the slide |
 | ZIP archive (.zip) | The list of the files in it; each file is unpacked as a document of its own and read as what it is (see [below](#zip-archives)). | The list, yes; each file, as a document of its own |
 | Spreadsheet: Excel (.xlsx, .xlsm, .xls) or OpenDocument (.ods) | Each sheet's cells, row by row, with its formulas, comments and what it keeps hidden (see below). | Yes, with the sheet and cells |
 | Scanned PDF, photograph or screenshot of a document (PNG, JPEG, WebP, BMP, GIF, HEIC) | Read by text recognition (OCR) on this computer: the app reads the printed text in the picture or scan. | Yes, labeled "read by OCR" |
@@ -15,7 +16,7 @@ the assistant can read.
 | Video (MP4, MOV, WebM) | Up to 40 frames spread across the video, no closer than a second apart, with on-screen writing read by OCR; the model can look at frames. What is said is read once you make a speech transcript. | On-screen writing, labeled with frame and time; speech, from its transcript |
 | Sound recording (MP3, WAV, M4A, AAC, OGG, Opus, FLAC) | Not read until you make a speech transcript: the app writes out what is said, on this computer. You can play it in the app. | Yes, from the speech transcript, with the time |
 | Handwriting | OCR is unreliable, and so is a handwritten number on a sticker; the model looks at the picture and reads it itself. | Only from a formatted transcript (see below) |
-| Anything else (older PowerPoint files, other kinds of archive such as .rar and .7z) | Acquired and fingerprinted; the stored details where available. | No |
+| Anything else (OpenDocument text and presentations, other kinds of archive such as .rar and .7z) | Acquired and fingerprinted; the stored details where available. | No |
 
 ## Word documents
 
@@ -46,7 +47,7 @@ read as text.
 
 ### Documents saved with a password to open
 
-A Word document or an Excel workbook can be saved with a **password to open**. Such a file is encrypted, so nothing
+A Word document, an Excel workbook or a PowerPoint presentation (`.pptx`) can be saved with a **password to open**. Such a file is encrypted, so nothing
 in it can be read without the password. Open it on the document screen and the app asks for the password. Give the
 right one and the document is read like any other.
 
@@ -70,6 +71,30 @@ moved-away text without saying so, and ran hidden text in with the rest. A `.doc
 next time it is opened or an automated check runs. An ordinary document reads as before, so its sections keep their
 numbers; one with line breaks within paragraphs used to have those lines run together, and now keeps them apart, so a
 section may start a few words earlier or later than before.
+
+## PowerPoint presentations
+
+A presentation, whether a `.pptx` (PowerPoint 2007 and later, and a `.pptm` or a slide show saved as `.ppsx`) or a
+`.ppt` (PowerPoint 97 to 2003, or a `.pps`), is read a slide to a unit, in the order the slides are shown, whatever
+order the file keeps them in. A citation, a highlight or a search hit says which slide ("slide 4"), and the document
+screen shows each slide's words as a card labeled with its number.
+
+- **The words on the slide**, shape by shape: the title first, as PowerPoint puts it, then the other text, a paragraph
+  to a line. A table reads as its rows, its cells separated by tabs. In a `.pptx`, a picture is given by its
+  description where it has one (`[Picture: Chart of quarterly revenue]`), and the slide number is left out.
+- **A slide hidden from the slide show** says so on its first line, in a `.pptx`.
+- **Speaker notes** follow, under `--- Speaker notes ---`.
+- **Comments** come last in a `.pptx`, under `--- Comments ---`, each with its author and when it was made, replies
+  after the comment they answer: `Dana Reyes, 2023-03-14 09:30: Check the 12% against the ledger`.
+
+The slides' look, their pictures themselves, charts, diagrams (SmartArt) and embedded objects are not read, and a
+`.ppt`'s comments are not read either. A `.pptx` saved with a password to open asks for its password like a Word
+document (see [below](#documents-saved-with-a-password-to-open)). A `.ppt` saved with one cannot be read: the app does
+not open encrypted PowerPoint 97–2003 files, and says to save the presentation as `.pptx` in PowerPoint. A PowerPoint
+95 file or older is not read either; the app says so. Each is still acquired and fingerprinted.
+
+Earlier versions of the app did not read presentations at all. One passed over then is read the next time it is
+searched, opened or an automated check runs.
 
 ## Email
 

@@ -484,7 +484,7 @@ export interface SearchHit {
   evidenceId: string;
   name: string;
   path: string;
-  unit: 'page' | 'section' | 'frame' | 'sheet' | 'message';
+  unit: 'page' | 'section' | 'frame' | 'sheet' | 'message' | 'slide';
   page: number;
   /** The words around the first match on the page. */
   snippet: string;
@@ -628,7 +628,7 @@ export interface TriageReport {
 /** A highlight as listed across a project. */
 export type HighlightEntry = Annotation & {
   fileName: string;
-  unit: 'page' | 'section' | 'frame' | 'sheet' | 'message';
+  unit: 'page' | 'section' | 'frame' | 'sheet' | 'message' | 'slide';
   /** Replies in the highlight's thread, not counting deleted ones. */
   replies: number;
 };
@@ -690,7 +690,7 @@ export interface Annotation {
   origin?: {
     evidenceId: string;
     name: string;
-    unit?: 'page' | 'section' | 'frame' | 'sheet' | 'message';
+    unit?: 'page' | 'section' | 'frame' | 'sheet' | 'message' | 'slide';
     page?: number;
   };
   /**
@@ -732,7 +732,7 @@ export interface PassageEnd {
   annotationId: string;
   evidenceId: string;
   fileName: string;
-  unit: 'page' | 'section' | 'frame' | 'sheet' | 'message';
+  unit: 'page' | 'section' | 'frame' | 'sheet' | 'message' | 'slide';
   page: number;
   /** The highlighted words; empty for an area or a point. */
   quote: string;
@@ -905,7 +905,7 @@ export interface ViewedDocument extends DocumentHints {
    */
   sections?: string[];
   /** What each of `sections` is: a "section" the app split the text into, or a "page" or "frame" it was read from. */
-  unit?: 'page' | 'section' | 'frame' | 'sheet' | 'message';
+  unit?: 'page' | 'section' | 'frame' | 'sheet' | 'message' | 'slide';
   /** An email or mailbox, or a PDF that holds an email thread: its messages and attachments. */
   email?: EmailView;
   /**
@@ -1156,7 +1156,7 @@ export interface Citation {
   filePath: string;
   sha256: string;
   version: string | null;
-  unit: 'page' | 'section' | 'frame' | 'sheet' | 'message';
+  unit: 'page' | 'section' | 'frame' | 'sheet' | 'message' | 'slide';
   /** Videos: the moment, in seconds, of the frame the quote was read from. */
   atSeconds?: number;
   /** Workbooks: the cells the quoted words are in, found by the check ("Ledger!C14", "'Bank 2023'!B3:D3"). */
