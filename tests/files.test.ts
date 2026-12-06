@@ -2,18 +2,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { createTools } from '../src/main/agent/tools';
-import { createApi } from '../src/main/api';
 import { AuditLog } from '../src/main/audit';
 import { EvidenceStore, IntegrityError } from '../src/main/evidence';
 import { extractPages, looksLikeText } from '../src/main/extract';
 import { createFullText } from '../src/main/fullText';
 import { readWorkbook } from '../src/main/spreadsheet';
 import { createSearch } from '../src/main/search';
-import { MemorySecretStore } from '../src/main/secrets';
 import { Store } from '../src/main/store';
 import { describeAudit } from '../src/shared/auditText';
 import { mentionOf } from '../src/shared/mentions';
-import { fixture, tempDir } from './helpers';
+import { fixture, freshStore, LAPTOP, tempDir, testApi } from './helpers';
 import type { AgentEvent } from '../src/shared/types';
 
 describe('reading documents without keeping copies', () => {
@@ -321,20 +319,11 @@ describe('labels, links and uploaded files', () => {
   });
 
   it('adds files from this computer to a project as their own source, edits labels by hand, and switches a review to another model', async () => {
-    const dir = tempDir();
-    const store = new Store(dir);
-    const audit = new AuditLog(path.join(dir, 'audit.jsonl'));
+    const { dir, store, audit } = freshStore();
     const outside = tempDir();
     fs.writeFileSync(path.join(outside, 'memo.txt'), 'Meeting moved to 14 March.');
     const picked: { files: string[] } = { files: [] };
-    const api = createApi({
-      store,
-      audit,
-      secrets: new MemorySecretStore(),
-      evidence: new EvidenceStore(dir, store, audit),
-      openUrl: async () => {},
-      emit: () => {},
-      chooseSavePath: async () => null,
+    const api = testApi({ store, audit }, null, {
       chooseFiles: async () => picked.files,
     });
     const project = await api.createProject({ name: 'Uploads', description: '' });
@@ -407,9 +396,7 @@ describe('labels, links and uploaded files', () => {
 describe("choosing among a provider's models", () => {
   it('lists what each provider offers, leaves out models that cannot hold a conversation, and runs a review on the one picked', async () => {
     const { vi } = await import('vitest');
-    const dir = tempDir();
-    const store = new Store(dir);
-    const audit = new AuditLog(path.join(dir, 'audit.jsonl'));
+    const { store, audit } = freshStore();
     const asked: string[] = [];
     vi.stubGlobal(
       'fetch',
@@ -426,16 +413,7 @@ describe("choosing among a provider's models", () => {
     );
     const used: string[] = [];
     const fx = fixture();
-    const api = createApi({
-      store,
-      audit,
-      secrets: new MemorySecretStore(),
-      evidence: new EvidenceStore(dir, store, audit),
-      openUrl: async () => {},
-      emit: () => {},
-      chooseSavePath: async () => null,
-      connectorFor: () => fx.drive,
-      publicIp: async () => null,
+    const api = testApi({ store, audit }, fx.drive, {
       modelProviderFor: (profile) => ({
         async run() {
           used.push(profile.model);
@@ -506,26 +484,14 @@ describe('highlights, comments and frozen copies', () => {
   const frozenPdf = fs.readFileSync(path.join(__dirname, 'fixtures', 'frozen.pdf'));
 
   const setup = async () => {
-    const dir = tempDir();
-    const store = new Store(dir);
-    const audit = new AuditLog(path.join(dir, 'audit.jsonl'));
-    const evidence = new EvidenceStore(dir, store, audit);
+    const { store, audit, evidence } = freshStore();
     const fx = fixture();
     fx.drive.put('/Case/Master services agreement.txt', AGREEMENT);
     let printed = 0;
     const changes: unknown[] = [];
-    const api = createApi({
-      store,
-      audit,
-      secrets: new MemorySecretStore(),
-      evidence,
-      openUrl: async () => {},
-      emit: () => {},
+    const api = testApi({ store, audit, evidence }, fx.drive, {
       changed: (change) => changes.push(change),
-      chooseSavePath: async () => null,
-      connectorFor: () => fx.drive,
-      publicIp: async () => null,
-      clientInfo: () => ({ ip: ['10.0.0.9'], host: 'laptop' }),
+      clientInfo: () => LAPTOP,
       freeze: async (html) => {
         printed += 1;
         expect(html).toContain('renews automatically');
@@ -1574,25 +1540,13 @@ describe('a mention of another document', () => {
 
 describe('transcribing a document from the Evidence tab', () => {
   it('uses the chosen model, keeps the transcript under the original, and records the access and each call', async () => {
-    const dir = tempDir();
-    const store = new Store(dir);
-    const audit = new AuditLog(path.join(dir, 'audit.jsonl'));
-    const evidence = new EvidenceStore(dir, store, audit);
+    const { store, audit, evidence } = freshStore();
     evidence.ocr = async () => ({ text: 'Invoice 7', confidence: 80 });
     const fx = fixture();
     fx.drive.put('/Case/invoice.png', fs.readFileSync(path.join(__dirname, 'fixtures', 'scan.png')));
     const used: string[] = [];
-    const api = createApi({
-      store,
-      audit,
-      secrets: new MemorySecretStore(),
-      evidence,
-      openUrl: async () => {},
-      emit: () => {},
-      chooseSavePath: async () => null,
-      connectorFor: () => fx.drive,
-      publicIp: async () => null,
-      clientInfo: () => ({ ip: ['10.0.0.9'], host: 'laptop' }),
+    const api = testApi({ store, audit, evidence }, fx.drive, {
+      clientInfo: () => LAPTOP,
       modelProviderFor: (profile) => ({
         async run() {
           used.push(profile.model);
@@ -1644,25 +1598,14 @@ describe('transcribing a document from the Evidence tab', () => {
 
 describe('deleting a transcript the app made', () => {
   it('takes the findings on it with it, is held by a highlight, and is recorded; new findings go to the original', async () => {
-    const dir = tempDir();
-    const store = new Store(dir);
-    const audit = new AuditLog(path.join(dir, 'audit.jsonl'));
-    const evidence = new EvidenceStore(dir, store, audit);
+    const { store, audit, evidence } = freshStore();
     const events: AgentEvent[] = [];
     evidence.ocr = async () => ({ text: 'Invoice 7', confidence: 80 });
     const fx = fixture();
     fx.drive.put('/Case/invoice.png', fs.readFileSync(path.join(__dirname, 'fixtures', 'scan.png')));
-    const api = createApi({
-      store,
-      audit,
-      secrets: new MemorySecretStore(),
-      evidence,
-      openUrl: async () => {},
+    const api = testApi({ store, audit, evidence }, fx.drive, {
       emit: (ev) => events.push(ev),
-      chooseSavePath: async () => null,
-      connectorFor: () => fx.drive,
-      publicIp: async () => null,
-      clientInfo: () => ({ ip: ['10.0.0.9'], host: 'laptop' }),
+      clientInfo: () => LAPTOP,
       modelProviderFor: (profile) => ({
         async run() {
           return { text: '# lnv0ice ?? ?', toolCalls: [], stop: 'end', servedModel: profile.model };
@@ -1784,10 +1727,7 @@ describe('deleting a transcript the app made', () => {
 
 describe('reading a document again by text recognition', () => {
   it('reads a picture again on a person’s request, records who asked, and is refused for a viewer and for a copy', async () => {
-    const dir = tempDir();
-    const store = new Store(dir);
-    const audit = new AuditLog(path.join(dir, 'audit.jsonl'));
-    const evidence = new EvidenceStore(dir, store, audit);
+    const { store, audit, evidence } = freshStore();
     let said = 'Invoice 7';
     let calls = 0;
     evidence.ocr = async () => {
@@ -1796,17 +1736,7 @@ describe('reading a document again by text recognition', () => {
     };
     const fx = fixture();
     fx.drive.put('/Case/invoice.png', fs.readFileSync(path.join(__dirname, 'fixtures', 'scan.png')));
-    const api = createApi({
-      store,
-      audit,
-      secrets: new MemorySecretStore(),
-      evidence,
-      openUrl: async () => {},
-      emit: () => {},
-      chooseSavePath: async () => null,
-      connectorFor: () => fx.drive,
-      publicIp: async () => null,
-    });
+    const api = testApi({ store, audit, evidence }, fx.drive);
     store.db.connections.push({ id: 'conn_1', provider: 'box', label: 'x', addedBy: 'x', addedAt: '' });
     const project = await api.createProject({ name: 'P', description: '' });
     await api.addSource(project.id, 'conn_1', { ref: '/Case', kind: 'folder', name: 'Case', path: '/Case' });
@@ -1842,10 +1772,7 @@ describe('reading a document again by text recognition', () => {
   });
 
   it('deletes a text version, and the original is then read afresh rather than given its words back', async () => {
-    const dir = tempDir();
-    const store = new Store(dir);
-    const audit = new AuditLog(path.join(dir, 'audit.jsonl'));
-    const evidence = new EvidenceStore(dir, store, audit);
+    const { store, audit, evidence } = freshStore();
     let said = 'Inv0ice 7';
     let calls = 0;
     evidence.ocr = async () => {
@@ -1854,17 +1781,7 @@ describe('reading a document again by text recognition', () => {
     };
     const fx = fixture();
     fx.drive.put('/Case/invoice.png', fs.readFileSync(path.join(__dirname, 'fixtures', 'scan.png')));
-    const api = createApi({
-      store,
-      audit,
-      secrets: new MemorySecretStore(),
-      evidence,
-      openUrl: async () => {},
-      emit: () => {},
-      chooseSavePath: async () => null,
-      connectorFor: () => fx.drive,
-      publicIp: async () => null,
-    });
+    const api = testApi({ store, audit, evidence }, fx.drive);
     store.db.connections.push({ id: 'conn_1', provider: 'box', label: 'x', addedBy: 'x', addedAt: '' });
     const project = await api.createProject({ name: 'P', description: '' });
     await api.addSource(project.id, 'conn_1', { ref: '/Case', kind: 'folder', name: 'Case', path: '/Case' });
@@ -1915,10 +1832,7 @@ describe('the tables found on a page read by text recognition', () => {
   ].map((l) => l.filter((w) => w.text !== ''));
 
   it('are listed for the page, copied as CSV and saved as an Excel workbook, and the save is logged', async () => {
-    const dir = tempDir();
-    const store = new Store(dir);
-    const audit = new AuditLog(path.join(dir, 'audit.jsonl'));
-    const evidence = new EvidenceStore(dir, store, audit);
+    const { dir, store, audit, evidence } = freshStore();
     evidence.ocr = async () => ({
       text: lines.map((l) => l.map((w) => w.text).join(' ')).join('\n'),
       confidence: 90,
@@ -1929,19 +1843,11 @@ describe('the tables found on a page read by text recognition', () => {
     const saveTo = path.join(dir, 'order-table.xlsx');
     let asked: string | null = null;
     let cancel = false;
-    const api = createApi({
-      store,
-      audit,
-      secrets: new MemorySecretStore(),
-      evidence,
-      openUrl: async () => {},
-      emit: () => {},
+    const api = testApi({ store, audit, evidence }, fx.drive, {
       chooseSavePath: async (name: string) => {
         asked = name;
         return cancel ? null : saveTo;
       },
-      connectorFor: () => fx.drive,
-      publicIp: async () => null,
     });
     store.db.connections.push({ id: 'conn_1', provider: 'box', label: 'x', addedBy: 'x', addedAt: '' });
     const project = await api.createProject({ name: 'P', description: '' });
@@ -1991,10 +1897,7 @@ describe('the tables found on a page read by text recognition', () => {
 
 describe('a document being read by text recognition', () => {
   it('is in the app state while it is read and told to the screen as it starts, moves on and ends', async () => {
-    const dir = tempDir();
-    const store = new Store(dir);
-    const audit = new AuditLog(path.join(dir, 'audit.jsonl'));
-    const evidence = new EvidenceStore(dir, store, audit);
+    const { store, audit, evidence } = freshStore();
     let release = () => {};
     const held = new Promise<void>((r) => (release = r));
     evidence.ocr = async () => {
@@ -2004,16 +1907,8 @@ describe('a document being read by text recognition', () => {
     const fx = fixture();
     fx.drive.put('/Case/invoice.png', fs.readFileSync(path.join(__dirname, 'fixtures', 'scan.png')));
     const events: AgentEvent[] = [];
-    const api = createApi({
-      store,
-      audit,
-      secrets: new MemorySecretStore(),
-      evidence,
-      openUrl: async () => {},
+    const api = testApi({ store, audit, evidence }, fx.drive, {
       emit: (ev) => void events.push(ev),
-      chooseSavePath: async () => null,
-      connectorFor: () => fx.drive,
-      publicIp: async () => null,
     });
     store.db.connections.push({ id: 'conn_1', provider: 'box', label: 'x', addedBy: 'x', addedAt: '' });
     const project = await api.createProject({ name: 'P', description: '' });

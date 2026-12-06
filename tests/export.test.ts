@@ -2,19 +2,14 @@ import { readDocx } from '../src/main/docx';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { createApi } from '../src/main/api';
-import { AuditLog } from '../src/main/audit';
-import { EvidenceStore } from '../src/main/evidence';
 import { pageText, snapshotPage, type PageFetcher } from '../src/main/policyPages';
 import { modelsUsed, policyUrls, reportHtml, type ReportInput } from '../src/main/report';
-import { MemorySecretStore } from '../src/main/secrets';
-import { Store } from '../src/main/store';
 import { sha256Hex } from '../src/main/util';
 import { findingsSheets } from '../src/main/findingsExport';
 import { readWorkbook } from '../src/main/spreadsheet';
 import { describeAudit } from '../src/shared/auditText';
 import type { AuditEntry } from '../src/shared/types';
-import { tempDir } from './helpers';
+import { freshStore, testApi } from './helpers';
 
 const entry = (
   seq: number,
@@ -301,9 +296,7 @@ describe('the report page', () => {
 
 describe('exporting from the app', () => {
   function desktop() {
-    const dir = tempDir();
-    const store = new Store(dir);
-    const audit = new AuditLog(path.join(dir, 'audit.jsonl'));
+    const { dir, store, audit } = freshStore();
     const out = { file: path.join(dir, 'out.bin') };
     const printed: { html: string; footer: string }[] = [];
     const asked: string[] = [];
@@ -317,13 +310,7 @@ describe('exporting from the app', () => {
         body: Buffer.from('<p>Zero retention can be switched on.</p>'),
       };
     };
-    const api = createApi({
-      store,
-      audit,
-      secrets: new MemorySecretStore(),
-      evidence: new EvidenceStore(dir, store, audit),
-      openUrl: async () => {},
-      emit: () => {},
+    const api = testApi({ store, audit }, null, {
       chooseSavePath: async () => out.file,
       freeze: async (html, footer) => {
         printed.push({ html, footer });

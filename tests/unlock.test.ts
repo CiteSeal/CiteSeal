@@ -6,7 +6,7 @@ import { apiArgsProblem } from '../src/main/apiArgs';
 import { documentPasswords } from '../src/main/passwords';
 import { MemorySecretStore } from '../src/main/secrets';
 import { describeAudit } from '../src/shared/auditText';
-import { fixture } from './helpers';
+import { fixture, LAPTOP } from './helpers';
 
 const locked = (name: string) => fs.readFileSync(path.join(__dirname, 'fixtures', 'locked', name));
 
@@ -24,7 +24,7 @@ async function setup(name: string, bytes: Buffer) {
     chooseSavePath: async () => null,
     connectorFor: () => fx.drive,
     publicIp: async () => null,
-    clientInfo: () => ({ ip: ['10.0.0.9'], host: 'laptop' }),
+    clientInfo: () => LAPTOP,
   });
   fx.store.db.connections.push({ id: 'conn_1', provider: 'box', label: 'Box', addedBy: 'x', addedAt: '' });
   const project = await api.createProject({ name: 'P', description: '' });

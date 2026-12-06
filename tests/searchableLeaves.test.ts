@@ -2,24 +2,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { PDFDocument } from 'pdf-lib';
-import { createApi } from '../src/main/api';
-import { AuditLog } from '../src/main/audit';
-import { EvidenceStore } from '../src/main/evidence';
 import { SEARCHABLE_ENGINE } from '../src/main/forensics/searchablePdf';
 import { readDocx } from '../src/main/docx';
-import { MemorySecretStore } from '../src/main/secrets';
-import { Store } from '../src/main/store';
 import { describeAudit } from '../src/shared/auditText';
 import type { ScanWord } from '../src/shared/types';
-import { fixture, scanPdf, tempDir, textPdf } from './helpers';
+import { fixture, freshStore, LAPTOP, scanPdf, testApi, textPdf } from './helpers';
 
 /** A scan leaves the app as a PDF that can be searched: with its comments, or saved as a copy. */
 describe('a scanned PDF as it leaves the app', () => {
   const setup = async () => {
-    const dir = tempDir();
-    const store = new Store(dir);
-    const audit = new AuditLog(path.join(dir, 'audit.jsonl'));
-    const evidence = new EvidenceStore(dir, store, audit);
+    const { dir, store, audit, evidence } = freshStore();
     const fx = fixture();
     const state = { calls: 0 };
     const out = { file: path.join(dir, 'saved.pdf'), asked: '' };
@@ -40,20 +32,12 @@ describe('a scanned PDF as it leaves the app', () => {
     const review = await PDFDocument.create();
     review.addPage([600, 800]);
     const reviewPages = Buffer.from(await review.save());
-    const api = createApi({
-      store,
-      audit,
-      secrets: new MemorySecretStore(),
-      evidence,
-      openUrl: async () => {},
-      emit: () => {},
+    const api = testApi({ store, audit, evidence }, fx.drive, {
       chooseSavePath: async (name) => {
         out.asked = name;
         return out.file;
       },
-      connectorFor: () => fx.drive,
-      publicIp: async () => null,
-      clientInfo: () => ({ ip: ['10.0.0.9'], host: 'laptop' }),
+      clientInfo: () => LAPTOP,
       freeze: async () => reviewPages,
     });
     store.db.connections.push({ id: 'conn_1', provider: 'box', label: 'x', addedBy: 'x', addedAt: '' });

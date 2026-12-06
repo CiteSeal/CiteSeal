@@ -2,12 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createTools } from '../src/main/agent/tools';
-import { createApi } from '../src/main/api';
-import { AuditLog } from '../src/main/audit';
 import { chronologyCsv, chronologyHtml } from '../src/main/chronologyReport';
-import { EvidenceStore } from '../src/main/evidence';
-import { MemorySecretStore } from '../src/main/secrets';
-import { Store } from '../src/main/store';
 import { describeAudit } from '../src/shared/auditText';
 import {
   chronologyGaps,
@@ -20,7 +15,7 @@ import {
   splitList,
 } from '../src/shared/chronology';
 import type { Fact } from '../src/shared/types';
-import { fixture, tempDir } from './helpers';
+import { fixture, freshStore, LAPTOP, testApi } from './helpers';
 
 const fact = (id: string, date: string, more: Partial<Fact> = {}): Fact => ({
   id,
@@ -128,29 +123,18 @@ describe('the chronology', () => {
     'The first invoice, for 48,500 USD, was paid on 2 April 2019.\n';
 
   const setup = async () => {
-    const dir = tempDir();
-    const store = new Store(dir);
-    const audit = new AuditLog(path.join(dir, 'audit.jsonl'));
-    const evidence = new EvidenceStore(dir, store, audit);
+    const { dir, store, audit, evidence } = freshStore();
     const fx = fixture();
     fx.drive.put('/Case/letter.txt', LETTER);
     const saved: string[] = [];
     let printed = '';
-    const api = createApi({
-      store,
-      audit,
-      secrets: new MemorySecretStore(),
-      evidence,
-      openUrl: async () => {},
-      emit: () => {},
+    const api = testApi({ store, audit, evidence }, fx.drive, {
       chooseSavePath: async (name) => {
         const file = path.join(dir, name);
         saved.push(file);
         return file;
       },
-      connectorFor: () => fx.drive,
-      publicIp: async () => null,
-      clientInfo: () => ({ ip: ['10.0.0.9'], host: 'laptop' }),
+      clientInfo: () => LAPTOP,
       freeze: async (html) => {
         printed = html;
         return Buffer.from('%PDF-1.7 chronology');

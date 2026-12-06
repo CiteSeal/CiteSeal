@@ -2,20 +2,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { createTools } from '../src/main/agent/tools';
-import { createApi } from '../src/main/api';
-import { AuditLog } from '../src/main/audit';
 import { FolderDrive } from '../src/main/connectors/demo';
 import { LARGE_FILE_KINDS } from '../src/main/connectors/types';
 import { isOutlookDataFile } from '../src/main/email/read';
 import { firstDate, itemKind, PST_LIMITS, pstAttachment, readPst, rtfToText } from '../src/main/email/pst';
 import { splitThread } from '../src/shared/thread';
-import { EvidenceStore } from '../src/main/evidence';
 import { UnsupportedDocument } from '../src/main/extract';
-import { MemorySecretStore } from '../src/main/secrets';
-import { Store } from '../src/main/store';
 import type { OcrJob } from '../src/shared/types';
 import { sha256Hex } from '../src/main/util';
-import { fixture, tempDir } from './helpers';
+import { fixture, freshStore, tempDir, testApi } from './helpers';
 
 /**
  * Outlook data files, read with the sample files pst-extractor ships (an Enron .pst and two .ost files from
@@ -177,25 +172,12 @@ describe('the pieces of the reader', () => {
 
 describe.skipIf(!have)('an Outlook data file in a project', () => {
   const setup = async () => {
-    const dir = tempDir();
-    const store = new Store(dir);
-    const audit = new AuditLog(path.join(dir, 'audit.jsonl'));
-    const evidence = new EvidenceStore(dir, store, audit);
+    const { dir, store, audit, evidence } = freshStore();
     // Anything over 1 MB is too large for memory here, so the 14 MB sample takes the path a 20 GB mailbox takes.
     evidence.limits = { inMemory: 1024 * 1024, large: 100 * 1024 * 1024, largeKinds: LARGE_FILE_KINDS };
     const whole = vi.spyOn(evidence, 'readVerified');
     const drive = new FolderDrive('box', SAMPLES);
-    const api = createApi({
-      store,
-      audit,
-      secrets: new MemorySecretStore(),
-      evidence,
-      openUrl: async () => {},
-      emit: () => {},
-      chooseSavePath: async () => null,
-      connectorFor: () => drive,
-      publicIp: async () => null,
-    });
+    const api = testApi({ store, audit, evidence }, drive);
     store.db.connections.push({ id: 'conn_1', provider: 'box', label: 'x', addedBy: 'x', addedAt: '' });
     const jobs: OcrJob[] = [];
     const told = evidence.onOcrJob;

@@ -4,10 +4,6 @@ import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { createTools } from '../src/main/agent/tools';
 import { sessionLedger } from '../src/main/agent/compact';
-import { createApi } from '../src/main/api';
-import { AuditLog } from '../src/main/audit';
-import { EvidenceStore } from '../src/main/evidence';
-import { MemorySecretStore } from '../src/main/secrets';
 import { Store, upgradeReviewTables } from '../src/main/store';
 import { columnName } from '../src/main/xlsx';
 import { describeAudit } from '../src/shared/auditText';
@@ -15,7 +11,7 @@ import type { ReviewCell, ReviewRow } from '../src/shared/types';
 import { tableFields } from '../src/main/reviewTables';
 import { TABLE_STARTERS } from '../src/shared/reviewTable';
 import { answerLabel, cellState, normalAnswer, tableProgress } from '../src/shared/reviewTable';
-import { fixture, tempDir } from './helpers';
+import { fixture, freshStore, LAPTOP, tempDir, testApi } from './helpers';
 
 describe('answers in a review table', () => {
   it('are kept in the form the question asks for, or refused with how to write them', () => {
@@ -54,27 +50,16 @@ describe('the review table', () => {
     'Lease agreement between Contoso Ltd and Acme Corp.\n\n' + 'The monthly rent is 9,000 USD, payable in advance.\n';
 
   const setup = async () => {
-    const dir = tempDir();
-    const store = new Store(dir);
-    const audit = new AuditLog(path.join(dir, 'audit.jsonl'));
-    const evidence = new EvidenceStore(dir, store, audit);
+    const { dir, store, audit, evidence } = freshStore();
     const fx = fixture();
     fx.drive.put('/Case/lease-a.txt', LEASE_A);
     fx.drive.put('/Case/lease-b.txt', LEASE_B);
     fx.drive.put('/Case/Older/lease-c.txt', LEASE_C);
     fx.drive.put('/Board/minutes.txt', 'Minutes of the board.');
     fx.drive.put('/Board/Sub/resolution.txt', 'A resolution of the board.');
-    const api = createApi({
-      store,
-      audit,
-      secrets: new MemorySecretStore(),
-      evidence,
-      openUrl: async () => {},
-      emit: () => {},
+    const api = testApi({ store, audit, evidence }, fx.drive, {
       chooseSavePath: async (name) => path.join(dir, name),
-      connectorFor: () => fx.drive,
-      publicIp: async () => null,
-      clientInfo: () => ({ ip: ['10.0.0.9'], host: 'laptop' }),
+      clientInfo: () => LAPTOP,
     });
     store.db.connections.push({ id: 'conn_1', provider: 'box', label: 'x', addedBy: 'x', addedAt: '' });
     const project = await api.createProject({ name: 'Acme', description: '' });

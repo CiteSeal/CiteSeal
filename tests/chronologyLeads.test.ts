@@ -1,13 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { createApi } from '../src/main/api';
-import { AuditLog } from '../src/main/audit';
-import { EvidenceStore } from '../src/main/evidence';
-import { MemorySecretStore } from '../src/main/secrets';
-import { Store } from '../src/main/store';
 import { describeAudit } from '../src/shared/auditText';
-import { fixture, tempDir } from './helpers';
+import { fixture, freshStore, testApi } from './helpers';
 import { chronologyDocx, chronologyTable } from '../src/main/chronologyReport';
 import { readDocx } from '../src/main/docx';
 import { missingDocuments } from '../src/main/missingDocuments';
@@ -154,10 +149,7 @@ describe('a day in the exported chronology', () => {
 
 describe('the leads in a project', () => {
   it('looks for missing documents against the files in the folders, and exports the chronology to Word', async () => {
-    const dir = tempDir();
-    const store = new Store(dir);
-    const audit = new AuditLog(path.join(dir, 'audit.jsonl'));
-    const evidence = new EvidenceStore(dir, store, audit);
+    const { dir, store, audit, evidence } = freshStore();
     const fx = fixture();
     fx.drive.put(
       '/Case/memo.txt',
@@ -165,16 +157,8 @@ describe('the leads in a project', () => {
     );
     fx.drive.put('/Case/unopened.txt', 'A file in the folder nobody has opened.');
     const out = path.join(dir, 'chronology.docx');
-    const api = createApi({
-      store,
-      audit,
-      secrets: new MemorySecretStore(),
-      evidence,
-      openUrl: async () => {},
-      emit: () => {},
+    const api = testApi({ store, audit, evidence }, fx.drive, {
       chooseSavePath: async () => out,
-      connectorFor: () => fx.drive,
-      publicIp: async () => null,
     });
     store.db.connections.push({ id: 'conn_1', provider: 'box', label: 'x', addedBy: 'x', addedAt: '' });
     const project = await api.createProject({ name: 'Acme', description: '' });

@@ -7,16 +7,13 @@ import { createApp, ensureBootstrap, newOwnerInvite } from '../server/src/app.ts
 import { migrate } from '../server/src/db.ts';
 import { memoryDb } from '../server/tests/helpers.ts';
 import { createApi } from '../src/main/api';
-import { AuditLog } from '../src/main/audit';
-import { EvidenceStore } from '../src/main/evidence';
 import type { ModelProvider, ModelResponse } from '../src/main/models/types';
 import { MemorySecretStore } from '../src/main/secrets';
-import { Store } from '../src/main/store';
 import { parseInviteLink, SyncClient } from '../src/main/sync';
 import { mayApplyReply } from '../src/main/threads';
 import type { Connector } from '../src/main/connectors/types';
 import { type AgentEvent, type ToolCall, type Turn, WORKSPACE_PROFILE_ID } from '../src/shared/types';
-import { fakeDropbox, FakeDrive, scanPdf, tempDir } from './helpers';
+import { FakeDrive, fakeDropbox, freshStore, scanPdf, tempDir } from './helpers';
 
 const SERVER = 'https://review.example.test';
 
@@ -114,10 +111,7 @@ async function world() {
     const notes: { title: string; body: string }[] = [];
     /** How many times the screen was told something new had been fetched. */
     const changes = { n: 0 };
-    const dir = tempDir();
-    const store = new Store(dir);
-    const audit = new AuditLog(path.join(dir, 'audit.jsonl'));
-    const evidence = new EvidenceStore(dir, store, audit);
+    const { store, audit, evidence } = freshStore();
     const secrets = new MemorySecretStore();
     const drive = new FakeDrive();
     drive.put('/Case/contract.txt', `This Agreement ${QUOTE}.\nEither party may terminate on 90 days notice.`);

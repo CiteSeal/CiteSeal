@@ -1,12 +1,6 @@
-import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { createApi } from '../src/main/api';
-import { AuditLog } from '../src/main/audit';
-import { EvidenceStore } from '../src/main/evidence';
-import { MemorySecretStore } from '../src/main/secrets';
-import { Store } from '../src/main/store';
 import type { AgentEvent } from '../src/shared/types';
-import { fixture, tempDir } from './helpers';
+import { fixture, freshStore, testApi } from './helpers';
 
 /** A model that answers a review's messages only when told to, so a run can be held open. Naming a new review is answered at once. */
 function heldModel() {
@@ -35,22 +29,12 @@ const until = async (check: () => boolean, what = '') => {
 
 describe('messages sent while the assistant answers', () => {
   async function setup() {
-    const dir = tempDir();
-    const store = new Store(dir);
-    const audit = new AuditLog(path.join(dir, 'audit.jsonl'));
+    const { store, audit } = freshStore();
     const fx = fixture();
     const model = heldModel();
     const events: AgentEvent[] = [];
-    const api = createApi({
-      store,
-      audit,
-      secrets: new MemorySecretStore(),
-      evidence: new EvidenceStore(dir, store, audit),
-      openUrl: async () => {},
+    const api = testApi({ store, audit }, fx.drive, {
       emit: (e) => events.push(e),
-      chooseSavePath: async () => null,
-      connectorFor: () => fx.drive,
-      publicIp: async () => null,
       modelProviderFor: () => model.provider as never,
     });
     const profile = await api.saveModelProfile({

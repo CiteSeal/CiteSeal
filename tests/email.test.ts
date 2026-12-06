@@ -2,16 +2,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createTools } from '../src/main/agent/tools';
-import { createApi } from '../src/main/api';
-import { AuditLog } from '../src/main/audit';
-import { EvidenceStore } from '../src/main/evidence';
-import { MemorySecretStore } from '../src/main/secrets';
-import { Store } from '../src/main/store';
 import { emailPages, splitMbox } from '../src/main/email/read';
 import { decodeWords, htmlToText, parseAddresses, parseEmail } from '../src/main/email/mime';
 import { parseMsg } from '../src/main/email/msg';
 import { splitThread, type ThreadMessage } from '../src/shared/thread';
-import { compoundFile, fixture, tempDir } from './helpers';
+import { compoundFile, fixture, freshStore, testApi } from './helpers';
 
 const crlf = (s: string) => Buffer.from(s.replace(/\n/g, '\r\n'), 'latin1');
 
@@ -371,27 +366,14 @@ describe('threads found in the text', () => {
 
 describe('email in a project', () => {
   const setup = async () => {
-    const dir = tempDir();
-    const store = new Store(dir);
-    const audit = new AuditLog(path.join(dir, 'audit.jsonl'));
-    const evidence = new EvidenceStore(dir, store, audit);
+    const { dir, store, audit, evidence } = freshStore();
     const fx = fixture();
     fx.drive.put('/Case/price.eml', EML);
     fx.drive.put(
       '/Case/inbox.mbox',
       'From a Mon Mar 13 17:02:00 2023\nFrom: Buyer <buyer@example.com>\nSubject: Price\n\nWhat is the price?\n\nFrom b Tue Mar 14 09:30:00 2023\nFrom: J. Smith <j.smith@acme.com>\nSubject: Re: Price\n\n4,500.\n\nOn Mon, 13 Mar 2023 at 17:02, Buyer <buyer@example.com> wrote:\n> What is the price?\n',
     );
-    const api = createApi({
-      store,
-      audit,
-      secrets: new MemorySecretStore(),
-      evidence,
-      openUrl: async () => {},
-      emit: () => {},
-      chooseSavePath: async () => null,
-      connectorFor: () => fx.drive,
-      publicIp: async () => null,
-    });
+    const api = testApi({ store, audit, evidence }, fx.drive);
     store.db.connections.push({ id: 'conn_1', provider: 'box', label: 'x', addedBy: 'x', addedAt: '' });
     const project = await api.createProject({ name: 'Acme', description: '' });
     await api.addSource(project.id, 'conn_1', { ref: '/Case', kind: 'folder', name: 'Case', path: '/Case' });

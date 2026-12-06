@@ -1,15 +1,9 @@
-import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { createApi } from '../src/main/api';
-import { AuditLog } from '../src/main/audit';
-import { EvidenceStore } from '../src/main/evidence';
 import type { ModelRequest } from '../src/main/models/types';
-import { MemorySecretStore } from '../src/main/secrets';
-import { Store } from '../src/main/store';
 import { describeAudit } from '../src/shared/auditText';
 import type { AgentEvent } from '../src/shared/types';
 import { visionKey } from '../src/shared/vision';
-import { fixture, scanPdf, tempDir } from './helpers';
+import { fixture, freshStore, scanPdf, testApi } from './helpers';
 
 const until = async (check: () => boolean) => {
   for (let i = 0; i < 400 && !check(); i++) await new Promise((r) => setTimeout(r, 5));
@@ -18,10 +12,7 @@ const until = async (check: () => boolean) => {
 
 describe("a project's models", () => {
   async function setup() {
-    const dir = tempDir();
-    const store = new Store(dir);
-    const audit = new AuditLog(path.join(dir, 'audit.jsonl'));
-    const evidence = new EvidenceStore(dir, store, audit);
+    const { store, audit, evidence } = freshStore();
     evidence.ocr = async () => ({ text: 'Scanned words', confidence: 90, lines: [] });
     const fx = fixture();
     fx.drive.put('/Case/letter.pdf', await scanPdf([{}]));
@@ -60,16 +51,8 @@ describe("a project's models", () => {
         };
       },
     };
-    const api = createApi({
-      store,
-      audit,
-      secrets: new MemorySecretStore(),
-      evidence,
-      openUrl: async () => {},
+    const api = testApi({ store, audit, evidence }, fx.drive, {
       emit: (e) => events.push(e),
-      chooseSavePath: async () => null,
-      connectorFor: () => fx.drive,
-      publicIp: async () => null,
       modelProviderFor: (p) => {
         if (p.name !== 'Eyes') return textModel as never;
         eyesModels.push(p.model);

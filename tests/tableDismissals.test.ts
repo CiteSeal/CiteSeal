@@ -1,20 +1,15 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createTools } from '../src/main/agent/tools';
-import { createApi } from '../src/main/api';
-import { AuditLog } from '../src/main/audit';
-import { EvidenceStore } from '../src/main/evidence';
 import { quoteAppears } from '../src/main/extract';
 import { createFullText } from '../src/main/fullText';
 import { createSearch } from '../src/main/search';
 import { checkQuote } from '../src/main/quoteCheck';
-import { MemorySecretStore } from '../src/main/secrets';
-import { Store } from '../src/main/store';
 import { findTables, matchTables, pageTextWithTables } from '../src/main/forensics/tables';
 import { lineText } from '../src/main/forensics/layout';
 import { describeAudit } from '../src/shared/auditText';
 import type { ScanWord } from '../src/shared/types';
-import { fixture, scanPdf, tempDir } from './helpers';
+import { fixture, freshStore, scanPdf, testApi } from './helpers';
 
 const cell = (text: string, x: number, y: number): ScanWord => ({
   text,
@@ -96,10 +91,7 @@ describe('the page without a table that is not one', () => {
 
 describe('a table dismissed on a document', () => {
   const setup = async () => {
-    const dir = tempDir();
-    const store = new Store(dir);
-    const audit = new AuditLog(path.join(dir, 'audit.jsonl'));
-    const evidence = new EvidenceStore(dir, store, audit);
+    const { dir, store, audit, evidence } = freshStore();
     const fx = fixture();
     const pages = [plain(1), plain(2), page(), plain(4)];
     let call = 0;
@@ -108,16 +100,8 @@ describe('a table dismissed on a document', () => {
       return { text: lines.map(lineText).join('\n'), confidence: 90, lines };
     };
     fx.drive.put('/Case/volume.pdf', await scanPdf([{}, {}, {}, {}]));
-    const api = createApi({
-      store,
-      audit,
-      secrets: new MemorySecretStore(),
-      evidence,
-      openUrl: async () => {},
-      emit: () => {},
+    const api = testApi({ store, audit, evidence }, fx.drive, {
       chooseSavePath: async () => path.join(dir, 'out.xlsx'),
-      connectorFor: () => fx.drive,
-      publicIp: async () => null,
     });
     store.db.connections.push({ id: 'conn_1', provider: 'box', label: 'x', addedBy: 'x', addedAt: '' });
     const project = await api.createProject({ name: 'P', description: '' });

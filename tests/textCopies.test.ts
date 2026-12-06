@@ -2,15 +2,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createTools } from '../src/main/agent/tools';
-import { createApi } from '../src/main/api';
-import { AuditLog } from '../src/main/audit';
-import { EvidenceStore } from '../src/main/evidence';
 import { fileKey } from '../src/main/fileindex';
 import { findTextCopies, textAgrees, textPrint } from '../src/main/forensics/textCopies';
-import { MemorySecretStore } from '../src/main/secrets';
-import { Store } from '../src/main/store';
 import { textCopiesIn, useIndexedPages } from '../src/main/textCopies';
-import { fixture, tempDir } from './helpers';
+import { fixture, freshStore, tempDir, testApi } from './helpers';
 
 /** A page of a complaint, as its original holds it. */
 const COMPLAINT = [
@@ -255,18 +250,9 @@ describe('text copies once the documents are no longer kept', () => {
 
 describe('the Files tab', () => {
   it('lists a text copy with its original, and the review screen shows the link between them', async () => {
-    const dir = tempDir();
-    const store = new Store(dir);
-    const audit = new AuditLog(path.join(dir, 'audit.jsonl'));
+    const { store, audit } = freshStore();
     const picked: { folder: string | null } = { folder: null };
-    const api = createApi({
-      store,
-      audit,
-      secrets: new MemorySecretStore(),
-      evidence: new EvidenceStore(dir, store, audit),
-      openUrl: async () => {},
-      emit: () => {},
-      chooseSavePath: async () => null,
+    const api = testApi({ store, audit }, null, {
       chooseFolder: async () => picked.folder,
     });
     const docs = fs.realpathSync(tempDir());

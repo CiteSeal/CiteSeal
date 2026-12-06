@@ -1,14 +1,8 @@
-import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { createApi } from '../src/main/api';
-import { AuditLog } from '../src/main/audit';
 import { inContext, parseClaimCheck } from '../src/main/claimCheck';
-import { EvidenceStore } from '../src/main/evidence';
 import type { ModelRequest } from '../src/main/models/types';
-import { MemorySecretStore } from '../src/main/secrets';
-import { Store } from '../src/main/store';
 import { describeAudit } from '../src/shared/auditText';
-import { fixture, tempDir } from './helpers';
+import { fixture, freshStore, testApi } from './helpers';
 
 describe('a second check on a finding', () => {
   it('sends each quotation in its context and reads the answer', () => {
@@ -27,10 +21,7 @@ describe('a second check on a finding', () => {
   });
 
   it('keeps the model’s reading on the finding, logs the call, and refuses a note or an answer out of form', async () => {
-    const dir = tempDir();
-    const store = new Store(dir);
-    const audit = new AuditLog(path.join(dir, 'audit.jsonl'));
-    const evidence = new EvidenceStore(dir, store, audit);
+    const { store, audit, evidence } = freshStore();
     const fx = fixture();
     const requests: ModelRequest[] = [];
     /** The model each provider was made for, in order. */
@@ -38,16 +29,7 @@ describe('a second check on a finding', () => {
     const good =
       '{"verdict": "supports", "reasons": "Quotation 1 says the term renews.", "against": "It does not say who may stop it."}';
     let answer = good;
-    const api = createApi({
-      store,
-      audit,
-      secrets: new MemorySecretStore(),
-      evidence,
-      openUrl: async () => {},
-      emit: () => {},
-      chooseSavePath: async () => null,
-      connectorFor: () => fx.drive,
-      publicIp: async () => null,
+    const api = testApi({ store, audit, evidence }, fx.drive, {
       modelProviderFor: (profile) => ({
         async run(req) {
           built.push(profile.model);

@@ -6,19 +6,17 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createTools } from '../src/main/agent/tools';
 import { checkedNote } from '../src/shared/citations';
-import { createApi } from '../src/main/api';
 import { AuditLog } from '../src/main/audit';
 import { createDerivedStore, DERIVED_FOLDER, numberedName, type DerivedStore } from '../src/main/connectors/derived';
 import { saveLocalNew } from '../src/main/connectors/localDerived';
 import { frozenHtml } from '../src/main/forensics/freeze';
 import { EvidenceStore } from '../src/main/evidence';
 import type { ModelResponse } from '../src/main/models/types';
-import { MemorySecretStore } from '../src/main/secrets';
 import { Store } from '../src/main/store';
 import { readWorkbook } from '../src/main/spreadsheet';
 import { sha256Hex } from '../src/main/util';
 import type { AgentEvent, ToolCall } from '../src/shared/types';
-import { fixture, tempDir } from './helpers';
+import { fixture, freshStore, tempDir, testApi } from './helpers';
 
 const TIMELINE =
   '# Timeline\n\n| Date | Event |\n|---|---|\n| 3 March 2022 | Agreement signed ("renews automatically", contract.txt p. 1) |\n';
@@ -26,10 +24,7 @@ const TIMELINE =
 const SAVED = `${TIMELINE}\n---\n\n${checkedNote(0, 0)}\n`;
 
 async function setup(opts: { store?: (saved: Map<string, Buffer>) => DerivedStore } = {}) {
-  const dir = tempDir();
-  const store = new Store(dir);
-  const audit = new AuditLog(path.join(dir, 'audit.jsonl'));
-  const evidence = new EvidenceStore(dir, store, audit);
+  const { dir, store, audit, evidence } = freshStore();
   const fx = fixture();
   const originals = new Map([...fx.drive.files].map(([k, v]) => [k, Buffer.from(v.bytes)]));
   const saved = new Map<string, Buffer>();
@@ -38,16 +33,9 @@ async function setup(opts: { store?: (saved: Map<string, Buffer>) => DerivedStor
   const printed: string[] = [];
   let script: ((n: number, ids: string[]) => Partial<ModelResponse>)[] = [];
   let calls = 0;
-  const api = createApi({
-    store,
-    audit,
-    secrets: new MemorySecretStore(),
-    evidence,
-    openUrl: async () => {},
+  const api = testApi({ store, audit, evidence }, fx.drive, {
     emit: (e) => events.push(e),
     chooseSavePath: async () => out,
-    connectorFor: () => fx.drive,
-    publicIp: async () => null,
     derivedStoreFor: () =>
       opts.store?.(saved) ?? {
         // Behaves as the providers are told to: add, never replace.
@@ -435,12 +423,7 @@ describe('saving a document from a folder on this computer', () => {
     const shown: string[] = [];
     const out = path.join(dir, 'copy.md');
     let step = 0;
-    const api = createApi({
-      store,
-      audit,
-      secrets: new MemorySecretStore(),
-      evidence,
-      openUrl: async () => {},
+    const api = testApi({ store, audit, evidence }, null, {
       emit: (e) => events.push(e),
       chooseSavePath: async () => out,
       chooseFolder: async () => docs,

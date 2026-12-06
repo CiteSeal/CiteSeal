@@ -1,10 +1,8 @@
 // A cloud folder whose documents are now somewhere else: moved within the same account, or the account
 // is no longer connected on this computer. Documents are found again by fingerprint, never by name.
 import { describe, expect, it } from 'vitest';
-import { createApi } from '../src/main/api';
-import { MemorySecretStore } from '../src/main/secrets';
 import type { CloudEntry } from '../src/shared/types';
-import { fixture } from './helpers';
+import { fixture, LAPTOP, testApi } from './helpers';
 
 const folder = (p: string): CloudEntry => ({ ref: p, kind: 'folder', name: p.split('/').pop()!, path: p });
 
@@ -14,17 +12,8 @@ async function setUp() {
   // The fixture's project is replaced by one made through the API, so the folder is added as a person would.
   store.db.projects = [];
   store.db.chats = [];
-  const api = createApi({
-    store,
-    audit,
-    secrets: new MemorySecretStore(),
-    evidence,
-    openUrl: async () => {},
-    emit: () => {},
-    chooseSavePath: async () => null,
-    connectorFor: () => fx.drive,
-    publicIp: async () => null,
-    clientInfo: () => ({ ip: ['10.0.0.9'], host: 'laptop' }),
+  const api = testApi({ store, audit, evidence }, fx.drive, {
+    clientInfo: () => LAPTOP,
   });
   store.db.connections.push({ id: 'conn_1', provider: 'box', label: 'old@example.test', addedBy: 'x', addedAt: '' });
   const project = await api.createProject({ name: 'Acme', description: '' });

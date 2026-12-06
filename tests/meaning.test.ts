@@ -1,14 +1,11 @@
-import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { meaningCovers } from '../src/main/agent/tools/browse';
-import { AuditLog } from '../src/main/audit';
-import { EvidenceStore } from '../src/main/evidence';
 import { createFullText } from '../src/main/fullText';
 import { createMeaningIndex, passagesOf } from '../src/main/meaning';
 import { MEANING_DIMS, QUERY_PREFIX } from '../src/main/meaningModel';
 import { Store } from '../src/main/store';
 import type { EvidenceRecord, Project } from '../src/shared/types';
-import { tempDir } from './helpers';
+import { freshStore, tempDir } from './helpers';
 
 /** A stand-in for the search model: each word adds to a few numbers, so texts sharing words point the same way. */
 function wordsModel() {
@@ -52,10 +49,7 @@ describe('search by meaning', () => {
   });
 
   it('turns kept text into vectors in the background, finds pages near in meaning, and starts again when text changes', async () => {
-    const dir = tempDir();
-    const store = new Store(dir);
-    const audit = new AuditLog(path.join(dir, 'audit.jsonl'));
-    const evidence = new EvidenceStore(dir, store, audit);
+    const { store, evidence } = freshStore();
     const fullText = createFullText(store.database());
     const project = { id: 'p1', name: 'P', sources: [] } as unknown as Project;
     const rec = (id: string) =>

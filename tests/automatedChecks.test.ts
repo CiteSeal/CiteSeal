@@ -1,33 +1,15 @@
-import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { createApi } from '../src/main/api';
-import { AuditLog } from '../src/main/audit';
-import { EvidenceStore } from '../src/main/evidence';
-import { MemorySecretStore } from '../src/main/secrets';
-import { Store } from '../src/main/store';
-import { fixture, tempDir } from './helpers';
+import { fixture, freshStore, LAPTOP, testApi } from './helpers';
 
 describe('the automated checks', () => {
   const setup = async () => {
-    const dir = tempDir();
-    const store = new Store(dir);
-    const audit = new AuditLog(path.join(dir, 'audit.jsonl'));
-    const evidence = new EvidenceStore(dir, store, audit);
+    const { store, audit, evidence } = freshStore();
     const fx = fixture();
     fx.drive.put('/Case/a.txt', 'Invoice INV-2041 for 12,500 USD.');
     fx.drive.put('/Case/Sub/b.txt', 'Payment of 12,500 USD against INV-2041.');
     fx.drive.put('/Elsewhere/c.txt', 'Not in the project.');
-    const api = createApi({
-      store,
-      audit,
-      secrets: new MemorySecretStore(),
-      evidence,
-      openUrl: async () => {},
-      emit: () => {},
-      chooseSavePath: async () => null,
-      connectorFor: () => fx.drive,
-      publicIp: async () => null,
-      clientInfo: () => ({ ip: ['10.0.0.9'], host: 'laptop' }),
+    const api = testApi({ store, audit, evidence }, fx.drive, {
+      clientInfo: () => LAPTOP,
     });
     store.db.connections.push({ id: 'conn_1', provider: 'box', label: 'x', addedBy: 'x', addedAt: '' });
     const project = await api.createProject({ name: 'Acme', description: '' });

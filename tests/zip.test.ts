@@ -3,8 +3,6 @@ import path from 'node:path';
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { createTools } from '../src/main/agent/tools';
-import { createApi } from '../src/main/api';
-import { AuditLog } from '../src/main/audit';
 import { EvidenceStore } from '../src/main/evidence';
 import { extractPages, UnsupportedDocument } from '../src/main/extract';
 import {
@@ -16,11 +14,9 @@ import {
   unpackArchive,
   zipEntries,
 } from '../src/main/forensics/zip';
-import { MemorySecretStore } from '../src/main/secrets';
-import { Store } from '../src/main/store';
 import { describeAudit } from '../src/shared/auditText';
 import { sha256Hex } from '../src/main/util';
-import { fixture, tempDir } from './helpers';
+import { fixture, freshStore, LAPTOP, testApi } from './helpers';
 
 const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
 
@@ -179,10 +175,7 @@ describe('ZIP archives, read on their own', () => {
 
 describe('ZIP archives in a project', () => {
   const setup = async () => {
-    const dir = tempDir();
-    const store = new Store(dir);
-    const audit = new AuditLog(path.join(dir, 'audit.jsonl'));
-    const evidence = new EvidenceStore(dir, store, audit);
+    const { dir, store, audit, evidence } = freshStore();
     const fx = fixture();
     const inner = await zipOf({ 'deep/note.txt': 'The shipment left Rotterdam on 2 May 2024.' });
     let outer = await zipOf({
@@ -194,17 +187,8 @@ describe('ZIP archives in a project', () => {
     });
     outer = markEncrypted(outer, 'locked.txt');
     fx.drive.put('/Case/bundle.zip', outer);
-    const api = createApi({
-      store,
-      audit,
-      secrets: new MemorySecretStore(),
-      evidence,
-      openUrl: async () => {},
-      emit: () => {},
-      chooseSavePath: async () => null,
-      connectorFor: () => fx.drive,
-      publicIp: async () => null,
-      clientInfo: () => ({ ip: ['10.0.0.9'], host: 'laptop' }),
+    const api = testApi({ store, audit, evidence }, fx.drive, {
+      clientInfo: () => LAPTOP,
     });
     store.db.connections.push({ id: 'conn_1', provider: 'box', label: 'x', addedBy: 'x', addedAt: '' });
     const project = await api.createProject({ name: 'Acme', description: '' });
@@ -426,9 +410,7 @@ describe('ZIP archives in a project', () => {
     const archive = await f.acquire();
     await f.evidence.text(archive);
     // The teammate's computer: the same records, as the shared log carries them, and none of the copies.
-    const dir = tempDir();
-    const store = new Store(dir);
-    const audit = new AuditLog(path.join(dir, 'audit.jsonl'));
+    const { dir, store, audit } = freshStore();
     const theirs = new EvidenceStore(dir, store, audit);
     store.db.evidence = f.store.db.evidence.map((e) => ({ ...e }));
     theirs.resolve = () => ({ connector: f.fx.drive, source: f.source });

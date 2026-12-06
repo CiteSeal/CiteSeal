@@ -1,16 +1,10 @@
-import path from 'node:path';
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { createTools } from '../src/main/agent/tools';
-import { createApi } from '../src/main/api';
-import { AuditLog } from '../src/main/audit';
 import { communications, phoneKey, type MailSource, sourceMessages } from '../src/main/communications';
-import { EvidenceStore } from '../src/main/evidence';
 import { docReviewHtml } from '../src/main/forensics/docReport';
-import { MemorySecretStore } from '../src/main/secrets';
-import { Store } from '../src/main/store';
 import type { Person } from '../src/shared/types';
-import { fixture, tempDir } from './helpers';
+import { fixture, freshStore, LAPTOP, testApi } from './helpers';
 
 const LRM = '\u200e';
 
@@ -129,10 +123,7 @@ describe('who wrote to whom in a chat', () => {
 
 describe('WhatsApp chats in a project', () => {
   const setup = async () => {
-    const dir = tempDir();
-    const store = new Store(dir);
-    const audit = new AuditLog(path.join(dir, 'audit.jsonl'));
-    const evidence = new EvidenceStore(dir, store, audit);
+    const { store, audit, evidence } = freshStore();
     const fx = fixture();
     fx.drive.put(
       '/Case/WhatsApp Chat - Ana Diaz.zip',
@@ -145,17 +136,8 @@ describe('WhatsApp chats in a project', () => {
       ['01/02/2023, 09:30 - Lee: a', '01/02/2023, 09:31 - Bo Chen: b', '03/04/2023, 09:30 - Lee: c'].join('\n'),
     );
     fx.drive.put('/Case/server.log.txt', '2023-03-14 09:30:12 INFO server: listening on port 8080\n');
-    const api = createApi({
-      store,
-      audit,
-      secrets: new MemorySecretStore(),
-      evidence,
-      openUrl: async () => {},
-      emit: () => {},
-      chooseSavePath: async () => null,
-      connectorFor: () => fx.drive,
-      publicIp: async () => null,
-      clientInfo: () => ({ ip: ['10.0.0.9'], host: 'laptop' }),
+    const api = testApi({ store, audit, evidence }, fx.drive, {
+      clientInfo: () => LAPTOP,
     });
     store.db.connections.push({ id: 'conn_1', provider: 'box', label: 'x', addedBy: 'x', addedAt: '' });
     const project = await api.createProject({ name: 'Acme', description: '' });

@@ -5,25 +5,16 @@ import { createApi } from '../src/main/api';
 import { AuditLog } from '../src/main/audit';
 import { EvidenceStore } from '../src/main/evidence';
 import { MemorySecretStore } from '../src/main/secrets';
-import { Store } from '../src/main/store';
-import { tempDir } from './helpers';
+import { freshStore, tempDir, testApi } from './helpers';
 
 function desktop() {
-  const dir = tempDir();
-  const store = new Store(dir);
-  const audit = new AuditLog(path.join(dir, 'audit.jsonl'));
+  const { store, audit } = freshStore();
   const picked: { folder: string | null } = { folder: null };
   const steps: string[] = [];
-  const api = createApi({
-    store,
-    audit,
-    secrets: new MemorySecretStore(),
-    evidence: new EvidenceStore(dir, store, audit),
-    openUrl: async () => {},
+  const api = testApi({ store, audit }, null, {
     emit: (ev) => {
       if (ev.type === 'progress') steps.push(ev.step);
     },
-    chooseSavePath: async () => null,
     chooseFolder: async () => picked.folder,
   });
   return { api, store, audit, picked, steps };

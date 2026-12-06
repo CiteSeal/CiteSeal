@@ -1,14 +1,8 @@
-import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { createApi } from '../src/main/api';
 import { unreachableText } from '../src/main/api/workspace';
-import { AuditLog } from '../src/main/audit';
-import { EvidenceStore } from '../src/main/evidence';
 import { countRefusals } from '../src/main/models/refusal';
-import { MemorySecretStore } from '../src/main/secrets';
-import { Store } from '../src/main/store';
 import { accessOf, missingKey, PROVIDER_PRESETS, screensInput, TIERS } from '../src/shared/providers';
-import { tempDir } from './helpers';
+import { freshStore, testApi } from './helpers';
 
 const oc = (baseUrl: string) => ({ kind: 'openai-compatible' as const, baseUrl });
 
@@ -98,18 +92,8 @@ describe('counting refusals by profile', () => {
   });
 
   it("reads them from the project's audit log through the API", async () => {
-    const dir = tempDir();
-    const store = new Store(dir);
-    const audit = new AuditLog(path.join(dir, 'audit.jsonl'));
-    const evidence = new EvidenceStore(dir, store, audit);
-    const api = createApi({
-      store,
-      audit,
-      secrets: new MemorySecretStore(),
-      evidence,
-      openUrl: async () => {},
-      emit: () => {},
-      chooseSavePath: async () => null,
+    const { store, audit, evidence } = freshStore();
+    const api = testApi({ store, audit, evidence }, null, {
       publicIp: async () => null,
     });
     const id = await api.saveModelProfile({

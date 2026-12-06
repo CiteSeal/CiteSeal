@@ -12,15 +12,53 @@ import {
 } from 'pdf-lib';
 import type { CloudEntry, CloudPage, Project, Source } from '../src/shared/types';
 import { AuditLog } from '../src/main/audit';
+import { createApi } from '../src/main/api';
+import type { ApiDeps } from '../src/main/api';
 import { createConnector } from '../src/main/connectors';
 import { dropboxContentHash } from '../src/main/connectors/dropbox';
 import type { Connector } from '../src/main/connectors/types';
 import { hexDigest, pathWithin } from '../src/main/connectors/types';
 import { EvidenceStore } from '../src/main/evidence';
+import { MemorySecretStore } from '../src/main/secrets';
 import { Store } from '../src/main/store';
 
 export function tempDir(): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'fah-test-'));
+}
+
+/** A fresh data folder with its store, audit log and evidence store, the way the app opens them. */
+export function freshStore() {
+  const dir = tempDir();
+  const store = new Store(dir);
+  const audit = new AuditLog(path.join(dir, 'audit.jsonl'));
+  const evidence = new EvidenceStore(dir, store, audit);
+  return { dir, store, audit, evidence };
+}
+
+/** What a client reports about itself, for the tests that look at the audit trail's record of it. */
+export const LAPTOP = { ip: ['10.0.0.9'], host: 'laptop' };
+
+/**
+ * The API over `parts`, with the stubs most tests want: an in-memory secret store, nothing opened, nothing emitted, no
+ * save dialog answered. Given a `drive`, it is the connector for every connection and the public IP is unknown.
+ * `overrides` replace any of it.
+ */
+export function testApi(
+  parts: { store: Store; audit: AuditLog; evidence?: EvidenceStore },
+  drive: Connector | null = null,
+  overrides: Partial<ApiDeps> = {},
+) {
+  return createApi({
+    store: parts.store,
+    audit: parts.audit,
+    secrets: new MemorySecretStore(),
+    evidence: parts.evidence ?? new EvidenceStore(parts.store.dataDir, parts.store, parts.audit),
+    openUrl: async () => {},
+    emit: () => {},
+    chooseSavePath: async () => null,
+    ...(drive ? { connectorFor: () => drive, publicIp: async () => null } : {}),
+    ...overrides,
+  });
 }
 
 /** In-memory drive. Files map path -> bytes; versions bump when bytes change. */

@@ -1,14 +1,8 @@
-import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { systemPrompt } from '../src/main/agent/loop';
-import { createApi } from '../src/main/api';
-import { AuditLog } from '../src/main/audit';
-import { EvidenceStore } from '../src/main/evidence';
-import { MemorySecretStore } from '../src/main/secrets';
-import { Store } from '../src/main/store';
 import { FIELDS, reviewerBrief } from '../src/shared/personas';
 import type { Project } from '../src/shared/types';
-import { tempDir } from './helpers';
+import { freshStore, testApi } from './helpers';
 
 const project: Project = {
   id: 'proj_1',
@@ -65,18 +59,8 @@ describe("the reviewer's field", () => {
   });
 
   it('is saved on this computer, keeping only uses that belong to the field, and recorded in the log', async () => {
-    const dir = tempDir();
-    const store = new Store(dir);
-    const audit = new AuditLog(path.join(dir, 'audit.jsonl'));
-    const api = createApi({
-      store,
-      audit,
-      secrets: new MemorySecretStore(),
-      evidence: new EvidenceStore(dir, store, audit),
-      openUrl: async () => {},
-      emit: () => {},
-      chooseSavePath: async () => null,
-    });
+    const { store, audit } = freshStore();
+    const api = testApi({ store, audit }, null);
     await api.setReviewer({
       company: '  Northwind  ',
       field: 'audit',

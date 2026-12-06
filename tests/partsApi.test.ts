@@ -1,23 +1,14 @@
-import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createTools } from '../src/main/agent/tools';
-import { createApi } from '../src/main/api';
-import { AuditLog } from '../src/main/audit';
-import { EvidenceStore } from '../src/main/evidence';
-import { MemorySecretStore } from '../src/main/secrets';
-import { Store } from '../src/main/store';
 import type { ScanWord } from '../src/shared/types';
 import { PDFDocument } from 'pdf-lib';
-import { fixture, scanPdf, tempDir, textPdf } from './helpers';
+import { fixture, freshStore, LAPTOP, scanPdf, testApi, textPdf } from './helpers';
 
 /** The documents inside a file, from the review screen's calls and the assistant's tools. */
 describe('child documents', () => {
   const STICKER = "STATE'S EXHIBIT 302";
   const setup = async (keepCopies = true) => {
-    const dir = tempDir();
-    const store = new Store(dir);
-    const audit = new AuditLog(path.join(dir, 'audit.jsonl'));
-    const evidence = new EvidenceStore(dir, store, audit);
+    const { dir, store, audit, evidence } = freshStore();
     const fx = fixture();
     // Eight scanned pages. A recognizer that says "Body words page N" on each and counts how often it is asked; a
     // sticker is digital text laid over page 3 and another, whose number was lost, over page 6.
@@ -39,17 +30,8 @@ describe('child documents', () => {
     );
     fx.drive.put('/Case/draft.md', '# Draft\n\nThe witness said "Body words page 4" in so many words (Ex. 302, p. 2).');
     fx.drive.put('/Case/plain.pdf', await textPdf(['One', 'Two']));
-    const api = createApi({
-      store,
-      audit,
-      secrets: new MemorySecretStore(),
-      evidence,
-      openUrl: async () => {},
-      emit: () => {},
-      chooseSavePath: async () => null,
-      connectorFor: () => fx.drive,
-      publicIp: async () => null,
-      clientInfo: () => ({ ip: ['10.0.0.9'], host: 'laptop' }),
+    const api = testApi({ store, audit, evidence }, fx.drive, {
+      clientInfo: () => LAPTOP,
       modelProviderFor: () => ({
         async run(req) {
           const call = req.turns.find((t) => t.role === 'assistant')?.toolCalls?.[0];
