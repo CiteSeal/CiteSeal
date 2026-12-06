@@ -486,15 +486,17 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
                   <button key={p.id} className="choice" onClick={() => edit(blankFor(p), p)}>
                     <span className="choice-title">
                       <RegionFlag region={p.region ?? p.regions?.[0].region} />
-                      {p.label}
+                      <span className="choice-name">{p.label}</span>
+                      <InfoTip
+                        inert
+                        text={`${p.id === 'custom' ? '' : `${ACCESS_LABEL[p.access]} provider. `}${p.zdr ? `${ZDR_TEXT[p.zdr]} ` : ''}${p.policy}`}
+                      />
+                    </span>
+                    <span className="choice-badges">
                       {p.id !== 'custom' && p.access === 'private' && <AccessBadge access={p.access} />}
                       <ZdrBadge zdr={p.zdr} />
                       <ScreensBadge
                         reason={screensInput({ kind: p.kind, baseUrl: p.regions?.[0].baseUrl ?? p.baseUrl })}
-                      />
-                      <InfoTip
-                        inert
-                        text={`${p.id === 'custom' ? '' : `${ACCESS_LABEL[p.access]} provider. `}${p.zdr ? `${ZDR_TEXT[p.zdr]} ` : ''}${p.policy}`}
                       />
                     </span>
                     <span className="choice-text">{p.text}</span>
