@@ -68,6 +68,7 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
           <li><strong>Every file in one list.</strong> With its title, category, tags and date, and the copies the app made from it, such as the text read from a scan. Filter by any of them, and change any label yourself.</li>
           <li><strong>A map of how files relate.</strong> One replies to another, is attached to it, is a later version of it, is billed under it. Each link names who made it, a person or the assistant.</li>
           <li><strong>A timeline.</strong> Every file placed by the date it was written.</li>
+          <li><strong>Who wrote to whom.</strong> Counted from the emails, mailboxes and chats the project has read, with each name and address matched to a person, by the app or by you.</li>
           <li><strong>Nothing written to your files.</strong> Labels and links are kept with the project, and every one is in the audit log.</li>
         </ul>
       </div>
@@ -110,7 +111,8 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
           <li><strong>Highlight and comment.</strong> Select words, or draw a box around a signature, a stamp or part of a photo. Highlighted words are refused if they are not on the page. Type @ in a comment to link another document.</li>
           <li><strong>Write your own findings.</strong> Select words and the finding quotes them, checked like the assistant's. Without a quote it is saved as a note, under your name.</li>
           <li><strong>Review video and sound.</strong> Play it in the app, capture the frames that matter with their time and put numbered notes on the picture, and have what is said written out on your computer, with the time of each line.</li>
-          <li><strong>Hand over one document.</strong> Export it with your highlights drawn on its pages and your comments and findings after them.</li>
+          <li><strong>Tag, link and lay out what you marked.</strong> Give highlights tags, link two passages with the reason (one contradicts, confirms or replies to the other), read any two documents side by side, and arrange highlights and notes on a board.</li>
+          <li><strong>Hand over one document.</strong> Export it as a PDF or a Word document, with your highlights drawn on its pages and your comments and findings after them. A scan leaves as a PDF whose text can be searched.</li>
         </ul>
       </div>
       <Shot
@@ -169,13 +171,17 @@ import viewer from '../../../docs/screens/citeseal/viewer-highlight-light.png';
         <table>
           <thead><tr><th>Kind of file</th><th>How it is read</th><th>Can it be quoted in a finding?</th></tr></thead>
           <tbody>
-            <tr><td>PDF with text, Word (.docx, .doc), email (.eml), plain text, CSV, HTML</td><td>The text is taken from the file.</td><td>Yes</td></tr>
+            <tr><td>PDF with text, Word (.docx, .doc), plain text, CSV, HTML</td><td>The text is taken from the file.</td><td>Yes</td></tr>
+            <tr><td>Email: a message (.eml, Outlook .msg) or a whole mailbox (.mbox, Outlook .pst and .ost)</td><td>Each message's headers and body. Attachments open as documents of their own, and who wrote to whom is counted across the project.</td><td>Yes, cited by message</td></tr>
+            <tr><td>WhatsApp chat exports (.txt, or the ZIP an iPhone makes)</td><td>Each message with its sender, date and time as the file writes them. The photos and files it names open when they are in the project.</td><td>Yes</td></tr>
+            <tr><td>PowerPoint presentations (.pptx, .ppt)</td><td>Each slide's text in the order of the slide show, with speaker notes, comments and hidden slides marked.</td><td>Yes, cited by slide</td></tr>
+            <tr><td>ZIP archives</td><td>Each file inside is unpacked as a document of its own, with its own fingerprint, and read as what it is.</td><td>Each file, as its own document</td></tr>
             <tr><td>Spreadsheets: Excel (.xlsx, .xlsm, .xls) and OpenDocument (.ods)</td><td>Each sheet's cells, row by row, with its formulas, comments and whatever it keeps hidden. Numbers are read as the file stores them, not as they are formatted.</td><td>Yes, cited by sheet and cells</td></tr>
-            <tr><td>Scanned PDF, photograph (including iPhone HEIC) or screenshot of a document</td><td>The app recognizes the printed text in the picture (known as OCR), on your computer, in English only.</td><td>Yes, labeled “read by OCR”</td></tr>
+            <tr><td>Scanned PDF, photograph (including iPhone HEIC) or screenshot of a document</td><td>The app recognizes the printed text in the picture (known as OCR), on your computer, in English only. A screenshot of a text-message thread is written with the side of the screen each message is on.</td><td>Yes, labeled “read by OCR”</td></tr>
             <tr><td>Video (MP4, MOV, WebM)</td><td>Frames sampled about once a second; on-screen writing read by OCR. You can also play it yourself and capture frames.</td><td>On-screen writing only, cited by frame and time</td></tr>
             <tr><td>Handwriting, forms and tables in scans</td><td>The model looks at the picture, or writes a transcript that keeps the layout and marks what it cannot read.</td><td>Yes, from a transcript. It is the model's reading, so check it against the original.</td></tr>
             <tr><td>Sound recordings, and what is said in a video</td><td>Written out on your computer as a speech transcript with the time of each line. It can mishear and does not say who is speaking.</td><td>Yes, from the transcript, with the time</td></tr>
-            <tr><td>Archives, presentations</td><td>Listed and fingerprinted, but not read.</td><td>No</td></tr>
+            <tr><td>Other archives (.rar, .7z), OpenDocument text and presentations, other chat exports</td><td>Listed and fingerprinted, but not read as what they are.</td><td>No</td></tr>
           </tbody>
         </table>
       </div>
