@@ -48,9 +48,15 @@ export function useViewedDocument(
   const handlers = useRef({ notify, onGone });
   handlers.current = { notify, onGone };
 
+  // A long mailbox is read a stretch of messages at a time: the stretch on screen, which every reading asks for again.
+  const stretch = useRef(0);
   const load = useCallback(async () => {
     try {
-      setDoc(await api.viewDocument(projectId, evidenceId));
+      setDoc(
+        stretch.current > 0
+          ? await api.viewDocument(projectId, evidenceId, { messagesFrom: stretch.current })
+          : await api.viewDocument(projectId, evidenceId),
+      );
     } catch (err) {
       // It cannot be shown: say why, and leave the screen.
       handlers.current.notify(errorText(err));
@@ -58,9 +64,29 @@ export function useViewedDocument(
     }
   }, [projectId, evidenceId]);
   useEffect(() => {
+    stretch.current = 0;
     setDoc(null);
     void load();
   }, [load]);
+  /**
+   * Another stretch of a long mailbox, starting at message `from` (from 0): what is on screen stays until it has
+   * come, and if it cannot be read the screen says why and stays where it was.
+   */
+  const showStretch = useCallback(
+    async (from: number) => {
+      const before = stretch.current;
+      stretch.current = from;
+      try {
+        const next = await api.viewDocument(projectId, evidenceId, { messagesFrom: from });
+        // The reader may have moved on again, or to another document, while this one was coming.
+        if (stretch.current === from) setDoc((d) => (d && d.record.id === evidenceId ? next : d));
+      } catch (err) {
+        if (stretch.current === from) stretch.current = before;
+        handlers.current.notify(errorText(err));
+      }
+    },
+    [projectId, evidenceId],
+  );
 
   // While this screen shows the document, its copy is kept, so reading it does not fetch it again.
   useEffect(() => {
@@ -105,5 +131,5 @@ export function useViewedDocument(
   }, [evidenceId, askHints]);
 
   // A table was dismissed or shown again: the pages that have tables are not the same as they were.
-  return { doc, load, readNow, askHints, gone, hide, show };
+  return { doc, load, showStretch, readNow, askHints, gone, hide, show };
 }

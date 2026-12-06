@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { baseSubject, communications, mailDate, type MailSource } from '../src/main/communications';
+import { baseSubject, communications, mailDate, type MailSource, sourceMessages } from '../src/main/communications';
 import type { Person } from '../src/shared/types';
 
 const person = (id: string, name: string, aliases: string[] = []): Person => ({
@@ -118,5 +118,18 @@ describe('who wrote to whom', () => {
     ]);
     const price = c.conversations[1];
     expect(price.messages.map((k) => c.messages.find((m) => m.key === k)!.subject)).toEqual(['Price', 'RE: Price']);
+  });
+
+  it('gives the same answer from messages worked out before, without the documents’ text', () => {
+    const all = [reply, original, other];
+    const people = [person('p1', 'J. Smith', ['j.smith@acme.com'])];
+    // What the app keeps between listings: each document's messages, and none of its pages.
+    const kept = all.map((src) => ({ ...src, pages: [], messages: sourceMessages(src) }));
+    expect(communications(kept, people)).toEqual(communications(all, people));
+    // Who the messages are matched to is not kept with them: it follows the who's who each time.
+    const renamed = [person('p1', 'John Smith', ['j.smith@acme.com'])];
+    expect(communications(kept, renamed).parties.find((p) => p.address === 'j.smith@acme.com')?.personName).toBe(
+      'John Smith',
+    );
   });
 });

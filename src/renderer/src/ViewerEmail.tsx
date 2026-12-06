@@ -1,3 +1,5 @@
+import { MAILBOX_WINDOW, senderName, windowAt } from '../../shared/mailbox';
+import type { MailboxStretch } from '../../shared/types';
 import { useMemo, useRef } from 'react';
 import type { EmailView } from '../../shared/types';
 import type { Span, ThreadMessage } from '../../shared/thread';
@@ -214,14 +216,8 @@ export function EmailSection(props: {
   );
 }
 
-/**
- * How many messages of a mailbox the document screen shows at once. An Outlook data file can hold tens of thousands,
- * more than a screen can lay out together, so a long mailbox is shown this many at a time, with a bar to move on.
- */
-export const MAILBOX_WINDOW = 200;
-
-/** The first message (from 0) of the stretch of `MAILBOX_WINDOW` messages that holds message `page` (from 1). */
-export const windowAt = (page: number) => Math.floor((Math.max(1, page) - 1) / MAILBOX_WINDOW) * MAILBOX_WINDOW;
+// The size of a stretch and where one starts are the main process's too, which sends a mailbox a stretch at a time.
+export { MAILBOX_WINDOW, windowAt };
 
 /** Which stretch of a long mailbox's messages is shown, and the way to the ones before and after. */
 export function MailboxWindow(props: { from: number; total: number; onShow(from: number): void }) {
@@ -252,33 +248,27 @@ export function ThreadBar(props: {
   pdf: boolean;
   showing: 'pages' | 'thread';
   onShow(what: 'pages' | 'thread'): void;
+  /** A long mailbox, of which only a stretch is here: what the bar says is of the whole of it. */
+  whole?: MailboxStretch;
 }) {
-  const messages = props.email.thread.filter((m) => m.how !== 'preface');
-  const people = [
-    ...new Set(
-      messages
-        .map((m) =>
-          (m.from ?? '')
-            .replace(/\s*<[^>]*>/, '')
-            .replace(/"/g, '')
-            .trim(),
-        )
-        .filter(Boolean),
-    ),
-  ];
-  const rebuilt = messages.filter((m) => m.how !== 'file').length;
+  const here = props.email.thread.filter((m) => m.how !== 'preface');
+  const names = [...new Set(here.map((m) => senderName(m.from)).filter(Boolean))];
+  const people = props.whole?.people ?? names.slice(0, 4);
+  const peopleCount = props.whole?.peopleCount ?? names.length;
+  const count = props.whole?.messages ?? here.length;
+  const rebuilt = props.whole?.rebuilt ?? here.filter((m) => m.how !== 'file').length;
   /** The messages the file itself holds: one for an email, many for a mailbox. */
-  const own = messages.length - rebuilt;
-  const attachments = props.email.attachments.filter((a) => !a.inline).length;
+  const own = count - rebuilt;
+  const attachments = props.whole?.attachments ?? props.email.attachments.filter((a) => !a.inline).length;
   return (
     <div className="thread-bar" role="region" aria-label="Email thread">
       <div className="thread-bar-main">
         <span className="thread-count">
-          {messages.length} {messages.length === 1 ? 'message' : 'messages'}
+          {count.toLocaleString('en-US')} {count === 1 ? 'message' : 'messages'}
         </span>
         {people.length > 0 && (
           <span className="thread-people">
-            {people.slice(0, 4).map((p) => (
+            {people.map((p) => (
               <span
                 key={p}
                 className="thread-person"
@@ -288,7 +278,7 @@ export function ThreadBar(props: {
                 {p}
               </span>
             ))}
-            {people.length > 4 && <span className="muted small">and {people.length - 4} more</span>}
+            {peopleCount > people.length && <span className="muted small">and {peopleCount - people.length} more</span>}
           </span>
         )}
         {attachments > 0 && (

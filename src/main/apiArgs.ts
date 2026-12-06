@@ -298,7 +298,7 @@ const ARGS: { [K in keyof Api]: z.ZodType[] } = {
   editPerson: [id, personPatch],
   listEvidence: [id],
   verifyEvidence: [id],
-  viewDocument: [id, id],
+  viewDocument: [id, id, opt(z.object({ messagesFrom: z.number().int().min(0).max(100_000_000).optional() }).strict())],
   unlockDocument: [id, id, z.string().min(1).max(255)],
   scanWords: [id, id, num],
   documentHints: [id, id],

@@ -299,8 +299,11 @@ export interface Api {
   editPerson(personId: string, patch: PersonPatch): Promise<Person>;
   listEvidence(projectId: string): Promise<EvidenceRecord[]>;
   verifyEvidence(projectId: string): Promise<{ checked: number; failed: string[]; unreachable: number }>;
-  /** Open a document in the viewer. Recorded as an access, like any other reading of it. */
-  viewDocument(projectId: string, evidenceId: string): Promise<ViewedDocument>;
+  /** Open a document in the viewer. Recorded as an access, like any other reading of it. *
+   * A mailbox of more messages than are shown at once is sent a stretch at a time (`ViewedDocument.mailbox`):
+   * `messagesFrom` is the first message of the stretch wanted, from 0; the first stretch when not given.
+   */
+  viewDocument(projectId: string, evidenceId: string, options?: { messagesFrom?: number }): Promise<ViewedDocument>;
   /**
    * Open a document that was saved with a password to open, with the password. The password is checked against
    * the document first: it throws when it does not open it. A password that does is kept for the project on this

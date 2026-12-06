@@ -813,6 +813,21 @@ export interface FrameGrab {
 }
 
 /** An email, a mailbox, or an email thread printed to PDF, as the document screen shows it. */
+/** Which stretch of a long mailbox a `ViewedDocument` carries, and what its bar says of the whole mailbox. */
+export interface MailboxStretch {
+  /** The first message of the stretch sent, from 0. */
+  from: number;
+  /** In the whole mailbox: the messages found (those it holds and those they quote or forward). */
+  messages: number;
+  /** How many of those are rebuilt from what another quotes or forwards. */
+  rebuilt: number;
+  /** The first few people who wrote in it, by name, and how many wrote in it in all. */
+  people: string[];
+  peopleCount: number;
+  /** Its attachments, not counting pictures shown in a body. */
+  attachments: number;
+}
+
 export interface EmailView {
   /** The messages found in the text, each where it is in it (see shared/thread.ts). */
   thread: ThreadMessage[];
@@ -893,6 +908,13 @@ export interface ViewedDocument extends DocumentHints {
   unit?: 'page' | 'section' | 'frame' | 'sheet' | 'message';
   /** An email or mailbox, or a PDF that holds an email thread: its messages and attachments. */
   email?: EmailView;
+  /**
+   * Set for a mailbox of more messages than are shown at once (`MAILBOX_WINDOW`): only one stretch of it is sent.
+   * `sections` then has a place for every message but text only for those of the stretch, and `email` holds the
+   * stretch's messages and attachments; the rest are asked for as the reader moves on (`viewDocument`'s
+   * `messagesFrom`).
+   */
+  mailbox?: MailboxStretch;
   /**
    * Set when this document is a part of another file (an exhibit cut from a volume): the file, and the pages of it
    * this holds. Page n here is page `from + n - 1` there.

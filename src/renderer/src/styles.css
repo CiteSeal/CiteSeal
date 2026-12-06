@@ -6148,6 +6148,9 @@ th .sort-head {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  /* Tall enough to press (24 px), without making the heading row any taller than its words. */
+  min-height: 24px;
+  margin-block: -4px;
   font: inherit;
   color: inherit;
   text-transform: inherit;

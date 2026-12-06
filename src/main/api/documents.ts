@@ -23,7 +23,8 @@ import { holdsDocuments, proposeParts } from '../forensics/documentParts';
 import { keepDocumentPassword } from '../passwords';
 import { emailMessages, EMAIL_EXT, isOutlookDataFile } from '../email/read';
 import { splitThread } from '../../shared/thread';
-import type { EmailView } from '../../shared/types';
+import type { EmailView, MailboxStretch } from '../../shared/types';
+import { MAILBOX_WINDOW, senderName, windowAt } from '../../shared/mailbox';
 import { csv, fileNameBase, newId, now, saveChosenFile, sha256Hex } from '../util';
 import { xlsxBytes } from '../xlsx';
 import { clientInfo, type ApiContext } from './context';
@@ -79,6 +80,33 @@ export function documentMethods(
   const { projectFor } = ctx.access;
   const { fileOfDocument } = ctx.storage;
   const { freeze, scanLines } = ctx.transcripts;
+
+  /**
+   * What the bar over a long mailbox says of the whole of it (how many messages, how many of them rebuilt from what
+   * another quotes, who wrote in it), worked out once from all its messages and remembered by the file's fingerprint:
+   * the screen is sent one stretch of the mailbox at a time and cannot count the rest.
+   */
+  const summaries = new Map<string, Pick<MailboxStretch, 'messages' | 'rebuilt' | 'people' | 'peopleCount'>>();
+  const mailboxSummary = (sha256: string, pages: string[]) => {
+    const key = `${sha256}:${pages.length}`;
+    const had = summaries.get(key);
+    if (had) return had;
+    let messages = 0;
+    let rebuilt = 0;
+    const people = new Set<string>();
+    for (const page of pages)
+      for (const m of splitThread([page], 'email')) {
+        if (m.how === 'preface') continue;
+        messages += 1;
+        if (m.how !== 'file') rebuilt += 1;
+        const name = senderName(m.from);
+        if (name) people.add(name);
+      }
+    const summary = { messages, rebuilt, people: [...people].slice(0, 4), peopleCount: people.size };
+    if (summaries.size >= 200) summaries.clear();
+    summaries.set(key, summary);
+    return summary;
+  };
 
   /**
    * Where a scanned PDF page's picture sits on its page, remembered by the document's fingerprint: it is asked for
@@ -384,7 +412,7 @@ export function documentMethods(
       }
     },
 
-    async viewDocument(projectId, evidenceId) {
+    async viewDocument(projectId, evidenceId, options) {
       const { member } = projectFor(projectId, false);
       // A text version that is no longer on this computer would have to be made again by reading the
       // whole scan, which takes minutes and may not come out word for word the same. Show its original,
@@ -445,6 +473,7 @@ export function documentMethods(
       }
       // An email or mailbox: its messages and attachments. A PDF already read: an email thread printed in it.
       let email: EmailView | undefined;
+      let mailbox: MailboxStretch | undefined;
       const ext = path.extname(record.name).toLowerCase();
       if (kind === 'text' && sections && (EMAIL_EXT.has(ext) || outlook)) {
         let messages: { attachments: Omit<EmailView['attachments'][number], 'message' | 'part'>[] }[] = [];
@@ -466,27 +495,39 @@ export function documentMethods(
         } catch {
           // Read as text already; without its parts there are no attachments to offer.
         }
-        const thread =
-          ext === '.mbox' || outlook
-            ? // Each page is a message of the mailbox, with its own headers; each is split on its own.
-              sections.flatMap((page, p) =>
-                splitThread([page], 'email').map((m) => ({
-                  ...m,
-                  head: m.head.map((s) => ({ ...s, page: p + 1 })),
-                  body: m.body.map((s) => ({ ...s, page: p + 1 })),
-                })),
-              )
-            : splitThread(sections, 'email');
-        email = {
-          thread,
-          attachments: messages.flatMap((m, i) =>
-            m.attachments.map((a, j) => {
-              const part = `${i}.${j}`;
-              const done = evidence.attachmentOf(record, part);
-              return { message: i, part, ...a, ...(done ? { evidenceId: done.id } : {}) };
-            }),
-          ),
-        };
+        const isMailbox = ext === '.mbox' || outlook;
+        // A mailbox of more messages than are shown at once is sent a stretch at a time: the stretch asked for, or
+        // the first, cut to where the mailbox ends.
+        const long = isMailbox && sections.length > MAILBOX_WINDOW;
+        const from = long ? Math.min(windowAt((options?.messagesFrom ?? 0) + 1), windowAt(sections.length)) : 0;
+        const sent = (p: number) => !long || (p >= from && p < from + MAILBOX_WINDOW);
+        // Each page of a mailbox is a message, with its own headers; each is split on its own.
+        const messageOf = (page: string, p: number) =>
+          splitThread([page], 'email').map((m) => ({
+            ...m,
+            head: m.head.map((s) => ({ ...s, page: p + 1 })),
+            body: m.body.map((s) => ({ ...s, page: p + 1 })),
+          }));
+        const thread = isMailbox
+          ? sections.flatMap((page, p) => (sent(p) ? messageOf(page, p) : []))
+          : splitThread(sections, 'email');
+        const attachments = messages.flatMap((m, i) =>
+          m.attachments.map((a, j) => {
+            const part = `${i}.${j}`;
+            const done = evidence.attachmentOf(record, part);
+            return { message: i, part, ...a, ...(done ? { evidenceId: done.id } : {}) };
+          }),
+        );
+        email = { thread, attachments: long ? attachments.filter((a) => sent(a.message)) : attachments };
+        if (long) {
+          mailbox = {
+            from,
+            ...mailboxSummary(record.sha256, sections),
+            attachments: attachments.filter((a) => !a.inline).length,
+          };
+          // Every message keeps its place, so its number is its place; only the stretch's are sent with their text.
+          sections = sections.map((text, p) => (sent(p) ? text : ''));
+        }
       } else if (kind === 'pdf') {
         const text = evidence.textIfRead(record);
         const thread = text && text.unit === 'page' ? splitThread(text.pages, 'pdf') : [];
@@ -513,6 +554,7 @@ export function documentMethods(
           ? { partOf: { evidenceId: part.parent.id, name: part.parent.name, from: part.from, to: part.to } }
           : {}),
         ...(email ? { email } : {}),
+        ...(mailbox ? { mailbox } : {}),
         ...(passwordRequired ? { passwordRequired: true } : {}),
         ...(unreadable ? { notice: unreadable } : {}),
         // A sound recording is played the same way, though it has nothing to show.

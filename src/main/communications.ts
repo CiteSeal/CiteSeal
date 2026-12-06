@@ -23,6 +23,26 @@ export interface MailSource {
    * page; "pdf" for a PDF.
    */
   kind: 'email' | 'mailbox' | 'pdf';
+  /**
+   * Its messages, when they were worked out before from this same text (`sourceMessages`): `pages` is then not read
+   * and may be empty.
+   */
+  messages?: SourceMessage[];
+}
+
+/** One message as a document's text gives it, before senders and recipients are matched to anyone. */
+export interface SourceMessage {
+  how: MailMessage['copies'][number]['how'];
+  from?: string;
+  to?: string;
+  cc?: string;
+  /** As written. */
+  date?: string;
+  subject: string;
+  /** The page (or message of a mailbox) it is on. */
+  page: number;
+  /** The first words of its body, by which two copies of one message are told to be the same. */
+  opening: string;
 }
 
 // ---------- Dates written any way a mail program writes them ----------
@@ -115,6 +135,42 @@ const opening = (body: string) =>
     .trim()
     .slice(0, 120);
 
+/**
+ * The messages found in one document's text, as its text gives them: who to whom as written, the date as written, the
+ * subject (a message quoted under a reply with no subject of its own takes the reply's), where it is, and its first
+ * words. Nothing here depends on the who's who, so a document's messages can be worked out once and kept
+ * (`MailSource.messages`) for as long as its text is the same; working them out is most of the cost of
+ * `communications` for a large mailbox. A PDF with fewer than two messages is not a printed thread, and gives none.
+ */
+export function sourceMessages(src: MailSource): SourceMessage[] {
+  const threads =
+    src.kind === 'mailbox'
+      ? src.pages.flatMap((page, p) =>
+          splitThread([page], 'email').map((m) => ({
+            ...m,
+            head: m.head.map((s) => ({ ...s, page: p + 1 })),
+            body: m.body.map((s) => ({ ...s, page: p + 1 })),
+          })),
+        )
+      : splitThread(src.pages, src.kind === 'pdf' ? 'pdf' : 'email');
+  const messages = threads.filter((m) => m.how !== 'preface');
+  if (src.kind === 'pdf' && messages.length < 2) return [];
+  let subjectHere = '';
+  return messages.map((m) => {
+    if (m.subject) subjectHere = m.subject;
+    return {
+      how: m.how as SourceMessage['how'],
+      ...(m.from ? { from: m.from } : {}),
+      ...(m.to ? { to: m.to } : {}),
+      ...(m.cc ? { cc: m.cc } : {}),
+      ...(m.date ? { date: m.date } : {}),
+      subject: m.subject ?? subjectHere,
+      page: (m.head[0] ?? m.body[0])?.page ?? 1,
+      opening: opening(textOf(src, m.body)),
+    };
+  });
+}
+
 export function communications(sources: MailSource[], people: Person[]): Communications {
   // The who's who by every name and address it gives each entry.
   const known = new Map<string, Person>();
@@ -144,28 +200,12 @@ export function communications(sources: MailSource[], people: Person[]): Communi
 
   const found: (MailMessage & { opening: string })[] = [];
   for (const src of sources) {
-    const threads =
-      src.kind === 'mailbox'
-        ? src.pages.flatMap((page, p) =>
-            splitThread([page], 'email').map((m) => ({
-              ...m,
-              head: m.head.map((s) => ({ ...s, page: p + 1 })),
-              body: m.body.map((s) => ({ ...s, page: p + 1 })),
-            })),
-          )
-        : splitThread(src.pages, src.kind === 'pdf' ? 'pdf' : 'email');
-    const messages = threads.filter((m) => m.how !== 'preface');
-    if (src.kind === 'pdf' && messages.length < 2) continue;
-    // A message quoted under a reply with no subject of its own is in the reply's conversation.
-    let subjectHere = '';
-    for (const m of messages) {
-      if (m.subject) subjectHere = m.subject;
+    for (const m of src.messages ?? sourceMessages(src)) {
       const from = m.from ? partyOf(parseAddresses(m.from)[0] ?? { name: m.from }) : null;
       const list = (v: string | undefined) =>
         parseAddresses(v?.replace(/;/g, ','))
           .map(partyOf)
           .filter((k): k is string => k !== null && k !== from);
-      const body = textOf(src, m.body);
       found.push({
         key: '',
         from,
@@ -173,18 +213,10 @@ export function communications(sources: MailSource[], people: Person[]): Communi
         cc: [...new Set(list(m.cc))],
         ...(m.date ? { dateText: m.date } : {}),
         ...(mailDate(m.date) ? { date: mailDate(m.date)! } : {}),
-        subject: m.subject ?? subjectHere,
+        subject: m.subject,
         conversation: '',
-        copies: [
-          {
-            evidenceId: src.evidenceId,
-            name: src.name,
-            page: (m.head[0] ?? m.body[0])?.page ?? 1,
-            unit: src.unit,
-            how: m.how as MailMessage['copies'][number]['how'],
-          },
-        ],
-        opening: opening(body),
+        copies: [{ evidenceId: src.evidenceId, name: src.name, page: m.page, unit: src.unit, how: m.how }],
+        opening: m.opening,
       });
     }
   }

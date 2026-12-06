@@ -353,6 +353,7 @@ function DocumentPane(
   const {
     doc,
     load,
+    showStretch,
     readNow,
     gone,
     hide,
@@ -608,15 +609,31 @@ function DocumentPane(
     doc?.kind === 'text' && doc.email && doc.unit === 'message' && (doc.sections?.length ?? 0) > MAILBOX_WINDOW
       ? doc.sections!.length
       : 0;
+  /** The message to go to once its stretch of the mailbox is on screen. */
+  const [soughtMessage, setSoughtMessage] = useState<number | null>(null);
   // A long mailbox opens at the stretch holding the message asked for (a search hit, a citation), and goes to it.
   useEffect(() => {
     if (!windowed) return;
     setShownFrom(windowAt(props.page ?? 1));
-    if (!props.page) return;
-    const page = props.page;
-    const t = window.setTimeout(() => goTo(page), 0);
+    if (props.page) setSoughtMessage(props.page);
+  }, [windowed, doc?.record.id, props.page]);
+  /** The stretch of a long mailbox that has come: its first message, from 0. Not the one wanted while it is fetched. */
+  const stretchHere = windowed ? (doc?.mailbox?.from ?? 0) : 0;
+  // The stretch wanted is asked for when it is not the one here; once it is, the message sought is gone to.
+  useEffect(() => {
+    if (!windowed) return;
+    if (stretchHere !== shownFrom) {
+      void showStretch(shownFrom);
+      return;
+    }
+    if (soughtMessage === null) return;
+    const page = soughtMessage;
+    const t = window.setTimeout(() => {
+      goTo(page);
+      setSoughtMessage(null);
+    }, 0);
     return () => window.clearTimeout(t);
-  }, [windowed, doc?.record.id, props.page, goTo]);
+  }, [windowed, stretchHere, shownFrom, showStretch, goTo, soughtMessage]);
 
   // Beside another document the pages are fitted to the pane again when the divider has stopped moving, and the
   // place the reader was at is kept through it.
@@ -1159,8 +1176,8 @@ function DocumentPane(
     setActive(id);
     // A message of a long mailbox outside the stretch shown is brought into it first.
     if (windowed && windowAt(page) !== shownFrom) {
+      setSoughtMessage(page);
       setShownFrom(windowAt(page));
-      window.setTimeout(() => goTo(page), 0);
       return;
     }
     if (!sheets) return goTo(page);
@@ -1549,7 +1566,7 @@ function DocumentPane(
           }}
         >
           {doc.email && doc.kind !== 'pdf' && (
-            <ThreadBar email={doc.email} pdf={false} showing={showing} onShow={setShowing} />
+            <ThreadBar email={doc.email} pdf={false} showing={showing} onShow={setShowing} whole={doc.mailbox} />
           )}
           {doc.kind === 'pdf' &&
             pdf &&
@@ -1592,8 +1609,14 @@ function DocumentPane(
               />
             ))}
           {windowed > 0 && <MailboxWindow from={shownFrom} total={windowed} onShow={showMessages} />}
+          {windowed > 0 && stretchHere !== shownFrom && (
+            <Loading
+              label={`Reading messages ${(shownFrom + 1).toLocaleString('en-US')} to ${Math.min(windowed, shownFrom + MAILBOX_WINDOW).toLocaleString('en-US')}…`}
+            />
+          )}
           {doc.kind === 'text' &&
             doc.email &&
+            stretchHere === shownFrom &&
             (doc.sections ?? []).map((text, i) =>
               windowed && (i < shownFrom || i >= shownFrom + MAILBOX_WINDOW) ? null : (
                 <EmailSection

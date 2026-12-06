@@ -4,7 +4,7 @@ import { checkTypedQuotes } from '../quoteCheck';
 import { changedFields, newId, now, stampReview } from '../util';
 import type { ApiContext } from './context';
 import path from 'node:path';
-import { communications, type MailSource } from '../communications';
+import { communications, type MailSource, sourceMessages, type SourceMessage } from '../communications';
 import { EMAIL_EXT, isOutlookDataFile } from '../email/read';
 
 /** Who's who: the people and organizations in a project's documents, written by reviewers or proposed by the assistant. */
@@ -18,6 +18,31 @@ export function peopleMethods(
   const { store, audit, evidence, db, runs } = ctx;
   const { freshen } = ctx.team;
   const { projectFor } = ctx.access;
+
+  /**
+   * The messages found in each document, kept for as long as its text is the same (told by a stamp of that text), so
+   * listing who wrote to whom after a match, an undo or a new entry does not read and split every mailbox again.
+   * Kept in memory only; a document whose text changes, or is read again, is worked out again.
+   */
+  const parsedMail = new Map<string, { stamp: string; messages: SourceMessage[] }>();
+  const messagesOf = (src: MailSource, stamp: string): SourceMessage[] => {
+    const had = parsedMail.get(src.evidenceId);
+    if (had?.stamp === stamp) return had.messages;
+    const messages = sourceMessages(src);
+    if (parsedMail.size >= 2000) parsedMail.clear();
+    parsedMail.set(src.evidenceId, { stamp, messages });
+    return messages;
+  };
+  const kindOf = (rec: { name: string }, unit: string): MailSource['kind'] | null => {
+    const ext = path.extname(rec.name).toLowerCase();
+    return ext === '.mbox' || isOutlookDataFile(rec.name)
+      ? 'mailbox'
+      : EMAIL_EXT.has(ext)
+        ? 'email'
+        : unit === 'page' && ext === '.pdf'
+          ? 'pdf'
+          : null;
+  };
 
   const personById = (personId: string): Person => {
     const person = db.people.find((p) => p.id === personId);
@@ -39,35 +64,38 @@ export function peopleMethods(
             return text ? [{ rec, text }] : [];
           }),
       ];
+      const sources: MailSource[] = read.flatMap(({ rec, text }) => {
+        const kind = kindOf(rec, text.unit);
+        if (!kind) return [];
+        const src: MailSource = { evidenceId: rec.id, name: rec.name, unit: text.unit, pages: text.pages, kind };
+        // The text is at hand; its length to the character tells whether it is the text the messages were read from.
+        const stamp = `text:${text.unit}:${text.pages.length}:${text.pages.reduce((n, p) => n + p.length, 0)}`;
+        return [{ ...src, messages: messagesOf(src, stamp) }];
+      });
       // A document's text is kept beside its copy, and goes when a working copy is let go (a few seconds after its
       // last screen closes, unless sealed copies are kept). The pages kept for word search stay, so a mailbox read
-      // once is still counted after that, and the next time the app starts: nothing is read again for it.
+      // once is still counted after that, and the next time the app starts: nothing is read again for it. Its pages
+      // are fetched from the index only when its messages are not already worked out from that same indexing.
       const fullText = ctx.storage.fullText;
       const have = new Set(read.map((r) => r.rec.id));
       for (const kept of fullText.searchable(projectId)) {
         if (have.has(kept.evidenceId)) continue;
         const rec = db.evidence.find((e) => e.id === kept.evidenceId && e.projectId === projectId);
-        // Only what can hold email is fetched from the index: a workbook's or a recording's pages are not.
-        const ext = rec ? path.extname(rec.name).toLowerCase() : '';
-        if (!rec || !(ext === '.pdf' || EMAIL_EXT.has(ext) || isOutlookDataFile(rec.name))) continue;
-        const unit = fullText.file(projectId, kept.fileKey)?.unit;
-        const pages = unit ? fullText.filePages(projectId, kept.fileKey)?.pages : undefined;
-        if (!rec || !unit || !pages?.length) continue;
+        const unit = rec ? fullText.file(projectId, kept.fileKey)?.unit : undefined;
+        const kind = rec && unit ? kindOf(rec, unit) : null;
+        if (!rec || !unit || !kind) continue;
         have.add(rec.id);
-        read.push({ rec, text: { unit, pages } });
+        const stamp = `index:${kept.indexedAt}`;
+        const src: MailSource = { evidenceId: rec.id, name: rec.name, unit, pages: [], kind };
+        const had = parsedMail.get(rec.id);
+        if (had?.stamp === stamp) {
+          sources.push({ ...src, messages: had.messages });
+          continue;
+        }
+        const pages = fullText.filePages(projectId, kept.fileKey)?.pages;
+        if (!pages?.length) continue;
+        sources.push({ ...src, messages: messagesOf({ ...src, pages }, stamp) });
       }
-      const sources: MailSource[] = read.flatMap(({ rec, text }) => {
-        const ext = path.extname(rec.name).toLowerCase();
-        const kind =
-          ext === '.mbox' || isOutlookDataFile(rec.name)
-            ? 'mailbox'
-            : EMAIL_EXT.has(ext)
-              ? 'email'
-              : text.unit === 'page' && ext === '.pdf'
-                ? 'pdf'
-                : null;
-        return kind ? [{ evidenceId: rec.id, name: rec.name, unit: text.unit, pages: text.pages, kind }] : [];
-      });
       return communications(
         sources,
         db.people.filter((p) => p.projectId === projectId && p.status !== 'rejected'),

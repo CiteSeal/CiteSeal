@@ -407,7 +407,7 @@ describe('email in a project', () => {
       connectorFor: () => fx.drive,
     });
     const tool = (name: string) => tools.find((t) => t.spec.name === name)!;
-    return { dir, store, audit, evidence, api, project, source, tool };
+    return { fx, dir, store, audit, evidence, api, project, source, tool };
   };
 
   it('is read by the assistant as headers and body, and its attachments open as documents of their own', async () => {
@@ -489,5 +489,50 @@ describe('email in a project', () => {
       ['file', 'J. Smith <j.smith@acme.com>', 2],
       ['quoted', 'Buyer <buyer@example.com>', 2],
     ]);
+  });
+
+  it('sends a long mailbox to the document screen a stretch of messages at a time', async () => {
+    const f = await setup();
+    const people = ['Ana Diaz <ana@acme.example>', 'Bo Chen <bo@acme.example>', 'Dev Patel <dev@vendor.example>'];
+    f.fx.drive.put(
+      '/Case/long.mbox',
+      Array.from(
+        { length: 450 },
+        (_, i) =>
+          `From x Mon Mar 13 17:02:00 2023\nFrom: ${people[i % 3]}\nSubject: Round ${i + 1}\n\nMessage ${i + 1}.\n\n`,
+      ).join(''),
+    );
+    const head = JSON.parse(
+      (await f.tool('open_document').execute({ source_id: f.source.id, file_id: '/Case/long.mbox' })).split('\n')[0],
+    );
+    // The first stretch: every message has its place, 200 have their text, and the bar's counts are the mailbox's.
+    const first = await f.api.viewDocument(f.project.id, head.evidence_id);
+    expect(first.sections).toHaveLength(450);
+    expect(first.sections!.filter((t) => t !== '')).toHaveLength(200);
+    expect(first.sections![0]).toContain('Message 1.');
+    expect(first.sections![200]).toBe('');
+    expect(first.email!.thread).toHaveLength(200);
+    expect(first.mailbox).toEqual({
+      from: 0,
+      messages: 450,
+      rebuilt: 0,
+      people: ['Ana Diaz', 'Bo Chen', 'Dev Patel'],
+      peopleCount: 3,
+      attachments: 0,
+    });
+    // The stretch a message is in, asked for by any message of it; the last is as long as what is left.
+    const second = await f.api.viewDocument(f.project.id, head.evidence_id, { messagesFrom: 250 });
+    expect(second.mailbox!.from).toBe(200);
+    expect(second.sections![199]).toBe('');
+    expect(second.sections![250]).toContain('Message 251.');
+    expect(second.email!.thread.map((m) => m.head[0].page).slice(0, 2)).toEqual([201, 202]);
+    const last = await f.api.viewDocument(f.project.id, head.evidence_id, { messagesFrom: 99_999 });
+    expect(last.mailbox!.from).toBe(400);
+    expect(last.sections!.filter((t) => t !== '')).toHaveLength(50);
+    // A mailbox that fits on the screen at once is sent whole, as before.
+    const short = JSON.parse(
+      (await f.tool('open_document').execute({ source_id: f.source.id, file_id: '/Case/inbox.mbox' })).split('\n')[0],
+    );
+    expect((await f.api.viewDocument(f.project.id, short.evidence_id)).mailbox).toBeUndefined();
   });
 });
