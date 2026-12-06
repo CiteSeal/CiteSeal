@@ -9,7 +9,8 @@ import { count, Icon } from './ui';
  * left, with the way to clear the filters; anything that arranges the list sits at the right of that line. Under them
  * goes an open filter panel. When the first line does not fit (the filter by words already at its narrowest), the other
  * filters move to a line of their own; a tab that leads with a view switch keeps the switch and the action on the first
- * line and puts the filters under them. The bar measures itself for this, so it breaks only when it has to.
+ * line and puts the filters under them. The bar measures itself for this, so it breaks only when it has to. A bar with
+ * nothing to filter by (Sources) has room on its first line, so its count goes there, at the left, beside the action.
  */
 export function TabBar({
   lead,
@@ -36,6 +37,8 @@ export function TabBar({
   panel?: ReactNode;
 }) {
   const items = (menu ?? []).filter((m): m is OverflowItem => Boolean(m));
+  /** Nothing at the left of the first line: the count takes that place instead of a line of its own. */
+  const countFirst = Boolean(tally) && !lead && !search && !facets && !tools && !arrange;
   const row = useRef<HTMLDivElement>(null);
   /** The width the first line needs on one line, once it was found not to fit; null while it fits. */
   const [needs, setNeeds] = useState<number | null>(null);
@@ -56,6 +59,11 @@ export function TabBar({
     <div className="tab-bar">
       <div ref={row} className={`tab-bar-row${lead ? ' led' : ''}${needs !== null ? ' stacked' : ''}`}>
         {lead && <div className="tab-bar-lead">{lead}</div>}
+        {countFirst && (
+          <div className="tab-bar-count" aria-live="polite">
+            {tally}
+          </div>
+        )}
         {search && <div className="tab-bar-search">{search}</div>}
         {facets && <div className="tab-bar-facets">{facets}</div>}
         <span className="tab-bar-gap" />
@@ -67,7 +75,7 @@ export function TabBar({
           </div>
         )}
       </div>
-      {(tally || arrange) && (
+      {((tally && !countFirst) || arrange) && (
         <div className="tab-bar-line">
           <div className="tab-bar-count" aria-live="polite">
             {tally}

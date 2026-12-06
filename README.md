@@ -94,7 +94,8 @@ not. Without the variable, Box always uses the organization's own registration.
 - Every project tab's top is `TabBar` (`src/renderer/src/TabBar.tsx`) inside a `.tab-frame`, with the list in a
   `.tab-scroll` under it: slots for what is shown (`lead`), the filter by words, the other filters, tools, the one
   action and a `⋯` menu (bulk decisions such as confirming every proposed fact go there), then a count line that is
-  always at the left (`Tally` says it the same way everywhere). The bar measures its first line and breaks only when it
+  always at the left (`Tally` says it the same way everywhere), or on the first line when the bar has nothing to filter by
+  (Sources). The bar measures its first line and breaks only when it
   does not fit. A tab whose views fill the bar themselves (Files) passes `BarSlots` and portals into them. The build's
   CSS minifier (lightningcss) folds `animation-timeline` into the `animation` shorthand, which Chromium then rejects
   whole: keep a scroll-driven timeline in a rule of its own, as `.tab-frame > .tab-bar` and `.tabs[role='tablist']` do.
