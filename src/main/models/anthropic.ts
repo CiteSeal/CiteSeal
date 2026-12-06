@@ -10,6 +10,16 @@ type ContentBlockParam = Anthropic.Beta.BetaContentBlockParam;
 /** The most a reply may run to: the largest the models in use allow, so a long answer is not cut short. */
 const MAX_OUTPUT_TOKENS = 64000;
 const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
+
+/**
+ * The effort setting for a call: the requested thinking level where it names one, 'minimal' as the lowest effort, and
+ * the profile's own setting where the call asks for nothing or for thinking off. Shared by a streamed call and a batch item.
+ */
+function effortFor(profile: ModelProfile, level: ReturnType<typeof fitThinking> | undefined): Effort | undefined {
+  if (level === 'minimal') return 'low';
+  return level && level !== 'off' ? level : profile.effort;
+}
+
 /** Models whose safety classifiers can decline a request and that accept server-side fallbacks. */
 const SUPPORTS_FALLBACK = /^claude-(fable-5|mythos-5|opus-5|sonnet-5-5)/;
 
@@ -95,8 +105,7 @@ export class AnthropicProvider implements ModelProvider {
       : { type: 'disabled' as const };
     // Older models and some gateways do not know adaptive thinking; they are asked again without it.
     let adaptive = true;
-    let effort: Effort | undefined =
-      level && level !== 'off' && level !== 'minimal' ? level : level === 'minimal' ? 'low' : profile.effort;
+    let effort = effortFor(profile, level);
     // Earlier answers go back as Claude wrote them, thinking included, unless Claude refuses that thinking.
     let native = true;
 
@@ -185,8 +194,7 @@ export class AnthropicProvider implements ModelProvider {
   batchParams(req: Omit<ModelRequest, 'signal' | 'onText'>): Anthropic.Beta.Messages.MessageCreateParamsNonStreaming {
     const { profile } = this;
     const level = req.thinking ? fitThinking(profile, req.thinking) : undefined;
-    const effort: Effort | undefined =
-      level && level !== 'off' && level !== 'minimal' ? level : level === 'minimal' ? 'low' : profile.effort;
+    const effort = effortFor(profile, level);
     return {
       model: profile.model,
       max_tokens: MAX_OUTPUT_TOKENS,
