@@ -75,6 +75,11 @@ import { factWhen } from '../../shared/chronology';
 /** The pages whose words are kept at hand: enough for those on screen and either side of them. */
 const WORDS_KEPT = 40;
 
+/** A page's shape (long side over short) before the first one is measured: A4 and Letter both come near it. */
+const PAGE_RATIO = 1.414;
+/** A page's width at actual size, in pixels, before the first one is measured: what the unmeasured pages are held open at. */
+const PAGE_WIDTH = 820;
+
 /** A page with no marks is handed the same empty list each time, so its marks are not placed again on every render. */
 const NO_MARKS: Mark[] = [];
 
@@ -253,11 +258,11 @@ function DocumentPane(
   /** A long mailbox is shown a stretch of messages at a time (`MAILBOX_WINDOW`): the first shown, from 0. */
   const [shownFrom, setShownFrom] = useState(0);
   useEffect(() => setShowing('pages'), [props.evidenceId]);
-  const [ratio, setRatio] = useState(1.414);
+  const [ratio, setRatio] = useState(PAGE_RATIO);
   const [zoom, setZoom] = useState(1);
   const [base, setBase] = useState(1);
   /** The first page's width at actual size, which the pages not yet drawn are held open at. */
-  const [firstWidth, setFirstWidth] = useState(820);
+  const [firstWidth, setFirstWidth] = useState(PAGE_WIDTH);
   const [active, setActive] = useState<string | null>(null);
   /** On a workbook: the cell chosen on a sheet, named in the bar above it. */
   const [cell, setCell] = useState<(PickedCell & { evidenceId: string }) | null>(null);

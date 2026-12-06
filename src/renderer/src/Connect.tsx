@@ -178,6 +178,11 @@ function contextProblems(windowText: string, percent: number | undefined): { win
   };
 }
 
+/** A key shorter than this is not yet taken for a whole one, so the provider is not asked for its models while it is typed. */
+const KEY_MIN_LENGTH = 20;
+/** How long a key being typed rests before the provider is asked for its models. */
+const KEY_TYPING_PAUSE_MS = 600;
+
 const SOURCE_TEXT = {
   set: '',
   listed: "from the provider's model list",
@@ -299,10 +304,10 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
       : (preset.suggestedModels ?? []).filter((m) => fetched.includes(m.id));
   // A provider with a list of its own (Claude, OpenAI) is asked as soon as there is a key: the stored one, or one being typed.
   const keyReady =
-    Boolean(preset.suggestedModels) && Boolean(draft) && (Boolean(draft!.id) || apiKey.trim().length >= 20);
+    Boolean(preset.suggestedModels) && Boolean(draft) && (Boolean(draft!.id) || apiKey.trim().length >= KEY_MIN_LENGTH);
   useEffect(() => {
     if (!keyReady) return;
-    const t = setTimeout(() => void loadModels(true), apiKey ? 600 : 0);
+    const t = setTimeout(() => void loadModels(true), apiKey ? KEY_TYPING_PAUSE_MS : 0);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- asks for models when a key becomes usable or changes, not each time loadModels is rebuilt
   }, [keyReady, draft?.id, apiKey]);

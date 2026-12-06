@@ -1,6 +1,24 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type DependencyList, useCallback, useEffect, useRef, useState } from 'react';
 import { errorText } from '../../shared/text';
 import { onProjectChanged } from './api';
+
+/**
+ * An effect that starts something asynchronous: `live()` says whether the effect is still the current one, so
+ * an answer that arrives after the screen has moved on (or the effect run again) is dropped. What `effect`
+ * returns is its clean-up, run after `live()` has turned false.
+ */
+export function useLiveEffect(effect: (live: () => boolean) => void | (() => void), deps: DependencyList) {
+  useEffect(() => {
+    let alive = true;
+    const off = effect(() => alive);
+    return () => {
+      alive = false;
+      off?.();
+    };
+    // The caller lists what the effect depends on; `effect` itself is new each render by design.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps);
+}
 
 /** Something read from one project's log, read again when that log has moved. */
 export function useLoader<T>(
@@ -15,7 +33,7 @@ export function useLoader<T>(
       load()
         .then(setValue)
         .catch((err: unknown) => notify(errorText(err))),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- load is a fresh closure each render; reload follows the notifier only
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [notify],
   );
   useEffect(() => void reload(), [reload]);

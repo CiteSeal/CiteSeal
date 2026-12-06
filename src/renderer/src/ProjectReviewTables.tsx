@@ -28,7 +28,7 @@ import type { Ctx } from './App';
 import { Overflow } from './Overflow';
 import { CitationQuote } from './ProjectFindings';
 import { ExportChoices } from './ProjectMenu';
-import { useDrawMore, useLoader } from './useLoader';
+import { useDrawMore, useLiveEffect, useLoader } from './useLoader';
 import { memberName } from './derived';
 import { standsAlone } from '../../shared/parts';
 import {
@@ -122,7 +122,7 @@ export function ReviewTablesTab({
   const [sealed, setSealed] = useState<string[]>([]);
   useEffect(() => {
     if (sealed.length === 0) return;
-    const done = setTimeout(() => setSealed([]), 1400 + Math.min(sealed.length, 24) * 45);
+    const done = setTimeout(() => setSealed([]), SEAL_MS + Math.min(sealed.length, SEAL_CASCADE_MAX) * SEAL_STAGGER_MS);
     return () => clearTimeout(done);
   }, [sealed]);
   const [open, setOpen] = useState<At | null>(null);
@@ -687,7 +687,7 @@ export function ReviewTablesTab({
                   // Each cell just confirmed, by when its seal comes down: one after another, across and then down.
                   const delays = rowCells.map((c) => {
                     const at = c ? sealOrder.get(c.id) : undefined;
-                    return at === undefined ? null : Math.min(at, 24) * 45;
+                    return at === undefined ? null : Math.min(at, SEAL_CASCADE_MAX) * SEAL_STAGGER_MS;
                   });
                   return (
                     <GridRow
@@ -773,6 +773,14 @@ export function ReviewTablesTab({
     </div>
   );
 }
+
+/**
+ * How long the seal's coming down on a confirmed answer takes, and the stagger between answers confirmed together
+ * (the first `SEAL_CASCADE_MAX` of them): the seal's animation and its per-answer delay, which the clean-up must outlast.
+ */
+const SEAL_MS = 1400;
+const SEAL_STAGGER_MS = 45;
+const SEAL_CASCADE_MAX = 24;
 
 /** How many rows are drawn at first, and how many more each time the table is scrolled near its end. */
 const ROWS_AT_ONCE = 100;
@@ -1194,21 +1202,20 @@ function TableForm({
   const [busy, setBusy] = useState(false);
   // Every file in the project's folders, as the Files tab lists them, listed again when a folder is added or taken out.
   const [index, setIndex] = useState<FileIndex | null>(null);
-  useEffect(() => {
-    let live = true;
-    const load = () =>
-      api
-        .listFileIndex(project.id)
-        .then((found) => live && setIndex(found))
-        .catch((err: unknown) => live && ctx.notify(errorText(err)));
-    void load();
-    const stop = onProjectChanged(project.id, ['files', 'project'], () => void load());
-    return () => {
-      live = false;
-      stop();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- loads once per project; the notifier is not a reason to load again
-  }, [project.id]);
+  useLiveEffect(
+    (live) => {
+      const load = () =>
+        api
+          .listFileIndex(project.id)
+          .then((found) => live() && setIndex(found))
+          .catch((err: unknown) => live() && ctx.notify(errorText(err)));
+      void load();
+      const stop = onProjectChanged(project.id, ['files', 'project'], () => void load());
+      return stop;
+    },
+
+    [project.id],
+  );
   /** The files to choose from, by folder and name; and the table's rows that are no longer in the folders. */
   const listed = useMemo(() => {
     const out = new Map<string, ReviewRow & { gone?: boolean }>();
