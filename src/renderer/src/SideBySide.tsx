@@ -61,8 +61,9 @@ const ONE_ROW = 540;
  * left out, so the name and the buttons keep theirs ("tight", "tighter"). On one row the name shares the row, so
  * that comes sooner.
  */
-export function barRoom(width: number, chooser: boolean): string {
-  const oneRow = chooser ? ONE_ROW_CHOOSER : ONE_ROW;
+export function barRoom(width: number, chooser: boolean, nameless = false): string {
+  // A bar with no name (one document shown twice) keeps its place and buttons on one row far longer.
+  const oneRow = nameless ? ONE_ROW_NAMELESS : chooser ? ONE_ROW_CHOOSER : ONE_ROW;
   const stacked = width < oneRow;
   // On a row of their own the controls run short only in a narrow pane; on one row, sooner.
   const [tight, tighter] = stacked ? [400, 360] : [oneRow + 180, oneRow + 100];
@@ -70,6 +71,7 @@ export function barRoom(width: number, chooser: boolean): string {
 }
 /** The same, for the right pane when it has a list to choose a transcription from, which wants room to be read. */
 const ONE_ROW_CHOOSER = 620;
+const ONE_ROW_NAMELESS = 300;
 
 /**
  * Two document screens and a divider between them: a document beside its transcription, scrolled together; or, as
@@ -263,7 +265,9 @@ export function SideBySide(props: {
   };
 
   const bar = (side: Side) => (
-    <div className={`sbs-bar ${barRoom(paneWidth(side), !pairMode && side === 'right' && props.versions.length > 1)}`}>
+    <div
+      className={`sbs-bar ${barRoom(paneWidth(side), !pairMode && side === 'right' && props.versions.length > 1, pairMode && props.same)}`}
+    >
       <div className="sbs-lead">
         {pairMode && props.same ? null : pairMode ? (
           <span className="sbs-tag" title={facts[side]?.name}>

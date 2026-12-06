@@ -15,4 +15,9 @@ describe('the bar of a pane', () => {
     expect(barRoom(390, false)).toBe('stacked tight');
     expect(barRoom(340, false)).toBe('stacked tight tighter');
   });
+
+  it('keeps a bar with no name on one row in a narrow pane', () => {
+    expect(barRoom(480, false, true)).toBe('');
+    expect(barRoom(290, false, true)).toContain('stacked');
+  });
 });

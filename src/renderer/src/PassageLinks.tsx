@@ -45,6 +45,21 @@ export function PassageLinks(props: {
 }) {
   const [linking, setLinking] = useState(false);
   const mine = props.links.filter((l) => l.from === props.annotationId || l.to === props.annotationId);
+  // A link that appears since the list was first drawn is washed in the accent as it arrives, then settles.
+  const seen = useRef<Set<string> | null>(null);
+  const [fresh, setFresh] = useState<ReadonlySet<string>>(new Set());
+  const ids = mine.map((l) => l.id).join(',');
+  useEffect(() => {
+    const now = new Set(ids ? ids.split(',') : []);
+    const before = seen.current;
+    seen.current = now;
+    if (!before) return;
+    const added = [...now].filter((id) => !before.has(id));
+    if (added.length === 0) return;
+    setFresh(new Set(added));
+    const settle = window.setTimeout(() => setFresh(new Set()), 1400);
+    return () => window.clearTimeout(settle);
+  }, [ids]);
   if (props.readOnly && mine.length === 0) return null;
   return (
     <div className="hl-links">
@@ -54,7 +69,7 @@ export function PassageLinks(props: {
             const [a, b] = l.ends;
             const [here, there] = a.annotationId === props.annotationId ? [a, b] : [b, a];
             return (
-              <li key={l.id} data-passage-link={l.id}>
+              <li key={l.id} data-passage-link={l.id} className={fresh.has(l.id) ? 'fresh' : undefined}>
                 <Icon name="link" size={13} />
                 <div className="hl-link-body">
                   <button
@@ -64,7 +79,10 @@ export function PassageLinks(props: {
                   >
                     {passageWords(there, 90)}
                   </button>
-                  <span className="muted small">
+                  <span
+                    className="muted small hl-link-place"
+                    title={`${passagePlace(there)}${l.note ? ` · ${l.note}` : ''}`}
+                  >
                     {passagePlace(there)}
                     {l.note ? ` · ${l.note}` : ''}
                   </span>
@@ -114,6 +132,9 @@ export function PassageLinks(props: {
   );
 }
 
+/** The reasons most often given for a link, offered at a press. */
+const REASONS = ['contradicts', 'confirms', 'replies to', 'same event'];
+
 /** Choosing the other passage, by its words, its document, its comment or its tags, and saying why if wished. */
 function PassageLinkForm(props: {
   from: string;
@@ -139,10 +160,24 @@ function PassageLinkForm(props: {
     };
   }, []);
   const offered = (list ?? []).filter((h) => h.id !== props.from && !props.linked.has(h.id));
+  const form = useRef<HTMLFormElement>(null);
+  // The box to find the other passage has the keyboard as soon as it can be typed in.
+  useEffect(() => {
+    if (list !== null) form.current?.querySelector<HTMLInputElement>('input[role="combobox"]')?.focus();
+  }, [list]);
   return (
     <form
+      ref={form}
       className="side-form hl-link-form"
       aria-label="Link this passage to another"
+      onKeyDown={(e) => {
+        // Esc closes the form, once the list of highlights under the box is closed.
+        if (e.key === 'Escape' && !e.defaultPrevented) {
+          e.preventDefault();
+          e.stopPropagation();
+          props.onCancel();
+        }
+      }}
       onSubmit={async (e) => {
         e.preventDefault();
         if (!picked) return;
@@ -151,10 +186,10 @@ function PassageLinkForm(props: {
         setBusy(false);
       }}
     >
-      <Field label="The other passage">
+      <Field label="Link to">
         <FileCombo
           id={`passage-to-${props.from}`}
-          label="The other passage"
+          label="Link to"
           files={offered.map((h) => {
             const end = endOf(h);
             return {
@@ -166,27 +201,35 @@ function PassageLinkForm(props: {
           })}
           value={picked}
           onChange={setPicked}
-          placeholder={list === null ? "Listing the project's highlights…" : 'Words, document, comment or tag'}
+          placeholder={list === null ? 'Listing the highlights…' : 'Words, file or tag'}
           disabled={list === null}
           listLabel="Highlights to link to"
-          noMatch="No highlight in this project has that in its words, document, comment or tags."
-          none="Highlight the other passage first: a link joins two highlights."
+          noMatch="No highlight has that in it."
+          none="No other highlight to link to yet."
         />
       </Field>
-      <Field label="Why (optional)">
-        <input
-          value={note}
-          maxLength={500}
-          placeholder="contradicts, confirms, the reply to…"
-          onChange={(e) => setNote(e.target.value)}
-        />
+      <Field label="Why">
+        <input value={note} maxLength={500} placeholder="Optional" onChange={(e) => setNote(e.target.value)} />
       </Field>
+      <div className="chips hl-link-why" role="group" aria-label="Common reasons">
+        {REASONS.map((r) => (
+          <button
+            key={r}
+            type="button"
+            className={note === r ? 'on' : undefined}
+            aria-pressed={note === r}
+            onClick={() => setNote(note === r ? '' : r)}
+          >
+            {r}
+          </button>
+        ))}
+      </div>
       <div className="row end">
         <button type="button" onClick={props.onCancel}>
           Cancel
         </button>
         <button type="submit" className="primary" disabled={busy || !picked}>
-          Link
+          {busy ? 'Linking…' : 'Link'}
         </button>
       </div>
     </form>

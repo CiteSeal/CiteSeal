@@ -70,7 +70,7 @@ export function BesideChooser(props: {
         {/* What will be shown: this document on the left, and on the right the one chosen, filled in as it is. */}
         <div className="beside-sketch" aria-hidden="true">
           <span className="beside-pane">{props.name}</span>
-          <span key={file?.key ?? ''} className={`beside-pane${file ? ' chosen' : ' empty'}`}>
+          <span key={file?.key ?? ''} className={`beside-pane${file ? ' chosen' : ' unchosen'}`}>
             {file?.name ?? '?'}
           </span>
         </div>

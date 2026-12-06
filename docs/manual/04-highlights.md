@@ -92,11 +92,12 @@ Two passages that belong together, such as a statement and the record that contr
 be highlighted first: a link joins two highlights, so each end is a passage already checked against its page.
 
 1. On a highlight's card in the panel, press **Link to another passage**.
-2. Under **The other passage**, type some of its words, its document's name, its comment or a tag, and choose it from
-   the list. Any highlight in the project can be chosen, in any document.
-3. Under **Why (optional)**, say how they relate, for example "contradicts". Press **Link**.
+2. Under **Link to**, type some of its words, its document's name, its comment or a tag, and choose it from the list.
+   Any highlight in the project can be chosen, in any document.
+3. Under **Why**, if you like, say how they relate, or press one of the common reasons under the box
+   (**contradicts**, **confirms**, **replies to**, **same event**). Press **Link**. Esc closes the list under the box, and again the form.
 
-The link is listed under both highlights, each naming the other passage, where it is ("phone.xlsx, page 1") and why.
+The link is listed under both highlights, the new one lit for a moment as it appears, each naming the other passage, where it is ("phone.xlsx, page 1") and why.
 Press the passage to open it at its page. The columns button beside it shows the two passages
 [side by side](03-files.md#any-two-documents-side-by-side), each at its page. The **×** takes the link away, with
 **Undo** on the notice for a few seconds. Two passages can be linked once. Removing a highlight removes its links too.
