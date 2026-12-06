@@ -1,0 +1,326 @@
+/* tabs/audit.css: Sortable table heads, transcribe, audit detail, column resizing. */
+th .sort-head {
+  all: unset;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  /* Tall enough to press (24 px), without making the heading row any taller than its words. */
+  min-height: 24px;
+  margin-block: -4px;
+  font: inherit;
+  color: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+}
+th .sort-head:hover,
+th .sort-head.on {
+  color: var(--text);
+}
+th .sort-head:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+th .sort-mark {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.45;
+}
+th .sort-head.on .sort-mark {
+  opacity: 1;
+  color: var(--accent);
+}
+th .sort-mark.up .to-down,
+th .sort-mark.down .to-up {
+  opacity: 0.25;
+}
+button.transcribe {
+  margin-top: 4px;
+}
+.audit-detail {
+  max-width: 72ch;
+}
+/* Hundreds of rows: those off screen are laid out only when scrolled to. */
+.audit-table tbody tr {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 64px;
+}
+.audit-json-toggle summary {
+  cursor: pointer;
+  font-size: 11px;
+  margin-top: 2px;
+  width: fit-content;
+}
+/* The filters sit on one line with the log's own controls; the file menu gives way first. */
+.audit-bar :is(select, .picker).fit {
+  flex: none;
+  width: auto;
+  min-width: 0;
+  max-width: 230px;
+}
+/* A filter that is on carries the accent, as Chronology's Filters button does. */
+.audit-bar :is(select, .picker).set,
+.audit-file.set input {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  background-color: var(--accent-soft);
+  color: var(--accent);
+}
+.audit-file {
+  flex: 0 1 300px;
+  min-width: 200px;
+}
+.audit-file > .icon {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+  z-index: 1;
+}
+.audit-file.set > .icon {
+  color: var(--accent);
+}
+.file-combo input {
+  width: 100%;
+  padding-right: 30px;
+  text-overflow: ellipsis;
+}
+.audit-file input {
+  padding-left: 30px;
+}
+.combo-clear {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.audit-file .mention-list {
+  min-width: 340px;
+}
+.audit-file .mention-list li {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+.audit-file .mention-list li > .muted {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.mention-list li.list-more {
+  cursor: default;
+}
+.audit-bar .grow,
+.audit-count .grow {
+  flex: 1 1 0;
+}
+.audit-count {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.audit-row {
+  cursor: pointer;
+}
+.audit-row:hover > td {
+  background: var(--hover);
+}
+.audit-open {
+  width: 1%;
+  vertical-align: middle;
+}
+.badge.audit-status {
+  margin-top: 4px;
+}
+.badge.audit-status.problem {
+  color: var(--bad);
+  border-color: var(--bad-line);
+  background: var(--bad-soft);
+}
+.badge.audit-status.warning {
+  color: var(--warn);
+  border-color: var(--warn-line);
+  background: var(--warn-soft);
+}
+.audit-entry-sentence {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.audit-entry h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.audit-entry dd .muted.mono {
+  margin-left: 4px;
+  overflow-wrap: anywhere;
+}
+.audit-files {
+  margin: 0;
+  padding-left: 18px;
+}
+.audit-value {
+  white-space: pre-wrap;
+}
+.audit-json-block {
+  margin: 0;
+  padding: 10px 12px;
+  font-size: 11px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--panel);
+}
+.audit-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 14px;
+  padding: 6px 0 18px;
+}
+.audit-none-actions {
+  justify-content: center;
+  gap: 8px;
+}
+.flip {
+  display: inline-flex;
+  transform: scaleX(-1);
+}
+.audit-entry-nav button {
+  gap: 4px;
+}
+/* The chain: three stations on one rail, the open entry in the middle. */
+.audit-chain h3 {
+  margin: 0 0 8px;
+}
+.audit-chain ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.audit-chain li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: 12px;
+  padding: 6px 0 6px 22px;
+  font-size: 13px;
+}
+.audit-chain li::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 12px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1.5px solid var(--muted);
+  background: var(--panel);
+  z-index: 1;
+}
+.audit-chain li.this::before {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.audit-chain li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 8px;
+  top: 16px;
+  bottom: -14px;
+  border-left: 1.5px solid var(--line);
+}
+.audit-chain-role {
+  color: var(--muted);
+}
+.audit-chain-what {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+.audit-hash {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.audit-chain-verified {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--good);
+}
+.audit-entry dd .link.small {
+  margin-left: 6px;
+}
+.audit-entry-nav {
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+th .col-resize {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  width: 7px;
+  height: 100%;
+  cursor: col-resize;
+  z-index: 1;
+  touch-action: none;
+}
+th .col-resize::after {
+  content: '';
+  position: absolute;
+  top: 25%;
+  bottom: 25%;
+  left: 3px;
+  width: 1px;
+  background: var(--line);
+}
+th:hover .col-resize::after,
+th .col-resize:hover::after,
+th .col-resize:focus-visible::after {
+  background: var(--accent);
+  width: 2px;
+  left: 2.5px;
+}
+th .col-resize:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+  border-radius: 2px;
+}
+body.resizing-column,
+body.resizing-column * {
+  cursor: col-resize !important;
+  user-select: none;
+}
+table[style*='fixed'] td {
+  overflow-wrap: anywhere;
+}
+/* A field in a cell is never wider than the column it was given: what does not fit is cut short inside the field. */
+table[style*='fixed'] input.cell {
+  min-width: 0;
+  max-width: calc(100% + 7px);
+}
+/* A column made narrower than its heading cuts the heading short rather than letting it run over the next one. */
+table[style*='fixed'] th .sort-head {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: clip;
+  overflow-clip-margin: 3px;
+}
+
+/* Page navigator in the document viewer's header. */

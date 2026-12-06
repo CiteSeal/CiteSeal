@@ -1,0 +1,116 @@
+/* tones.css: Color that tells people and counts apart. */
+/* ---------- Color that tells people and counts apart ---------- */
+/* A person's initials keep one quiet color wherever they appear. The first is the ink itself. */
+.tone-1 {
+  --tone: oklch(0.46 0.09 325);
+}
+.tone-2 {
+  --tone: oklch(0.46 0.07 205);
+}
+.tone-3 {
+  --tone: oklch(0.48 0.09 45);
+}
+.tone-4 {
+  --tone: oklch(0.46 0.1 290);
+}
+.tone-5 {
+  --tone: oklch(0.45 0.06 170);
+}
+.tone-0 {
+  --tone-text: var(--accent-text);
+}
+@media (prefers-color-scheme: dark) {
+  .tone-1 {
+    --tone: oklch(0.79 0.08 325);
+  }
+  .tone-2 {
+    --tone: oklch(0.79 0.07 205);
+  }
+  .tone-3 {
+    --tone: oklch(0.8 0.08 45);
+  }
+  .tone-4 {
+    --tone: oklch(0.79 0.08 290);
+  }
+  .tone-5 {
+    --tone: oklch(0.8 0.06 170);
+  }
+}
+/* The pile that asks for a second look carries the amber of anything still to be decided. */
+.xc-pile.xc-flags:not(.empty) .xc-pile-n {
+  color: var(--warn);
+}
+.xc-pile.xc-flags:not(.empty) {
+  border-color: var(--warn-line);
+}
+/* A highlighted passage is listed in its own highlighter. On paper the color is laid on; in the dark it glows under the words. */
+mark.hl-ink {
+  background: var(--hl);
+  color: #1d1c1a;
+  padding: 1px 3px;
+  border-radius: 2px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+@media (prefers-color-scheme: dark) {
+  mark.hl-ink {
+    background: color-mix(in srgb, var(--hl) 24%, transparent);
+    color: var(--text);
+    box-shadow: inset 0 -1.5px 0 color-mix(in srgb, var(--hl) 70%, transparent);
+  }
+}
+.copy-value button.copied {
+  color: var(--good);
+  border-color: var(--good-line);
+}
+/* The arrow on a row that opens something leans the way it goes. */
+.item.as-button > .icon:last-child {
+  color: var(--muted);
+  transition:
+    transform 0.2s var(--ease-out),
+    color 0.12s;
+}
+.item.as-button:hover > .icon:last-child {
+  transform: translateX(3px);
+  color: var(--accent);
+}
+
+/* ---------- Things that open arrive; they are not simply there ---------- */
+.palette {
+  animation: rise-in 0.3s var(--ease-out);
+}
+.menu,
+.tag-pop,
+.picker-pop,
+.context-pop,
+.mention-list {
+  animation: pop-in 0.16s var(--ease-out);
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.985);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .overlay,
+  .modal,
+  .palette,
+  .menu,
+  .tag-pop,
+  .context-pop,
+  .mention-list {
+    animation: none;
+  }
+}

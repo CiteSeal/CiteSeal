@@ -1,0 +1,68 @@
+/* highlight-tags.css: Tags on a highlight and passages linked to it. */
+/* ---------- Tags on a highlight, and the passages it is linked to ---------- */
+.tag-cell.hl-tags {
+  min-width: 0;
+  gap: 5px;
+}
+.tag-cell.hl-tags .tag-add {
+  margin-left: 0;
+}
+.hl-links {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.hl-link-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.hl-link-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 6px 4px 6px 8px;
+  border: 1px solid var(--line);
+  background: var(--code);
+  border-radius: var(--r-sm);
+}
+.hl-link-list li > svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--muted);
+}
+.hl-link-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.hl-link-quote {
+  text-align: left;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.hl-link-add {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.hl-link-form {
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+}
+.beside-same {
+  align-self: flex-start;
+  margin-bottom: 14px;
+}
+/* The list of files under the box opens over the foot of the dialog rather than inside a scrolling body. */
+.beside-modal .modal-body {
+  overflow: visible;
+}

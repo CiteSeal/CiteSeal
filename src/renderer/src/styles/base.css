@@ -1,0 +1,149 @@
+/* base.css: Design tokens (colors, type, spacing, shadows, motion), the dark theme, and the element reset. */
+:root {
+  color-scheme: light dark;
+  --bg: #f6f5f2;
+  --panel: #ffffff;
+  --side: #ecebe6;
+  --line: #dcdad3;
+  /* The edge of something to type in: strong enough to find the field by. */
+  --edge: #8a867d;
+  --text: #1d1c1a;
+  --muted: #5c5952;
+  --accent: var(--ink);
+  --accent-text: #ffffff;
+  --hover: rgba(0, 0, 0, 0.05);
+  --good: #1f6642;
+  --bad: #a8322a;
+  --warn: #7d5600;
+  --code: #f0eee8;
+  /* Shape: three corner sizes and a pill. Controls are one height, small ones another. */
+  --r-xs: 4px;
+  --r-sm: 6px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --r-pill: 999px;
+  --radius: var(--r-lg);
+  --control: 32px;
+  --control-sm: 24px;
+  --gutter: 24px;
+  --accent-soft: color-mix(in srgb, var(--accent) 11%, transparent);
+  /* Meaning, as a fill and its edge: green confirmed or private, amber proposed or public, red rejected or broken. */
+  --good-soft: color-mix(in srgb, var(--good) 12%, var(--panel));
+  --good-line: color-mix(in srgb, var(--good) 45%, var(--line));
+  --warn-soft: color-mix(in srgb, var(--warn) 13%, var(--panel));
+  --warn-line: color-mix(in srgb, var(--warn) 50%, var(--line));
+  --bad-soft: color-mix(in srgb, var(--bad) 10%, var(--panel));
+  --bad-line: color-mix(in srgb, var(--bad) 50%, var(--line));
+  /* A checked quotation sits on paper touched with the ink; a table's header row on a fainter touch of it. */
+  --quote: color-mix(in srgb, var(--accent) 5%, var(--panel));
+  --quote-line: color-mix(in srgb, var(--accent) 24%, var(--line));
+  --head: color-mix(in srgb, var(--accent) 4%, var(--panel));
+  /* A document page is white paper in both themes; what is drawn on it uses the ink itself. */
+  --page: #fff;
+  --ink: #1f3a5f;
+  --hl-yellow: #ffe066;
+  --hl-green: #a6e3a1;
+  --hl-blue: #a5c8ff;
+  --hl-pink: #ffb3d1;
+  --hl-orange: #ffbe7a;
+  --hl-purple: #cdb8ff;
+  --hl-teal: #8fded3;
+  --shadow: 0 1px 2px rgba(20, 18, 12, 0.05), 0 4px 14px rgba(20, 18, 12, 0.04);
+  --shadow-pop: 0 2px 6px rgba(20, 18, 12, 0.08), 0 14px 34px -8px rgba(20, 18, 12, 0.24);
+  --shadow-modal: 0 4px 12px rgba(20, 18, 12, 0.1), 0 28px 70px -14px rgba(20, 18, 12, 0.4);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --tone-text: #fff;
+  --display: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+  font:
+    14px/1.5 -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    system-ui,
+    sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1b1b1a;
+    --panel: #242422;
+    --side: #161615;
+    --line: #383733;
+    --edge: #7f7c73;
+    --text: #ecebe6;
+    --muted: #9c998f;
+    --accent: #86aee0;
+    --accent-text: #0f1a2b;
+    --hover: rgba(255, 255, 255, 0.07);
+    --good: #6cc394;
+    --bad: #ef8377;
+    --warn: #e0b354;
+    --code: #2e2d2a;
+    --shadow-pop: 0 2px 6px rgba(0, 0, 0, 0.3), 0 14px 34px -8px rgba(0, 0, 0, 0.6);
+    --shadow-modal: 0 4px 12px rgba(0, 0, 0, 0.35), 0 28px 70px -14px rgba(0, 0, 0, 0.7);
+    --tone-text: #15171c;
+  }
+}
+
+/* Scrollbars are drawn in the page's own tones. */
+* {
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--text) 24%, transparent) transparent;
+}
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+body {
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+h1 {
+  font-size: 20px;
+  font-weight: 650;
+}
+h2 {
+  font-size: 16px;
+  font-weight: 650;
+}
+h3,
+h2.h3 {
+  font-size: 14px;
+  font-weight: 650;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button,
+a.button {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  padding: 4px 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: center;
+  text-decoration: none;
+  color: inherit;
+  transition:
+    background 0.12s,
+    border-color 0.12s,
+    color 0.12s,
+    transform 0.1s var(--ease-out);
+}

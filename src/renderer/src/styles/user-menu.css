@@ -1,0 +1,188 @@
+/* user-menu.css: The person at the foot of the sidebar and their menu. */
+/* ---------- The person at the foot of the sidebar, and their menu ---------- */
+kbd {
+  font:
+    11px/1 ui-sans-serif,
+    system-ui,
+    sans-serif;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: var(--r-xs);
+  padding: 2px 5px;
+  background: var(--panel);
+}
+.user-menu {
+  position: relative;
+}
+.menu.floating {
+  position: fixed;
+  left: auto;
+  bottom: auto;
+  min-width: 200px;
+  z-index: 50;
+  animation-name: drop-in;
+}
+@keyframes drop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+  }
+}
+.menu button.danger-text {
+  color: var(--bad);
+}
+.nav-row {
+  position: relative;
+}
+.nav-row .nav-item {
+  padding-right: 34px;
+}
+.nav-kebab {
+  position: absolute;
+  top: 6px;
+  right: 4px;
+  opacity: 0;
+}
+.nav-row:hover .nav-kebab,
+.nav-kebab:focus-visible,
+.nav-kebab[aria-expanded='true'] {
+  opacity: 1;
+}
+.user-button {
+  width: 100%;
+  border: none;
+  background: none;
+  padding: 6px 8px;
+  gap: 9px;
+  justify-content: flex-start;
+  border-radius: var(--r-md);
+}
+.user-button[aria-expanded='true'] {
+  background: var(--hover);
+}
+.avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--tone, var(--accent));
+  color: var(--tone-text, var(--accent-text));
+  font-size: 12px;
+  font-weight: 650;
+  flex: none;
+}
+.avatar.online::after,
+.avatar.offline::after,
+.avatar.error::after {
+  content: '';
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 2px solid var(--side);
+  background: var(--good);
+}
+.avatar.offline::after,
+.avatar.error::after {
+  background: var(--bad);
+}
+.user-name {
+  font-weight: 550;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.user-role {
+  font-size: 12px;
+  color: var(--muted);
+  flex: 1;
+  text-align: left;
+}
+.user-chevron {
+  display: grid;
+  color: var(--muted);
+  transform: rotate(90deg);
+  transition: transform 0.12s;
+}
+.user-chevron.open {
+  transform: rotate(-90deg);
+}
+/* Everything that opens over the page from a control is the same sheet: a menu, a list to choose from, a small form. */
+.menu,
+.tag-pop,
+.picker-pop,
+.context-pop,
+.mention-list {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-pop);
+}
+.menu {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 6px);
+  min-width: 232px;
+  padding: 6px;
+  z-index: 9;
+  display: flex;
+  flex-direction: column;
+}
+.menu-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 10px 8px;
+  color: var(--muted);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.menu-label {
+  padding: 4px 10px 2px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+.menu-sep {
+  height: 1px;
+  background: var(--line);
+  margin: 6px 4px;
+}
+.menu button {
+  width: 100%;
+  border: none;
+  background: none;
+  justify-content: flex-start;
+  gap: 9px;
+  padding: 7px 10px;
+  border-radius: var(--r-md);
+}
+.menu button:focus-visible {
+  outline-offset: -2px;
+}
+.menu button > span:nth-of-type(1) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.menu button kbd,
+.menu button .badge {
+  margin-left: auto;
+}
+.menu-check {
+  width: 14px;
+  display: grid;
+  flex: none;
+  color: var(--accent);
+}
+.menu button[role='menuitemradio'] > span:nth-of-type(2) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

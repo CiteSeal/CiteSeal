@@ -1,0 +1,115 @@
+/* seal-and-export.css: The seal that lands on verification, the export dialog, selection color. */
+/* ---- The seal lands where something has been verified ---- */
+.seal-check {
+  display: inline-block;
+  vertical-align: -0.18em;
+  flex: none;
+}
+.badge .seal-check {
+  margin-right: 4px;
+}
+.seal-check.pressed {
+  animation: seal-press 0.52s cubic-bezier(0.16, 1, 0.3, 1) both;
+  transform-origin: 50% 50%;
+}
+@keyframes seal-press {
+  from {
+    transform: scale(1.7) rotate(-14deg);
+    opacity: 0;
+    filter: blur(2px);
+  }
+  to {
+    transform: none;
+    opacity: 1;
+    filter: none;
+  }
+}
+.cite-checked {
+  color: var(--accent);
+  margin-right: 6px;
+  cursor: help;
+  --seal-cut: var(--quote);
+}
+@media (prefers-reduced-motion: reduce) {
+  .seal-check.pressed {
+    animation: none;
+  }
+}
+/* An export is the review leaving the app: it gets the seal, and its fingerprint. */
+.export-sealed {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 4px 0 2px;
+  color: var(--good);
+  --seal-cut: var(--bg);
+}
+.export-sealed h3 {
+  margin: 0 0 2px;
+  color: var(--text);
+  font-family: var(--display);
+  font-size: 20px;
+  font-weight: 600;
+}
+.export-sealed .mono {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.modal .copy-value {
+  max-width: 100%;
+}
+.modal .copy-value .mono {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* The fingerprint box spans the dialog; the hash wraps inside it and Copy stays at the right edge. */
+.export-fingerprint .copy-value {
+  display: flex;
+  align-self: stretch;
+  padding: 8px 8px 8px 12px;
+}
+.export-fingerprint .copy-value .mono {
+  flex: 1;
+}
+.export-fingerprint .copy-value button {
+  flex: none;
+}
+
+/* The parts of the page the app did not draw still belong to it. */
+::selection {
+  background: color-mix(in srgb, var(--accent) 26%, transparent);
+  color: inherit;
+}
+input,
+textarea {
+  caret-color: var(--accent);
+}
+/* A badge that explains itself when pointed at says the same to the keyboard: Tab reaches it, and the note shows. */
+.badge[data-note] {
+  position: relative;
+}
+.badge[data-note]:focus-visible::after {
+  content: attr(data-note);
+  position: absolute;
+  z-index: 60;
+  top: calc(100% + 6px);
+  left: 0;
+  width: max-content;
+  max-width: 280px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--panel);
+  box-shadow: var(--shadow-pop);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.4;
+  text-transform: none;
+  letter-spacing: 0;
+  white-space: normal;
+  text-align: left;
+}
+.badge.keep-case {
+  text-transform: none;
+}

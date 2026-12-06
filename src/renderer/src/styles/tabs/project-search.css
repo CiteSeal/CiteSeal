@@ -1,0 +1,71 @@
+/* tabs/project-search.css: Search across a project. */
+/* ---- Search across a project ---- */
+.hits {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.hit {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  text-align: left;
+  white-space: normal;
+  padding: 10px 13px;
+}
+.hit:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+.hit-where {
+  font-size: 13px;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hit-where strong {
+  color: var(--text);
+  font-weight: 600;
+}
+.hit-text {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.hit-text mark {
+  background: color-mix(in srgb, var(--hl-yellow) 62%, transparent);
+  color: inherit;
+  border-radius: 2px;
+  padding: 0 1px;
+}
+@media (prefers-color-scheme: dark) {
+  .hit-text mark {
+    background: color-mix(in srgb, var(--hl-yellow) 26%, transparent);
+    color: #fff3c4;
+    box-shadow: inset 0 -1.5px 0 color-mix(in srgb, var(--hl-yellow) 70%, transparent);
+  }
+}
+.hit-path {
+  font-size: 13px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.provider-hits {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+}
+.provider-hits > p {
+  margin: 0;
+}
+.index-note {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}

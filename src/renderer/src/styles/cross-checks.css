@@ -1,0 +1,172 @@
+/* cross-checks.css: Cross-checks: when checked, piles to jump to. */
+.xc-when {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  color: var(--text);
+}
+.xc-when .seal-check {
+  color: var(--good);
+}
+.xc-piles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.xc-pile {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  text-align: left;
+  white-space: normal;
+}
+.xc-pile:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+.xc-pile-n {
+  font-size: 22px;
+  font-weight: 650;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.xc-pile-label {
+  font-size: 13px;
+  color: var(--muted);
+}
+.xc-pile.empty {
+  opacity: 0.55;
+}
+.xc-pile.empty .xc-pile-n {
+  color: var(--muted);
+}
+/* Fresh from a check: the piles settle in one after another, as a file sorted into stacks. */
+.xc-piles.fresh .xc-pile {
+  animation: xc-settle 460ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--i) * 70ms);
+}
+@keyframes xc-settle {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+}
+.xc-fresh > section.card {
+  animation: speech-line 0.3s ease-out 0.32s both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .xc-piles.fresh .xc-pile,
+  .xc-fresh > section.card {
+    animation: none;
+  }
+}
+@media (max-width: 760px) {
+  .xc-piles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.xc-more {
+  align-self: flex-start;
+  margin-top: 4px;
+}
+section[id^='xc-'] {
+  scroll-margin-top: 12px;
+}
+
+/* Worth a second look: each file's name on its own line, then its notes, each marked by the kind of sign it is. */
+.check-row.xc-flag {
+  display: block;
+  padding: 10px 0 12px;
+}
+.xc-flag-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.xc-kinds {
+  display: inline-flex;
+  gap: 4px;
+}
+.xc-kind {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--r-sm);
+}
+.xc-notes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-width: 110ch;
+}
+.xc-notes li {
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  align-items: start;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.xc-note-icon {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--r-sm);
+  margin-top: -1px;
+}
+/* One tint per kind, kept quiet: dates in the accent, saves in the warning hue, editing tools in a neutral. */
+.k-clock .xc-note-icon,
+.xc-kind.k-clock {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.k-layers .xc-note-icon,
+.xc-kind.k-layers {
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+}
+.k-tool .xc-note-icon,
+.xc-kind.k-tool,
+.k-alert .xc-note-icon,
+.xc-kind.k-alert {
+  color: var(--muted);
+  background: color-mix(in srgb, var(--muted) 14%, transparent);
+}
+.xc-date {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  padding: 0 1px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+  white-space: nowrap;
+}
+/* Opening the list further: the new notes arrive one after another rather than all at once. */
+.xc-flag {
+  animation: xc-row-in 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes xc-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .xc-flag {
+    animation: none;
+  }
+}

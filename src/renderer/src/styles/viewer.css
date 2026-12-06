@@ -1,0 +1,1427 @@
+/* viewer.css: The document viewer: video, transcript, frames, grabs, PDF, text, spreadsheets, marks, highlights, threads. */
+/* ---- Document viewer ---- */
+.project-under {
+  display: contents;
+}
+/* Nothing of the project is painted or reachable under an open document. */
+.project-under[inert] {
+  visibility: hidden;
+}
+.viewer {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  animation: viewer-in 0.28s var(--ease-out);
+}
+/* The document comes up over the list it was opened from, so the list is still felt to be underneath. */
+@keyframes viewer-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .viewer {
+    animation: fade-in 0.16s ease-out;
+  }
+}
+.viewer-head {
+  display: flex;
+  /* In a narrow window the controls drop to a second row, instead of squeezing the name to a sliver. */
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 10px var(--gutter);
+  border-bottom: 1px solid var(--line);
+}
+.viewer-head .back .icon {
+  transform: rotate(180deg);
+  display: block;
+}
+.viewer-head .flip .icon {
+  transform: scaleX(-1);
+  display: block;
+}
+.viewer-body.no-panel {
+  grid-template-columns: 1fr;
+}
+.viewer-notice {
+  margin: 10px var(--gutter) 0;
+}
+.viewer-side[hidden] {
+  display: none;
+}
+.viewer-title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1 1 200px;
+  line-height: 1.3;
+}
+.viewer-title h1 {
+  font: inherit;
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.viewer-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr 340px;
+}
+.viewer-pages {
+  overflow: auto;
+  padding: 22px 24px 60px;
+  display: flex;
+  flex-direction: column;
+  align-items: safe center;
+  gap: 18px;
+  background: color-mix(in srgb, var(--text) 7%, var(--bg));
+}
+.video-stage {
+  width: 100%;
+  max-width: 1100px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: stretch;
+}
+.video-stage video {
+  width: 100%;
+  max-height: 72vh;
+  background: #000;
+  border-radius: var(--r-md);
+}
+.video-stage video[hidden] {
+  display: none;
+}
+.video-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+/* A recording with its speech transcript: the player above, the transcript scrolling beneath it. */
+.with-speech .video-stage {
+  flex: none;
+}
+.with-speech .video-stage video {
+  max-height: 42vh;
+}
+.video-stage audio {
+  width: 100%;
+}
+.video-stage video::cue {
+  font:
+    500 0.9em/1.35 system-ui,
+    sans-serif;
+  background: rgba(0, 0, 0, 0.72);
+  color: #fff;
+}
+.spoken-pane {
+  flex: 1 1 0;
+  min-height: 220px;
+  width: 100%;
+  max-width: 1100px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+/* No transcript yet: its place says so, without taking the room one would. */
+.spoken-pane.none {
+  flex: none;
+  min-height: 0;
+}
+.spoken-pane-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+.spoken-pane-head h2 {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  font-weight: 600;
+  margin: 0 0 2px;
+}
+.spoken-pane-head button {
+  flex: none;
+}
+.spoken-lines {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--page);
+  color: #1b1b1b;
+  color-scheme: only light;
+  border-radius: var(--r-md);
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.18),
+    0 8px 24px rgba(0, 0, 0, 0.12);
+  padding: 14px 0;
+}
+.spoken-section {
+  position: relative;
+}
+.spoken-body {
+  position: relative;
+  font-size: 15px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  cursor: text;
+}
+.spoken-body ::selection {
+  background: color-mix(in srgb, var(--ink) 25%, transparent);
+}
+.spoken-line {
+  padding: 1px 22px;
+  min-height: 0.6em;
+  white-space: pre-wrap;
+  color: #5c5952;
+  font-size: 13px;
+}
+.spoken-line.timed {
+  padding: 4px 22px;
+  color: inherit;
+  font-size: inherit;
+  cursor: pointer;
+}
+.spoken-line.timed:hover {
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+.spoken-line.current {
+  background: color-mix(in srgb, var(--ink) 11%, transparent);
+}
+.spoken-line.current .spoken-stamp {
+  color: var(--ink);
+  font-weight: 650;
+}
+.spoken-line:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+.spoken-stamp {
+  color: #5c5952;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  margin-right: 4px;
+}
+.frame-wrap {
+  position: relative;
+  align-self: center;
+  line-height: 0;
+  max-width: 100%;
+}
+.frame-picture {
+  display: block;
+  max-width: 100%;
+  max-height: 72vh;
+  border-radius: var(--r-md);
+  align-self: center;
+}
+/* Beside a transcript the picture keeps to the player's height, so the bar under it stays in view. */
+.with-speech .frame-picture {
+  max-height: 42vh;
+}
+.frame-picture.can-note {
+  cursor: crosshair;
+}
+/* The player and whatever is open over it. */
+.stage-view {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+/* Capturing a frame: the picture flashes once, as a shutter does, and the frame is on record. */
+.shutter {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r-md);
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
+  animation: shutter 0.42s var(--ease-out);
+}
+@keyframes shutter {
+  from {
+    opacity: 0.7;
+  }
+}
+/* A numbered note: the same badge on the picture and beside what is written about it. */
+.frame-pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  min-width: 22px;
+  min-height: 0;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: var(--r-pill);
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: #1d1c1a;
+  border: 2px solid #1d1c1a;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+  transition:
+    transform 0.18s var(--ease-out),
+    box-shadow 0.18s var(--ease-out);
+}
+/* In its point's color, which a button's own hover color must not replace. */
+.frame-pin,
+.frame-pin:hover:not(:disabled),
+.grab-dot {
+  background: var(--hl, #ffe066);
+  mix-blend-mode: normal;
+}
+.frame-pin:hover:not(:disabled) {
+  filter: brightness(1.07);
+}
+/* The pin whose note is being read or written stands out from the others. */
+.frame-pin.hot,
+.frame-pin:focus-visible {
+  transform: translate(-50%, -50%) scale(1.25);
+  box-shadow:
+    0 0 0 3px #fff,
+    0 2px 10px rgba(0, 0, 0, 0.6);
+  outline: none;
+  z-index: 1;
+}
+.frame-pin.fresh {
+  animation: pin-set 0.32s var(--ease-out);
+}
+@keyframes pin-set {
+  from {
+    transform: translate(-50%, -110%) scale(1.5);
+    opacity: 0;
+  }
+}
+.frame-pin.inline {
+  position: static;
+  transform: none;
+  flex: none;
+  min-width: 20px;
+  height: 20px;
+  font-size: 11px;
+  box-shadow: none;
+  border-width: 1.5px;
+  cursor: default;
+  transition: none;
+}
+button.frame-pin.inline {
+  cursor: pointer;
+}
+button.frame-pin.inline:focus-visible {
+  transform: none;
+  box-shadow: 0 0 0 2px var(--accent);
+}
+/* The colors a point can take, under its note. */
+.grab-notes li > .grab-colors {
+  flex: 0 0 100%;
+  display: flex;
+  gap: 6px;
+  padding: 2px 0 3px 27px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .shutter,
+  .frame-pin.fresh {
+    animation: none;
+  }
+  .frame-pin {
+    transition: none;
+  }
+}
+.grab-head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.grab-thumb {
+  width: 96px;
+  height: 56px;
+  padding: 0;
+  border-radius: var(--r-sm);
+  overflow: hidden;
+  flex: none;
+  background: #000;
+  display: grid;
+  place-items: center;
+}
+.grab-pic {
+  position: relative;
+  display: block;
+}
+/* A note's point on the small picture: where it is, without its number. */
+.grab-dot {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 1.5px solid #1d1c1a;
+  box-shadow: 0 0 2px rgba(0, 0, 0, 0.6);
+}
+.grab-dot.hot {
+  width: 11px;
+  height: 11px;
+  box-shadow: 0 0 0 1.5px #fff;
+  z-index: 1;
+}
+.grab-thumb img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  transition: opacity 0.15s var(--ease-out);
+}
+.grab-thumb:hover:not(:disabled) {
+  background: #000;
+  border-color: var(--accent);
+}
+.grab-thumb:hover img {
+  opacity: 0.86;
+}
+/* The frame open over the player. */
+.grab-thumb[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.grab-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  align-items: flex-start;
+}
+.grab-notes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 13px;
+}
+.grab-notes li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  overflow-wrap: anywhere;
+  border-radius: var(--r-sm);
+}
+.grab-notes li > :is(input, span:not(.frame-pin)) {
+  flex: 1;
+  min-width: 0;
+}
+.grab-notes li > input {
+  font-size: 13px;
+  padding: 3px 7px;
+}
+.grab-notes li.hot > .frame-pin {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.grab-notes .chip-x {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+.grab-notes .chip-x:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+.viewer-empty {
+  max-width: 520px;
+  margin: 12vh auto 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: flex-start;
+}
+/* A document saved with a password to open: the password's field, and the button beside it. */
+.unlock {
+  align-items: flex-end;
+}
+.unlock input {
+  min-width: 260px;
+}
+.viewer-side {
+  border-left: 1px solid var(--line);
+  overflow-y: auto;
+  padding: 14px 14px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.viewer-side h2 {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  margin: 8px 0 0;
+  font-weight: 600;
+}
+
+.pdf-page {
+  position: relative;
+  flex: none;
+  background: var(--page);
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.18),
+    0 8px 24px rgba(0, 0, 0, 0.12);
+}
+.pdf-page canvas {
+  display: block;
+}
+.text-section {
+  position: relative;
+  flex: none;
+  width: min(820px, 100%);
+  background: var(--page);
+  color: #1b1b1b;
+  color-scheme: only light;
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.18),
+    0 8px 24px rgba(0, 0, 0, 0.12);
+}
+.text-section-inner {
+  position: relative;
+  padding: 36px 44px;
+}
+.text-section-inner .marks {
+  inset: 36px 44px;
+}
+.text-section-body {
+  position: relative;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font:
+    14px/1.6 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  cursor: text;
+}
+/*
+ * A workbook's sheet is not a page: it takes the width of the pane and scrolls both ways within it, its heading,
+ * column letters and row numbers kept in view. It stays white in both themes, as a page does, so highlights read
+ * the same on it; what is drawn on it has its own colors, which do not change with the theme.
+ */
+.viewer-pages.sheets {
+  /* One column as wide as the widest sheet, so a narrower sheet's white does not stop short beside it. */
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr);
+  align-content: start;
+  padding: 0 0 60px;
+  gap: 0;
+  container-type: inline-size;
+}
+.sheet-section {
+  margin-bottom: 10px;
+  color-scheme: only light;
+  --sheet-line: #dddbd4;
+  --sheet-head: #f3f2ee;
+  --sheet-muted: #5c5952;
+  --sheet-comment: #b4531a;
+}
+.sheet-inner {
+  position: relative;
+  background: var(--page);
+  color: #1b1b1b;
+  box-shadow: 0 1px 0 var(--sheet-line);
+}
+.sheet-body {
+  position: relative;
+  font:
+    13px/18px -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    system-ui,
+    sans-serif;
+  cursor: text;
+}
+.sheet-body ::selection {
+  background: color-mix(in srgb, var(--ink) 25%, transparent);
+}
+.sheet-bar {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  height: 32px;
+  background: var(--page);
+  border-bottom: 1px solid var(--sheet-line);
+}
+.sheet-title {
+  position: sticky;
+  left: 0;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 100cqw;
+  padding: 0 12px;
+  line-height: 31px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sheet-name {
+  font-weight: 600;
+}
+.sheet-meta {
+  color: var(--sheet-muted);
+}
+.sheet-note {
+  position: sticky;
+  left: 0;
+  width: max-content;
+  max-width: 100cqw;
+  box-sizing: border-box;
+  padding: 14px 12px 18px;
+  white-space: pre-wrap;
+  color: var(--sheet-muted);
+}
+.sheet-grid {
+  width: auto;
+  border: 0;
+  border-radius: 0;
+  border-collapse: separate;
+  border-spacing: 0;
+  background: none;
+  font-variant-numeric: tabular-nums;
+}
+.sheet-grid tr :is(th, td) {
+  border-right: 1px solid var(--sheet-line);
+  border-bottom: 1px solid var(--sheet-line);
+  padding: 3px 8px;
+  text-align: left;
+  vertical-align: top;
+  white-space: nowrap;
+}
+/* One line a cell, cut short where it is long; in full when asked for, chosen, or holding marked words. */
+.sheet-grid td {
+  min-width: 5ch;
+  max-width: 34ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sheet-body.wrap .sheet-grid td,
+.sheet-grid td:is(.current, [data-open]) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.sheet-body.wrap .sheet-grid td {
+  max-width: 46ch;
+}
+.sheet-grid td.num {
+  text-align: right;
+}
+.sheet-grid th {
+  background: var(--sheet-head);
+  color: var(--sheet-muted);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  cursor: default;
+}
+.sheet-grid thead th {
+  position: sticky;
+  top: 32px;
+  z-index: 2;
+  text-align: center;
+}
+.sheet-grid tbody th {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 3ch;
+  text-align: right;
+}
+.sheet-grid thead th:first-child {
+  left: 0;
+  z-index: 3;
+}
+/* A row or column the workbook keeps hidden: read like the rest, its heading hatched. */
+.sheet-grid th.kept-hidden {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--sheet-head) 0 4px,
+    color-mix(in srgb, var(--sheet-muted) 22%, var(--sheet-head)) 4px 5px
+  );
+}
+/* A corner turned down on a cell with more behind it: a formula at the left, a comment at the right. */
+.sheet-grid td.has-formula {
+  background-image: linear-gradient(135deg, var(--ink) 4.5px, transparent 5px);
+}
+.sheet-grid td.has-comment {
+  background-image: linear-gradient(225deg, var(--sheet-comment) 4.5px, transparent 5px);
+}
+.sheet-grid td.has-formula.has-comment {
+  background-image:
+    linear-gradient(135deg, var(--ink) 4.5px, transparent 5px),
+    linear-gradient(225deg, var(--sheet-comment) 4.5px, transparent 5px);
+}
+.cell-focus {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid var(--ink);
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.sheet-list {
+  position: sticky;
+  left: 0;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 100cqw;
+  padding: 16px 12px 4px;
+}
+.sheet-list:last-child {
+  padding-bottom: 18px;
+}
+.sheet-list-head {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.sheet-list-line {
+  display: grid;
+  grid-template-columns: 7ch 1fr;
+  gap: 0 8px;
+  padding: 1px 0;
+}
+.sheet-list-line code {
+  font:
+    12px/18px ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  overflow-wrap: anywhere;
+}
+button.sheet-ref {
+  all: unset;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+button.sheet-ref:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+button.sheet-ref:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+.sheet-section .page-number {
+  position: sticky;
+  left: 0;
+  width: max-content;
+  padding: 4px 12px 0;
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+/* The cells chosen on a workbook, named as a citation names them, with the formula behind a chosen cell. */
+.name-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 340px;
+  height: var(--control);
+  box-sizing: border-box;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--bg);
+  font:
+    12px/1 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  white-space: nowrap;
+}
+.name-box span {
+  flex: none;
+}
+.name-box code {
+  font: inherit;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.text-section-body.formatted {
+  white-space: normal;
+  font: 15px/1.6 var(--font-sans, -apple-system, system-ui, sans-serif);
+}
+.text-section-body.formatted .md {
+  color: inherit;
+}
+.text-section-body.formatted :is(h1, h2, h3, h4) {
+  color: #111;
+  line-height: 1.25;
+  margin: 1.2em 0 0.5em;
+}
+.text-section-body.formatted > .md > :first-child {
+  margin-top: 0;
+}
+.text-section-body.formatted :is(code, pre) {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: #f2f2f2;
+  border-radius: var(--r-xs);
+}
+.text-section-body.formatted :is(table) {
+  border-collapse: collapse;
+}
+.text-section-body.formatted :is(th, td) {
+  border: 1px solid #ddd;
+  padding: 4px 8px;
+}
+.text-section-body.formatted h1 {
+  font-size: 24px;
+}
+.text-section-body.formatted h2 {
+  font-size: 19px;
+}
+.text-section-body.formatted h3 {
+  font-size: 16px;
+}
+.text-section-body.formatted code {
+  background: #f2f2f2;
+  font-size: 13px;
+}
+.text-section-body.formatted a {
+  color: var(--ink);
+}
+/* A citation in a document the assistant saved: it opens the page cited. A checked quotation's link says so. */
+.text-section-body.formatted a[href^='#cite:'] {
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.text-section-body.formatted a[href^='#cite:'][title]::after {
+  content: ' \2713';
+  font-size: 0.85em;
+  color: var(--good);
+}
+.text-section-body::selection {
+  background: color-mix(in srgb, var(--ink) 25%, transparent);
+}
+.text-section .page-number {
+  position: absolute;
+  right: 0;
+  bottom: -17px;
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.pdf-page .page-number {
+  position: absolute;
+  right: 0;
+  bottom: -17px;
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.marks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.mark {
+  position: absolute;
+  border-radius: 2px;
+  mix-blend-mode: multiply;
+}
+.mark-yellow {
+  --hl: var(--hl-yellow);
+  background: var(--hl);
+}
+.mark-green {
+  --hl: var(--hl-green);
+  background: var(--hl);
+}
+.mark-blue {
+  --hl: var(--hl-blue);
+  background: var(--hl);
+}
+.mark-pink {
+  --hl: var(--hl-pink);
+  background: var(--hl);
+}
+.mark-orange {
+  --hl: var(--hl-orange);
+  background: var(--hl);
+}
+.mark-purple {
+  --hl: var(--hl-purple);
+  background: var(--hl);
+}
+.mark-teal {
+  --hl: var(--hl-teal);
+  background: var(--hl);
+}
+.mark.mark-cited {
+  background: none;
+  mix-blend-mode: normal;
+  border-bottom: 2px solid var(--ink);
+  border-radius: 0;
+}
+.mark.active {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+/* The text of the page, laid invisibly over its picture so it can be selected. Sizes come from the PDF library. */
+.textLayer {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  line-height: 1;
+  text-align: initial;
+  transform-origin: 0 0;
+  color-scheme: only light;
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+}
+.textLayer :is(span, br) {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+  user-select: text;
+}
+.textLayer > :not(.markedContent),
+.textLayer .markedContent span:not(.markedContent) {
+  --font-height: 0;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  --scale-x: 1;
+  --rotate: 0deg;
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+.textLayer .markedContent {
+  display: contents;
+}
+.textLayer ::selection {
+  background: color-mix(in srgb, var(--ink) 30%, transparent);
+  color: transparent;
+}
+.textLayer .endOfContent {
+  display: none;
+}
+/* The last word of a line of a scan reaches on to the page's edge, so a drag that ends past the line ends at it. */
+.textLayer span.line-end::after {
+  content: '';
+  position: absolute;
+  left: 100%;
+  top: 0;
+  height: 100%;
+  width: var(--reach, 0);
+}
+
+.viewer-side .row.between h2 {
+  margin: 0;
+}
+.viewer-side .row.between {
+  margin-top: 8px;
+  min-height: 26px;
+}
+/* Buttons in the panel wrap onto a second line rather than run past its edge, at any panel width. The row keeps the
+   height its lines need, so what follows it is not drawn over it. */
+.viewer-side .row {
+  flex-wrap: wrap;
+}
+.viewer-side > .row {
+  flex-shrink: 0;
+}
+.viewer-side .row.between > .row {
+  justify-content: flex-end;
+  min-width: 0;
+}
+.viewer-side .row > button {
+  max-width: 100%;
+}
+.doc-details {
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 12px;
+  font-size: 13px;
+}
+.doc-details dt {
+  color: var(--muted);
+}
+.doc-details dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.side-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--panel);
+}
+.side-form .field input,
+.side-form .field textarea,
+.side-form .field select {
+  width: 100%;
+}
+.side-form p {
+  margin: 0;
+}
+.pre-wrap {
+  white-space: pre-wrap;
+}
+.mention-box {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.mention-box textarea {
+  width: 100%;
+}
+.mention-list {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: 5px;
+  list-style: none;
+  max-height: 260px;
+  overflow-y: auto;
+}
+.mention-list li {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 9px;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+/* The row the keyboard or pointer is on, in every list to choose from: the same quiet ground. */
+.mention-list li.on {
+  background: var(--hover);
+}
+div.mention-list {
+  padding: 9px 11px;
+}
+button.mention {
+  display: inline;
+}
+/* A person mentioned: their name, marked like a document mention but not a link. */
+.mention.person {
+  font-weight: 600;
+}
+.mention.person::before,
+.mention-person::before {
+  content: '@';
+  opacity: 0.6;
+}
+/* A box that sends what is written is one field: the text, and under it, inside the same border, a quiet
+   Cancel and the return key that sends. The key stays faint until there is something to send. */
+.mention-box.sends {
+  border: 1px solid var(--edge);
+  border-radius: var(--r-md);
+  background: var(--panel);
+  transition:
+    border-color 0.12s,
+    box-shadow 0.12s;
+}
+.mention-box.sends:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.mention-box.sends textarea,
+.mention-box.sends textarea:focus {
+  border: none;
+  box-shadow: none;
+  background: transparent;
+  resize: none;
+  padding: 8px 10px 2px;
+}
+.mention-foot {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 2px;
+  padding: 0 4px 4px;
+}
+.mention-foot button {
+  min-height: 26px;
+  border: none;
+  background: none;
+  border-radius: var(--r-sm);
+  color: var(--muted);
+}
+.mention-cancel {
+  padding: 0 8px;
+  font-size: 12px;
+}
+.mention-send {
+  width: 28px;
+  padding: 0;
+}
+.mention-foot button:hover:not(:disabled) {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+.mention-send:not(:disabled) {
+  color: var(--text);
+}
+.mention-send:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.mention-send:not(:disabled) .icon {
+  transition: transform 0.18s var(--ease-out);
+}
+.mention-send:hover:not(:disabled) .icon {
+  transform: translateX(-1.5px);
+}
+button.mention::before {
+  content: '@';
+  opacity: 0.6;
+}
+.hl-note-mentions {
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+}
+.select-bar {
+  align-items: center;
+  position: fixed;
+  z-index: 30;
+  transform: translate(-50%, calc(-100% - 8px));
+  display: flex;
+  gap: 6px;
+  padding: 6px 8px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-pop);
+}
+.swatch {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.25);
+  flex: none;
+  mix-blend-mode: normal;
+  display: inline-block;
+}
+button.swatch:hover:not(:disabled) {
+  transform: scale(1.12);
+  background: var(--hl);
+}
+.swatch.small-swatch {
+  width: 10px;
+  height: 10px;
+}
+.highlight-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  width: 100%;
+  text-align: left;
+  white-space: normal;
+  background: none;
+  border: none;
+  border-radius: var(--r-sm);
+  padding: 6px 10px;
+}
+.highlight-row:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+.highlight-color {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  text-transform: capitalize;
+}
+.highlight-quote {
+  font-family: var(--serif, Georgia, serif);
+}
+.highlight-comment {
+  color: var(--text);
+}
+.swatch.on {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+/* The swatches of one choice lay out as if the group around them were not there. */
+.swatches {
+  display: contents;
+}
+.hl-note {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  align-items: stretch;
+  text-align: left;
+  white-space: normal;
+  padding: 10px 11px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--panel);
+}
+.hl-note.active {
+  border-color: var(--accent);
+}
+/* Chosen on the page: the comment it carries is washed in the accent as it comes into view, then settles. */
+.hl-note.arrived {
+  animation: sealed-line 0.9s var(--ease-out) 0.12s both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hl-note.arrived {
+    animation: none;
+  }
+}
+.hl-note-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: none;
+  background: none;
+  padding: 0;
+  justify-content: flex-start;
+  min-height: 20px;
+}
+.hl-note-where {
+  font-size: 12px;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.hl-note-quote {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.hl-note-comment {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.hl-note textarea {
+  resize: vertical;
+  font-size: 13px;
+}
+.hl-note-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+/* A finding's card: the part that goes to its quotation, and under it, while proposed, Reject and Confirm. */
+.cited-open {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  align-items: stretch;
+  text-align: left;
+  white-space: normal;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  min-height: 0;
+}
+button.cited-open {
+  cursor: pointer;
+}
+.cited-decide {
+  justify-content: flex-end;
+}
+/* A link between two files carries two rings. On the link just made, or just followed here, they start apart and close as the card is set down. */
+.linked-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.link-mark {
+  flex: none;
+  margin-top: 5px;
+  color: var(--muted);
+  overflow: visible;
+}
+.hl-note.linked.fresh {
+  animation: sealed-line 0.9s var(--ease-out) both;
+}
+.linked.fresh .link-mark {
+  animation: link-ink 1.4s var(--ease-out) both;
+}
+.linked.fresh .link-ring {
+  animation: link-clasp 0.55s var(--ease-out) 0.1s both;
+}
+.linked.fresh .link-ring.to {
+  --apart: 5px;
+}
+@keyframes link-clasp {
+  from {
+    transform: translateX(var(--apart, -5px));
+    opacity: 0.35;
+  }
+}
+@keyframes link-ink {
+  from,
+  55% {
+    color: var(--accent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hl-note.linked.fresh,
+  .linked.fresh .link-mark,
+  .linked.fresh .link-ring {
+    animation: none;
+  }
+}
+/* The comment on a highlight or frame, then the replies under it, oldest first, below a hairline. */
+.thread {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.thread-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.thread-item > * {
+  margin: 0;
+}
+/* Resolved: folded to one line under the seal, the same mark a confirmed finding carries. */
+.thread-folded {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.thread-seal {
+  display: inline-flex;
+  color: var(--good);
+}
+.thread-replies {
+  list-style: none;
+  margin: 0;
+  padding: 8px 0 0;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.thread-who {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 12px;
+  min-height: 22px;
+}
+.thread-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.thread-tools .grow,
+.thread-folded .grow {
+  flex: 1;
+}
+/* Edit and Delete wait at the end of the line until the pointer or the keyboard reaches the comment. */
+.thread-actions {
+  margin-left: auto;
+  display: inline-flex;
+  gap: 1px;
+  opacity: 0;
+  transition: opacity 0.14s ease-out;
+}
+.thread-opening > .thread-actions {
+  position: absolute;
+  top: -3px;
+  right: -4px;
+  background: var(--panel);
+  border-radius: var(--r-sm);
+  box-shadow: -10px 0 8px -2px var(--panel);
+}
+.thread-item:hover > .thread-actions,
+.thread-item:hover .thread-who .thread-actions,
+.thread-item:focus-within .thread-actions {
+  opacity: 1;
+}
+@media (hover: none) {
+  .thread-actions {
+    opacity: 1;
+  }
+}
+button.thread-act {
+  width: 24px;
+  height: 22px;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--muted);
+  border-radius: var(--r-sm);
+}
+button.thread-act:hover:not(:disabled) {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+/* What was just written settles into the thread, as a sent message does in a conversation. */
+.thread-item.fresh {
+  animation: sent-in 0.32s var(--ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  .thread-item.fresh {
+    animation: fade-in 0.16s ease-out;
+  }
+}
+.thread textarea {
+  resize: vertical;
+  font-size: 13px;
+}
+.hl-note-tools .grow {
+  flex: 1;
+}
+.hl-note-tools .swatch {
+  width: 16px;
+  height: 16px;
+}
+button.doc-link {
+  display: inline-block;
+  min-height: 24px;
+  border: none;
+  background: none;
+  padding: 0;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  text-underline-offset: 3px;
+  white-space: normal;
+}
+button.doc-link:hover {
+  color: var(--accent);
+}
+.hl-note-quote,
+.hl-note-comment {
+  overflow-wrap: anywhere;
+}

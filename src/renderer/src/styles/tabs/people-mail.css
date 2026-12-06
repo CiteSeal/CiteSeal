@@ -1,0 +1,217 @@
+/* tabs/people-mail.css: People views: who is who, or who wrote to whom, and mail. */
+.people-views {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.people-views-switch {
+  flex: none;
+  padding: 16px var(--gutter) 0;
+}
+.people-views > .scroll {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}
+/* The people and addresses not in the who's who: a folded line above the pairs, opening onto a row for each. */
+.mail-unmatched {
+  /* The screen is a column that shrinks what it may: this is never one of those, or it folds to nothing. */
+  flex: none;
+  padding: 0;
+  overflow: hidden;
+}
+.mail-unmatched .unlisted-row .mail-party {
+  flex: 0 1 auto;
+  max-width: 55%;
+}
+.mail-unmatched-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px 12px;
+  width: 100%;
+  padding: 10px 14px;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.mail-unmatched-head:hover,
+.mail-unmatched-head:focus-visible {
+  background: var(--hover);
+}
+.mail-unmatched-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+.mail-unmatched > .unlisted-row.merged {
+  border-top: 1px solid var(--line);
+}
+.mail-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  /* One column no wider than the screen: a pair with long names wraps inside it and never widens the list. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.mail-link {
+  padding: 0;
+}
+.mail-link-head,
+.mail-conv-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  /* From the left, as a row of text is: a button's own centering would set a wrapped pair adrift in its card. */
+  justify-content: flex-start;
+  gap: 8px 14px;
+  width: 100%;
+  padding: 12px 16px;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: inherit;
+}
+.mail-link-head:hover,
+.mail-conv-head:hover {
+  background: var(--hover);
+}
+.mail-link-head:focus-visible,
+.mail-conv-head:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.mail-party {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.mail-avatar {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: hsl(var(--av, 210) 42% 40%);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+}
+.mail-party-name {
+  display: inline-flex;
+  flex-direction: column;
+  font-weight: 600;
+  line-height: 1.25;
+  min-width: 0;
+}
+.mail-known {
+  display: inline-flex;
+  margin-left: 4px;
+  color: var(--good);
+  vertical-align: -2px;
+}
+/* A name or an address longer than its share of the row is cut short; the whole of it is the party's title. */
+.mail-party-name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mail-address {
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--muted);
+}
+.mail-link-head .mail-party {
+  flex: 0 1 auto;
+  max-width: 34%;
+}
+@media (max-width: 860px) {
+  .mail-link-head .mail-party {
+    max-width: 100%;
+  }
+}
+.mail-arrow {
+  color: var(--muted);
+}
+.mail-count {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.mail-timeline line {
+  stroke: var(--line);
+  stroke-width: 2;
+}
+.mail-timeline circle {
+  fill: var(--accent);
+  fill-opacity: 0.7;
+}
+.mail-conv-subject {
+  font-weight: 600;
+  min-width: 12ch;
+}
+.mail-faces {
+  display: inline-flex;
+}
+.mail-faces .mail-avatar {
+  width: 24px;
+  height: 24px;
+  font-size: 10px;
+  margin-left: -6px;
+  box-shadow: 0 0 0 2px var(--panel);
+}
+.mail-faces .mail-avatar:first-child {
+  margin-left: 0;
+}
+.mail-messages {
+  list-style: none;
+  margin: 0;
+  padding: 4px 16px 12px 52px;
+  display: grid;
+  gap: 10px;
+  border-top: 1px solid var(--line);
+}
+.mail-message {
+  padding-top: 8px;
+}
+.mail-message-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+}
+.mail-when {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  font-size: 13px;
+  min-width: 18ch;
+}
+.mail-subject {
+  font-weight: 600;
+}
+.mail-copies {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-top: 4px;
+}
+@media (max-width: 640px) {
+  .mail-count {
+    margin-left: 0;
+  }
+  .mail-messages {
+    padding-left: 16px;
+  }
+}

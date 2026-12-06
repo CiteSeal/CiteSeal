@@ -1,0 +1,243 @@
+/* tabs/review-tables.css: Review tables, highlights, folds. */
+/* ---------- Review tables: rows given to a teammate ---------- */
+.rt-assignee {
+  align-self: flex-start;
+  margin-top: 3px;
+  padding: 0 8px;
+  border-radius: var(--r-pill);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.rt-who,
+.rt-assign {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.rt-assign select {
+  min-height: var(--control-sm);
+  min-width: 10em;
+  padding: 0 28px 0 8px;
+  font-size: 13px;
+}
+
+/* The Highlights tab: a document's heading holds its fold, its name, its count and its move buttons on one line. */
+.hl-colors {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+/* Every control on the bar is as tall as a field. */
+.hl-bar button,
+.hl-bar select,
+.hl-bar input {
+  min-height: var(--control);
+  box-sizing: border-box;
+}
+.hl-bar button.hl-color {
+  padding: 0 9px;
+  justify-content: center;
+}
+.hl-bar .hl-color .swatch {
+  width: 14px;
+  height: 14px;
+}
+.hl-bar .hl-color:hover .swatch {
+  transform: none;
+}
+
+/* A chip's count sits beside its color, so a color need not be pointed at to learn how many it holds. */
+.hl-bar button.hl-color {
+  gap: 6px;
+}
+.hl-pick > span {
+  white-space: nowrap;
+}
+/* The word filter keeps room for what its placeholder says; in a narrow window it takes a line of its own. */
+.hl-bar .filter-search {
+  flex-basis: 300px;
+}
+/* Before anything is marked: a line of print as a document sets it, a passage in it highlighted, the colors under it. */
+.hl-specimen {
+  font-family: var(--serif, Georgia, serif);
+  font-size: 20px;
+  line-height: 1.5;
+  color: var(--text);
+  text-wrap: balance;
+  margin-bottom: 14px;
+}
+.hl-try {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 26px;
+}
+.empty .hl-try button {
+  margin-top: 0;
+}
+/* Nothing matches: said in the words of what was asked for, with what letting go of one choice would show. */
+.hl-none {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  padding: 6px 0;
+}
+.hl-none p {
+  margin: 0;
+}
+.hl-sought {
+  font-family: var(--serif, Georgia, serif);
+  overflow-wrap: anywhere;
+}
+.hl-ways {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+/* A highlight's row, with the button that copies its passage and where it is from. The button shows when the pointer or
+   the keyboard is on the row, at the end of the passage's first line. */
+.hl-row {
+  position: relative;
+  border-radius: var(--r-sm);
+}
+.hl-row:has(.hl-copy) .highlight-row {
+  padding-right: 40px;
+}
+.hl-copy {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.hl-row:hover .hl-copy,
+.hl-row:focus-within .hl-copy,
+.hl-copy.copied {
+  opacity: 1;
+}
+.hl-copy.copied .icon-btn {
+  color: var(--good);
+}
+.hl-copied {
+  color: var(--muted);
+  background: var(--panel);
+  padding: 2px 6px;
+  border-radius: var(--r-sm);
+  white-space: nowrap;
+}
+/* The colors in a folded document, after its count. */
+.hl-ticks {
+  display: inline-flex;
+  gap: 3px;
+  margin-left: 4px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hl-copy {
+    transition: none;
+  }
+}
+/* A folded document is one line of a list, not a panel with nothing in it. */
+.hl-doc.shut {
+  padding-block: 6px;
+}
+/* A passage longer than a few lines is cut short in the list, with an ellipsis; its document shows it whole. While
+   words are being looked for it is shown in full, so every place they occur can be seen. */
+.highlight-quote.clamped {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  overflow: hidden;
+}
+.hl-n {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.hl-bar button.on .hl-n {
+  color: inherit;
+}
+.hl-bar button.hl-color:disabled .swatch {
+  opacity: 0.4;
+}
+/* Under the filters, one line for the list itself: how much of it is shown at the left, how it is arranged at the right. */
+.hl-arrange {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--control);
+}
+.hl-arrange .filter-tally {
+  margin: 0 auto 0 0;
+}
+/* Words typed into the filter, where they occur in a quote or a comment: heavier and underlined, over any ink. */
+.highlight-row mark:not(.hl-ink) {
+  background: none;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 2px;
+}
+/* A highlight the assistant made says so first, in the ink, before anything else about it. */
+.hl-ai {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent);
+  font-weight: 600;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+.hl-doc-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.hl-doc-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+.hl-doc-count {
+  flex: none;
+  font-weight: 400;
+}
+/* Moving a document is rare: its arrows show when the pointer or the keyboard is on that document. */
+.hl-doc-move {
+  margin-left: auto;
+  display: inline-flex;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.hl-doc:hover .hl-doc-move,
+.hl-doc:focus-within .hl-doc-move {
+  opacity: 1;
+}
+.hl-doc [hidden] {
+  display: none;
+}
+.fold-mark {
+  display: inline-flex;
+  transition: transform 0.12s var(--ease-out);
+}
+.fold-mark.open {
+  transform: rotate(90deg);
+}
+.highlight-quote,
+.highlight-comment {
+  overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fold-mark,
+  .hl-doc-move {
+    transition: none;
+  }
+}

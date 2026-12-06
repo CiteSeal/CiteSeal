@@ -1,0 +1,656 @@
+/* tabs/board.css: The Board tab: highlights and notes laid out by hand. */
+/* ---------- The Board tab: highlights and notes laid out by hand ---------- */
+/* A card is a slip of paper on the case board: it lifts while carried and settles where it is put down, a passage
+   brought on is inked again as it lands, and a link just made draws itself from one passage to the other. */
+.board-tab {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.board-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.board-bar .grow {
+  flex: 1;
+}
+.board-title {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 40ch;
+}
+.board-name {
+  width: min(320px, 50vw);
+}
+.board-count {
+  white-space: nowrap;
+}
+.board-linking {
+  margin: 8px 20px 0;
+}
+.board-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
+}
+.board-side {
+  border-right: 1px solid var(--line);
+  overflow: auto;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.board-side .filter-search {
+  flex: none;
+  max-width: none;
+}
+.board-picks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.board-pick {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 6px 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--panel);
+  cursor: grab;
+  transition: border-color 140ms ease-out;
+}
+.board-pick:hover {
+  border-color: var(--edge);
+}
+/* Already on the board: set apart by its edge and ground, its words kept at full contrast. */
+.board-pick.placed {
+  cursor: default;
+  border-style: dashed;
+  background: none;
+}
+.board-pick-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.board-quote {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 13.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.board-place-only {
+  color: var(--muted);
+}
+.board-scroll {
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+  min-height: 0;
+  touch-action: none;
+  cursor: grab;
+  background-color: var(--code);
+  background-image: radial-gradient(color-mix(in srgb, var(--muted) 26%, transparent) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+.board-scroll.panning {
+  cursor: grabbing;
+}
+.board-canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  cursor: default;
+  outline: none;
+}
+/* The board itself chosen with the keyboard, to zoom and move around it. */
+.board-scroll:has(> .board-canvas:focus-visible) {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+/* A highlight carried over the board from the list: the board says it will take it. */
+.board-scroll {
+  transition:
+    box-shadow 160ms ease-out,
+    background-color 160ms ease-out;
+}
+.board-scroll.drop-ready {
+  background-color: color-mix(in srgb, var(--accent) 5%, var(--code));
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+/* Zoom, the cards out of view, and Fit, in the corner of the board. */
+.board-view {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: default;
+}
+.board-view .segmented {
+  background: var(--panel);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 10%);
+}
+.board-zoom {
+  min-width: 58px;
+  font-variant-numeric: tabular-nums;
+}
+.board-away {
+  border-radius: var(--r-pill);
+  font-size: 12.5px;
+  background: var(--panel);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 10%);
+}
+/* The right edge of a card makes it wider or narrower. */
+.board-width {
+  position: absolute;
+  top: 14px;
+  right: -6px;
+  bottom: 10px;
+  width: 12px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.board-width::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 4px;
+  width: 4px;
+  height: 28px;
+  transform: translateY(-50%);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--muted) 55%, transparent);
+}
+.board-width:hover::after {
+  background: var(--accent);
+}
+.board-canvas.carrying {
+  cursor: grabbing;
+}
+.board-hint {
+  position: absolute;
+  left: 40px;
+  top: 32px;
+  width: 300px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 20px;
+  border: 1.5px dashed color-mix(in srgb, var(--muted) 50%, transparent);
+  border-radius: var(--r-lg);
+  color: var(--muted);
+  transition:
+    border-color 160ms ease-out,
+    color 160ms ease-out;
+}
+.board-hint p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.drop-ready .board-hint,
+.board-scroll.drop-ready .board-hint {
+  border-color: var(--accent);
+  color: var(--text);
+}
+.board-lines {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  overflow: visible;
+}
+.board-lines line {
+  stroke: var(--accent);
+  stroke-width: 1.6;
+  stroke-dasharray: 5 4;
+  opacity: 0.7;
+  transition:
+    opacity 160ms ease-out,
+    stroke-width 160ms ease-out;
+}
+.board-lines text {
+  font-size: 11px;
+  fill: var(--muted);
+  paint-order: stroke;
+  stroke: var(--code);
+  stroke-width: 4px;
+  transition: fill 160ms ease-out;
+}
+/* The links of the passage pointed at come forward, solid, with their reasons readable. */
+.board-lines .near line {
+  stroke-dasharray: none;
+  stroke-width: 2.2;
+  opacity: 1;
+}
+.board-lines .near text {
+  fill: var(--text);
+}
+/* While linking, a thread runs from the first passage to the pointer, and to the middle of a passage pointed at. */
+.board-lines line.aim {
+  stroke-dasharray: 2 5;
+  stroke-linecap: round;
+  stroke-width: 2;
+  opacity: 0.6;
+  transition: none;
+}
+.board-lines line.aim.onto {
+  stroke-dasharray: none;
+  opacity: 1;
+}
+/* A link just made is drawn from one passage to the other, then rests as the others do. */
+.board-lines line.thread {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  opacity: 1;
+  stroke-width: 2.2;
+  animation: board-thread 0.9s var(--ease-out) forwards;
+}
+.board-lines .fresh text {
+  animation: board-fade 0.4s ease-out 0.6s both;
+}
+@keyframes board-thread {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes board-fade {
+  from {
+    opacity: 0;
+  }
+}
+.board-group {
+  position: absolute;
+  z-index: 0;
+  border: 1.5px dashed color-mix(in srgb, var(--muted) 55%, transparent);
+  border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--panel) 50%, transparent);
+}
+.board-group > .board-grip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+  cursor: grab;
+}
+.board-group-title {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  font-size: 14px;
+  border: none;
+  background: none;
+  padding: 2px 4px;
+  box-shadow: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.board-size {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 18px;
+  height: 18px;
+  cursor: nwse-resize;
+  background: linear-gradient(135deg, transparent 50%, color-mix(in srgb, var(--muted) 55%, transparent) 50%);
+  border-bottom-right-radius: var(--r-lg);
+}
+.board-card {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 0 12px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--panel);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 6%),
+    0 4px 14px rgb(0 0 0 / 5%);
+  transition:
+    box-shadow 220ms var(--ease-out),
+    transform 220ms var(--ease-out),
+    border-color 160ms ease-out;
+}
+/* Carried: lifted off the board. Put down, it settles back with the same ease. */
+.board-card.carried {
+  z-index: 5;
+  transform: translateY(-3px) scale(1.012);
+  box-shadow:
+    0 6px 10px rgb(0 0 0 / 9%),
+    0 18px 40px rgb(0 0 0 / 14%);
+  transition: none;
+}
+.board-card.landed {
+  animation: board-land 0.5s var(--ease-out) both;
+}
+.board-card.landed mark.hl-ink {
+  background-image: linear-gradient(var(--hl-fill, var(--hl)), var(--hl-fill, var(--hl)));
+  background-color: transparent;
+  background-repeat: no-repeat;
+  animation: hl-stroke 0.7s var(--ease-out) 0.2s both;
+}
+@media (prefers-color-scheme: dark) {
+  .board-card.landed mark.hl-ink {
+    --hl-fill: color-mix(in srgb, var(--hl) 24%, transparent);
+  }
+}
+@keyframes board-land {
+  from {
+    transform: translateY(-8px);
+    box-shadow:
+      0 6px 10px rgb(0 0 0 / 9%),
+      0 18px 40px rgb(0 0 0 / 14%);
+  }
+}
+/* The passages at the other end of the one pointed at. */
+.board-card.kin {
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--line));
+}
+/* The strip along a card's top that carries it, marked with a row of dots. */
+.board-card > .board-grip {
+  position: relative;
+  height: 14px;
+  margin: 0 -12px;
+  border-radius: var(--r-md) var(--r-md) 0 0;
+  cursor: grab;
+}
+.board-card > .board-grip::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 5px;
+  width: 22px;
+  height: 4px;
+  transform: translateX(-50%);
+  background: radial-gradient(circle, color-mix(in srgb, var(--muted) 70%, transparent) 1px, transparent 1.4px) 0 0 /
+    5.5px 4px;
+  opacity: 0.55;
+  transition: opacity 140ms ease-out;
+}
+.board-card:hover > .board-grip::before,
+.board-grip:focus-visible::before {
+  opacity: 1;
+}
+.board-grip:active {
+  cursor: grabbing;
+}
+.board-grip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.board-excerpt.gone {
+  border-style: dashed;
+}
+.board-comment {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.board-card-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+}
+.board-card-tools .grow {
+  flex: 1;
+}
+.board-place {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.board-card .tag-cell {
+  min-width: 0;
+}
+/* What can be done to a card shows when it is pointed at or tabbed into, and always while linking or on touch. */
+.board-tool {
+  opacity: 0;
+  transition: opacity 140ms ease-out;
+}
+.board-card:hover .board-tool,
+.board-card:focus-within .board-tool,
+.board-group:hover .board-tool,
+.board-group:focus-within .board-tool,
+.board-canvas.linking .board-excerpt .board-tool,
+.board-tool.on {
+  opacity: 1;
+}
+@media (hover: none) {
+  .board-tool {
+    opacity: 1;
+  }
+}
+.board-note.tint-yellow {
+  --hl: var(--hl-yellow);
+}
+.board-note.tint-green {
+  --hl: var(--hl-green);
+}
+.board-note.tint-blue {
+  --hl: var(--hl-blue);
+}
+.board-note.tint-pink {
+  --hl: var(--hl-pink);
+}
+.board-note[class*='tint-'] {
+  background: color-mix(in srgb, var(--hl) 22%, var(--panel));
+  border-color: color-mix(in srgb, var(--hl) 50%, var(--line));
+}
+@media (prefers-color-scheme: dark) {
+  .board-note[class*='tint-'] {
+    background: color-mix(in srgb, var(--hl) 11%, var(--panel));
+    border-color: color-mix(in srgb, var(--hl) 38%, var(--line));
+  }
+}
+.board-note textarea {
+  resize: none;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.5;
+  border: none;
+  background: none;
+  padding: 2px 0;
+  box-shadow: none;
+}
+.board-note-text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.board-note-colors {
+  display: inline-flex;
+  gap: 4px;
+}
+.board-note-colors .swatch.on {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.board-canvas.linking .board-excerpt.link-target {
+  cursor: crosshair;
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 3px var(--accent-soft),
+    0 4px 14px rgb(0 0 0 / 5%);
+}
+.board-excerpt.linking-from {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent),
+    0 4px 14px rgb(0 0 0 / 5%);
+}
+.board-card.lit,
+.board-group.lit {
+  animation: sealed-line 0.9s var(--ease-out) both;
+}
+/* A narrow window: the list goes over the board, kept short, and the board takes the rest. */
+@media (max-width: 760px) {
+  .board-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 38%) minmax(0, 1fr);
+  }
+  .board-side {
+    border-right: none;
+    border-bottom: 1px solid var(--line);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .board-card,
+  .board-scroll,
+  .board-lines line {
+    transition: none;
+  }
+  .board-card.carried {
+    transform: none;
+  }
+  .board-card.landed,
+  .board-card.landed mark.hl-ink,
+  .board-card.lit,
+  .board-group.lit,
+  .board-lines line.thread,
+  .board-lines .fresh text {
+    animation: none;
+  }
+  .board-lines line.thread {
+    stroke-dashoffset: 0;
+  }
+  .board-card.lit,
+  .board-group.lit {
+    outline: 2px solid var(--accent);
+  }
+}
+/* Side by side: where a pane of sections is, and why a file chosen to go beside the document did not open. */
+.pane-at {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.beside-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.beside-failed {
+  margin: 0;
+  color: var(--bad);
+  font-size: 13px;
+}
+/* The Side by side dialog: a sketch of the two panes, the right one filling in with the file chosen. */
+.beside-sketch {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--code);
+}
+.beside-pane {
+  min-width: 0;
+  padding: 18px 10px;
+  border-radius: var(--r-sm);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  font-size: 12.5px;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.beside-pane.unchosen {
+  border-style: dashed;
+  background: none;
+  color: var(--muted);
+}
+.beside-pane.chosen {
+  border-color: var(--accent);
+  animation: beside-in 0.35s var(--ease-out) both;
+}
+@keyframes beside-in {
+  from {
+    opacity: 0;
+    transform: translateX(10px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .beside-pane.chosen {
+    animation: none;
+  }
+}
+.beside-same {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+/* The link form's common reasons, and a link just made arriving in the list under its highlight. */
+.hl-link-why {
+  padding: 0;
+  margin-top: -4px;
+}
+.hl-link-list li.fresh {
+  animation: sealed-line 1.2s var(--ease-out) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hl-link-list li.fresh {
+    animation: none;
+    border-color: var(--accent);
+  }
+}
+.hl-link-why button {
+  font: inherit;
+  font-size: 12px;
+  border-radius: var(--r-pill);
+  padding: 2px 10px;
+  min-height: 0;
+}
+/* Where a linked passage is, on one line; the whole of it is its title. */
+.hl-link-place {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Settings › Workspace server: pairing a phone or tablet by its QR code, then comparing its code. */
+.pair-scan {
+  display: flex;
+  gap: 18px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+.pair-qr {
+  width: 220px;
+  height: 220px;
+  flex: none;
+  /* A QR code is read dark on light, whatever the theme. */
+  background: #fff;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+}
+.pair-code {
+  font-size: 22px;
+  letter-spacing: 0.06em;
+}

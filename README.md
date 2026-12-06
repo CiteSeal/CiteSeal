@@ -342,7 +342,7 @@ For checking the design rather than illustrating the manual: `SCREENS_FORMS=1` a
 `SCREENS_SCHEME=light` takes the light theme (dark is the default), `SCREENS_SIZE=640x480` takes another window
 size, and `SCREENS_MEASURE=controls.json` writes the height, corner radius and type size of every button and field
 on each screen, so controls of one kind can be checked to be drawn one way. Colors, corner sizes, control heights
-and shadows are named once at the top of `src/renderer/src/styles.css`; use those names rather than new values.
+and shadows are named once in `src/renderer/src/styles/base.css` (`styles.css` imports the area files in cascade order); use those names rather than new values.
 `docs/design/ux-consistency-audit.md` lists each repeated control (menus, filter bars, type-to-choose lists, confirm
 dialogs, status badges, banners), the one implementation to use for it, and the differences still open.
 

@@ -1,0 +1,396 @@
+/* tabs/chronology.css: The chronology: years, facts, side panel, review. */
+.chron-span {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+.chron-section {
+  display: flex;
+  flex-direction: column;
+}
+/* The year stays in sight while its facts scroll under it (the list's own padding is 20px). */
+.chron-year {
+  position: sticky;
+  top: -20px;
+  z-index: 2;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0;
+  padding: 16px 0 10px;
+  background: var(--bg);
+  font-family: var(--display);
+  font-size: 20px;
+  font-weight: 600;
+}
+.chron-year-count {
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 400;
+}
+.chron-section + .chron-section .chron-year {
+  padding-top: 24px;
+}
+.chron-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  /* Clip, not hidden: a hidden overflow would make the list its own scroller, and the year rows could not stick. */
+  overflow: clip;
+}
+.chron-row {
+  /* A long chronology: rows out of view are not laid out or painted until they scroll near. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 140px;
+  display: grid;
+  grid-template-columns: 9.5rem 24px minmax(0, 1fr);
+  grid-template-areas: 'when spine body';
+  column-gap: 14px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--line);
+}
+.chron-row:first-child,
+.chron-gap,
+.chron-gap + .chron-row,
+.chron-year-row + .chron-row {
+  border-top: none;
+}
+/*
+ * A year's heading: a row of the panel, kept at the top while its facts scroll under it. The line of time runs through
+ * it, and the year is a station on the line: an open ring, or the seal once every fact of the year is confirmed.
+ */
+.chron-year-row {
+  content-visibility: visible;
+  container-type: scroll-state;
+  position: sticky;
+  top: -20px;
+  z-index: 2;
+  align-items: center;
+  padding-top: 16px;
+  padding-bottom: 12px;
+  background: var(--panel);
+  box-shadow: 0 1px 0 var(--line);
+}
+.chron-year-row .chron-year-label {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  font-variant-numeric: lining-nums tabular-nums;
+  transform-origin: left center;
+  transition: scale 0.22s var(--ease-out);
+}
+.chron-year-row .chron-year-count {
+  color: var(--muted);
+  font-size: 13px;
+}
+.chron-year-row.is-sealed .chron-year-count {
+  color: var(--good);
+}
+.chron-year-row .fact-spine {
+  align-self: stretch;
+  margin: -16px 0 -12px;
+}
+.chron-year-row:first-child .fact-spine::before {
+  top: 50%;
+}
+.year-station {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  color: var(--good);
+}
+/* The open ring, drawn inside the station so it can give way to the seal without the station changing size. */
+.year-station::before {
+  content: '';
+  position: absolute;
+  inset: 4.5px;
+  border: 2px solid var(--edge);
+  border-radius: 50%;
+  background: var(--panel);
+}
+.year-station svg {
+  position: relative;
+}
+.chron-year-row.is-sealed .year-station {
+  background: var(--panel);
+}
+.chron-year-row.is-sealed .year-station::before {
+  opacity: 0;
+}
+/* The shadow a heading casts over the facts passing under it, shown only while it is stuck at the top. */
+.year-shade {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 8px 14px -10px rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s var(--ease-out);
+}
+@container scroll-state(stuck: top) {
+  .chron-year-label {
+    scale: 0.74;
+  }
+  .year-shade {
+    opacity: 1;
+  }
+}
+/* The last proposed fact of a year confirmed: the seal comes down on the year's station, and the year takes its ink. */
+.chron-year-row.sealing .year-station svg {
+  animation: seal-down 0.6s var(--ease-out) both;
+}
+/* The ring stays until the seal has come down over it, then gives way. */
+.chron-year-row.sealing .year-station::before {
+  animation: ring-out 0.45s var(--ease-out) 0.15s both;
+}
+@keyframes ring-out {
+  from {
+    opacity: 1;
+  }
+}
+.chron-year-row.sealing .chron-year-label,
+.chron-year-row.sealing .chron-year-count {
+  animation: year-sealed 1.4s var(--ease-out) 0.2s both;
+}
+@keyframes year-sealed {
+  from {
+    color: var(--good);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chron-year-row .chron-year-label {
+    transition: none;
+  }
+  .chron-year-row.sealing .year-station svg {
+    animation: fade-in 0.3s ease-out both;
+  }
+}
+.chron-row.editing {
+  display: block;
+  padding: 18px;
+}
+.fact-when {
+  grid-area: when;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding-top: 1px;
+}
+.fact-when .row,
+.fact-foot .row {
+  gap: 6px;
+}
+.fact-date {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+/* The line of time, drawn by each row so that it runs on unbroken from one fact to the next. */
+.fact-spine {
+  grid-area: spine;
+  position: relative;
+  margin: -12px 0;
+}
+.fact-spine::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid var(--edge);
+}
+.chron-row.spine-end .fact-spine::before {
+  bottom: calc(100% - 21px);
+}
+.fact-node,
+.fact-seal {
+  position: absolute;
+  left: 50%;
+  top: 21px;
+  translate: -50% -50%;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--panel);
+}
+.fact-node {
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--warn);
+}
+.fact-seal {
+  width: 20px;
+  height: 20px;
+  color: var(--good);
+}
+.fact.is-rejected .fact-node {
+  border-color: var(--edge);
+}
+.fact-body {
+  grid-area: body;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+.fact-statement {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.fact-tags {
+  gap: 6px;
+}
+.fact-tags button.chip {
+  height: auto;
+  min-height: 0;
+  padding: 1px 8px;
+  cursor: pointer;
+}
+.fact-tags button.chip:hover {
+  border-color: var(--edge);
+}
+.fact-tags button.chip[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+/* In the chronology a quotation supports the statement: tinted, unboxed, a size below it. */
+.chron-row .citation {
+  border: none;
+  padding: 6px 12px;
+  border-radius: var(--r-sm);
+}
+.chron-row .citation .quote {
+  font-size: 14px;
+}
+.chron-row .citation .cite-meta {
+  margin-top: 2px;
+}
+button.fact-more {
+  align-self: flex-start;
+  margin-top: -2px;
+  font-size: 12px;
+}
+.fact-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+/* What the assistant corrected or withdrew of its own proposal, and why: a line of its own under who recorded it. */
+.review-foot-assistant {
+  display: block;
+  margin-top: 2px;
+}
+.fact.is-rejected .fact-statement,
+.fact.is-rejected .fact-date,
+.fact.is-rejected .quote {
+  color: var(--muted);
+}
+.fact.is-rejected .citation {
+  background: var(--code);
+}
+/* A long stretch with nothing on record: the line breaks into dashes, with its length beside it. */
+.chron-gap {
+  padding-top: 18px;
+  padding-bottom: 18px;
+}
+.chron-gap .fact-spine {
+  margin: -18px 0;
+}
+.chron-gap .fact-when {
+  padding-top: 0;
+}
+.chron-gap .fact-spine::before {
+  border-left-style: dashed;
+}
+.chron-gap .fact-body {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-style: italic;
+}
+.fact.found {
+  background: var(--accent-soft);
+}
+.fact.just-sealed {
+  animation: sealed-wash 1.2s var(--ease-out) var(--seal-delay, 0ms) both;
+}
+.fact.just-sealed .fact-seal {
+  animation: seal-down 0.5s var(--ease-out) var(--seal-delay, 0ms) both;
+}
+@keyframes seal-down {
+  from {
+    opacity: 0;
+    scale: 1.6;
+  }
+}
+.fact.arrived {
+  animation: finding-in 0.42s var(--ease-out) both;
+}
+/* Just added or changed: the fact is washed in the accent where it now sits in time, then settles. */
+.fact.landed {
+  animation: fact-landed 1.6s var(--ease-out) 0.25s both;
+}
+@keyframes fact-landed {
+  from {
+    background: var(--accent-soft);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fact.just-sealed,
+  .fact.just-sealed .fact-seal,
+  .fact.landed {
+    animation: none;
+  }
+  .fact.arrived {
+    animation: fade-in 0.2s ease-out;
+  }
+}
+.chron-more {
+  padding: 8px 0 24px;
+  text-align: center;
+}
+.fact-dates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+}
+/* Beside a document the panel is narrow: the two dates go one above the other. */
+.side-form .fact-dates {
+  grid-template-columns: minmax(0, 1fr);
+}
+input.invalid,
+:is(input, textarea)[aria-invalid='true'] {
+  border-color: var(--bad);
+}
+/* A narrow window: the line of time stays at the left, and each fact's date and status sit above its text. */
+@media (max-width: 760px) {
+  .chron-row {
+    grid-template-columns: 24px minmax(0, 1fr);
+    grid-template-areas: 'spine when' 'spine body';
+    row-gap: 6px;
+    column-gap: 10px;
+  }
+  .fact-when {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+}
+/*
+ * Who's who. Each entry is a row of its section's panel: who they are by the documents on the left, and on the right
+ * the facts that name them, on a small line of time like the chronology's.
+ */

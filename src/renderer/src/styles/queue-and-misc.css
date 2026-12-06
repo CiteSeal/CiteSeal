@@ -1,0 +1,212 @@
+/* queue-and-misc.css: Queued messages, navigation, evidence, cells, pickers, members, tags, chips. */
+.queued {
+  max-width: 820px;
+  width: 100%;
+  margin: 0 auto 6px;
+  box-sizing: border-box;
+  border: 1px dashed var(--line);
+  border-radius: var(--r-lg);
+  padding: 8px 10px 6px;
+  font-size: 13px;
+}
+.queued-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+.queued ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.queued li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+  animation: queued-in 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.queued-n {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.queued-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.queued .icon-btn {
+  flex: none;
+}
+@keyframes queued-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .queued li {
+    animation: none;
+  }
+}
+
+.nav-sub-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.evidence-table td {
+  vertical-align: top;
+}
+/* A category field offers the project's categories as you type; its arrow only took room from the word. */
+input.cell::-webkit-calendar-picker-indicator {
+  display: none !important;
+}
+.files-table td:nth-child(2) {
+  min-width: 150px;
+}
+.files-table td.file-size {
+  /* The category and date are fields, whose text sits a few pixels below the top of their cell; plain text starts at the cell's top, so the size is let down to the line the others read on. */
+  padding-top: 10px;
+  white-space: nowrap;
+  /* Kept on one line, so in a column made too narrow for it, it is cut short inside its cell. */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Explanations that are neither good news nor a warning. Green stays for what is confirmed or private. */
+.banner.info {
+  border-color: var(--quote-line);
+  background: var(--quote);
+}
+/* A choice among a few short options is as wide as its longest one, not the whole form. */
+:is(select, .picker).fit {
+  width: auto;
+  max-width: 100%;
+  min-width: 160px;
+  align-self: flex-start;
+}
+.derived-link {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+/* A member's name and email stay on one line; their buttons move under it when there is no room beside it. */
+.member-row {
+  gap: 8px 12px;
+  align-items: center;
+}
+.member-who {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+/* Tags on a file: chips, then a field shaped like one more, a little apart so it reads as the next one to add. */
+.tag-cell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 190px;
+}
+.tag-cell .chip {
+  white-space: nowrap;
+  transition: border-color 160ms ease-out;
+}
+.tag-cell .chip-x {
+  border-radius: var(--r-pill);
+  transition:
+    color 120ms ease-out,
+    background-color 120ms ease-out;
+}
+.tag-cell .chip-x:hover {
+  color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 12%, transparent);
+}
+.tag-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 4px;
+  height: 24px;
+  padding: 0 9px 0 8px;
+  border: 1px dashed var(--line);
+  border-radius: var(--r-pill);
+  color: var(--muted);
+  cursor: text;
+  transition:
+    border-color 120ms ease-out,
+    color 120ms ease-out;
+}
+.tag-add:hover,
+.tag-add:focus-within {
+  border-style: solid;
+  border-color: var(--accent);
+  color: var(--text);
+}
+.tag-add input {
+  width: 26px;
+  border: none;
+  background: none;
+  padding: 0;
+  font-size: 12px;
+  box-shadow: none;
+  outline: none;
+  transition: width 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.tag-add input:focus {
+  width: 110px;
+}
+.tag-add input::-webkit-calendar-picker-indicator {
+  display: none !important;
+}
+.tag-add input::placeholder {
+  color: var(--muted);
+}
+/* Pressed on: the tag lands like a stamp, its edge inked in the accent, then settles. */
+.chip.stamped {
+  animation: tag-stamp 520ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes tag-stamp {
+  0% {
+    transform: scale(1.14);
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+  55% {
+    transform: scale(0.97);
+    border-color: var(--accent);
+  }
+  100% {
+    transform: none;
+    box-shadow: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chip.stamped {
+    animation: none;
+    border-color: var(--accent);
+  }
+}
+
+/* Cross-checks: when it was checked, then what was found as piles to jump to, strongest first. */

@@ -1,0 +1,188 @@
+/* access-and-sources.css: Access marks, tiers, policy, the files table, source and derived rows, computer and typing indicators. */
+.access-mark {
+  position: relative;
+  display: inline-flex;
+  vertical-align: -2px;
+  cursor: help;
+  flex: none;
+  border-radius: 3px;
+}
+.access-mark:focus {
+  outline: none;
+}
+.access-mark:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+/* From the keyboard there is no hover to bring up the title, so the same words show while it has focus. */
+.access-mark:focus-visible::after {
+  content: attr(data-tip);
+  position: absolute;
+  z-index: 40;
+  bottom: calc(100% + 8px);
+  left: -12px;
+  width: 300px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--bg);
+  box-shadow: var(--shadow-pop);
+  font:
+    normal 400 13px/1.45 system-ui,
+    sans-serif;
+  color: var(--text);
+  white-space: normal;
+}
+.access-mark.private circle {
+  fill: var(--good);
+}
+.access-mark .shape {
+  fill: var(--warn);
+  stroke: var(--warn);
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+.access-mark .bang {
+  stroke: var(--bg);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  fill: none;
+}
+.badge.access-private {
+  color: var(--good);
+  border-color: var(--good-line);
+  background: var(--good-soft);
+}
+.badge.access-public,
+.badge.access-unknown {
+  color: var(--warn);
+  border-color: var(--warn-line);
+  background: var(--warn-soft);
+}
+.badge.zdr-default,
+.badge.zdr-setting {
+  color: var(--good);
+  border-color: var(--good-line);
+  background: var(--good-soft);
+}
+.badge.zdr-agreement {
+  color: var(--muted);
+}
+.badge.screens {
+  color: var(--warn);
+  border-color: var(--warn-line);
+  background: var(--warn-soft);
+}
+.flag {
+  flex: none;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px var(--line);
+  vertical-align: -1px;
+}
+.tier-head {
+  font-size: 13px;
+  line-height: 1.45;
+  margin-top: 6px;
+}
+.policy-box .row {
+  align-items: baseline;
+}
+.policy-box {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.policy-box a {
+  color: var(--accent);
+  margin-right: 14px;
+}
+
+/* Above copies whose original is not in the folder listing, so they do not read as the row above's. */
+.files-table tr.group-row td {
+  padding-top: 18px;
+  font-weight: 600;
+}
+
+td.derived {
+  padding-left: 26px;
+}
+.files-table tr.derived-row td {
+  border-top: 1px dashed var(--line);
+}
+/* A copy the app made can be deleted from its row: the can shows on the row's hover, or when reached by keyboard. */
+.files-table .row-delete {
+  margin-left: 4px;
+  vertical-align: middle;
+  opacity: 0;
+  transition: opacity 120ms ease-out;
+}
+.files-table tr:hover .row-delete,
+.files-table .row-delete:focus-visible {
+  opacity: 1;
+}
+.files-table .row-delete:hover {
+  color: var(--bad);
+}
+@media (hover: none) {
+  .files-table .row-delete {
+    opacity: 1;
+  }
+}
+.files-table tr.unlabelled .cell::placeholder {
+  opacity: 0.5;
+}
+/* Under a source: the files the app made from it. Takes the full width of the card, below its heading row. */
+.source-derived {
+  flex: 0 0 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.source-derived h3 {
+  margin: 0;
+  font-size: 13px;
+}
+.item-heading {
+  margin: 0;
+  font-size: inherit;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+/* Inside a folder's box the table is part of it, not a second box. */
+.source-derived table {
+  border: none;
+  border-radius: 0;
+  background: none;
+}
+.source-derived .table-scroll thead th {
+  background: var(--panel);
+}
+.source-derived p {
+  margin: 0;
+  max-width: none;
+}
+
+.code-big {
+  font-size: 22px;
+  letter-spacing: 1px;
+  margin: 4px 0 6px;
+}
+label.computer {
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  cursor: pointer;
+}
+
+.typing {
+  padding: 4px 24px 8px;
+  font-size: 13px;
+  color: var(--muted);
+  font-style: italic;
+}

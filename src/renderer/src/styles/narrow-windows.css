@@ -1,0 +1,399 @@
+/* narrow-windows.css: Narrow windows (sidebar over the page, tab row scrolling), then the chat session list, findings and tab details that follow. */
+/* ---------- Narrow windows ---------- */
+/* More tabs than fit are reached by scrolling the row, never by squeezing the words. */
+.sidebar-scrim {
+  display: none;
+}
+/* The same width is in App.tsx: below it the sidebar opens over the page instead of taking a column from it. */
+@media (max-width: 900px) {
+  .app,
+  .app.sidebar-hidden {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: 250px;
+    z-index: 9;
+    box-shadow: var(--shadow-modal);
+    animation: sidebar-in 0.24s var(--ease-out);
+  }
+  .app.sidebar-hidden .sidebar {
+    display: none;
+  }
+  .sidebar-scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 8;
+    background: rgba(0, 0, 0, 0.3);
+    animation: fade-in 0.16s ease-out;
+  }
+  .assurances {
+    grid-template-columns: 1fr;
+  }
+  .choices.three {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@keyframes sidebar-in {
+  from {
+    transform: translateX(-16px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebar,
+  .sidebar-scrim {
+    animation: none;
+  }
+}
+@media (max-width: 760px) {
+  /* Sessions: the list becomes a row of titles above the conversation. */
+  .review {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .chat-list {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    overflow: auto hidden;
+    padding: 8px var(--gutter);
+    border-right: none;
+    border-bottom: 1px solid var(--line);
+  }
+  .chat-list .new-review {
+    width: auto;
+    margin: 0;
+    flex: none;
+  }
+  .chat-list .nav-item {
+    flex: none;
+    width: auto;
+    max-width: 220px;
+  }
+  .chat-list .nav-sub {
+    display: none;
+  }
+  .chat-head {
+    padding-block: 8px;
+  }
+  .files-bar {
+    flex-wrap: wrap;
+  }
+  /* A document: its details open over the page rather than beside it. */
+  .viewer-title {
+    flex-basis: calc(100% - 56px);
+  }
+  .viewer-body {
+    grid-template-columns: minmax(0, 1fr);
+    position: relative;
+  }
+  .viewer-side {
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: min(340px, 88%);
+    z-index: 4;
+    background: var(--bg);
+    box-shadow: var(--shadow-modal);
+  }
+  .grid2,
+  .choices,
+  .choices.three,
+  .project-facts,
+  .finding-form .quote-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .timeline section,
+  .timeline li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .team-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .team-state {
+    display: none;
+  }
+}
+
+/* Session list: the switch that shows archived sessions, and renaming the open one in its heading. */
+.chat-list .archived-toggle {
+  align-self: flex-start;
+  margin: 4px 0;
+}
+.chat-head .chat-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chat-head > .badge,
+.chat-head > .muted {
+  flex-shrink: 0;
+}
+.chat-actions {
+  flex-shrink: 0;
+}
+/* A button that says what its menu holds, with a mark that it opens. */
+.menu-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.chat-rename {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.chat-rename input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--control-sm);
+  height: var(--control-sm);
+  padding: 2px 8px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: var(--r-sm);
+}
+
+/* Archiving files a session away: its row folds shut and drifts toward Show archived, whose count ticks over.
+   Renaming or bringing one back washes the name in ink that dries, like a fresh label. */
+.chat-list .nav-item.filing {
+  animation: session-filed 0.28s var(--ease-out) forwards;
+  pointer-events: none;
+  overflow: hidden;
+}
+@keyframes session-filed {
+  to {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.98);
+    max-height: 0;
+    padding-block: 0;
+    margin-block: 0;
+  }
+}
+.chat-list .nav-item.filing {
+  max-height: 120px;
+}
+.archived-toggle.ticked {
+  animation: count-tick 0.42s var(--ease-out);
+}
+@keyframes count-tick {
+  30% {
+    border-color: var(--accent);
+    color: var(--text);
+    transform: translateY(1px);
+  }
+}
+.chat-list .nav-item.inked,
+.chat-head strong.inked {
+  animation: session-inked 1.1s var(--ease-out);
+}
+@keyframes session-inked {
+  from {
+    background: var(--accent-soft);
+    box-shadow: 0 0 0 4px var(--accent-soft);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-list .nav-item.filing,
+  .archived-toggle.ticked,
+  .chat-list .nav-item.inked,
+  .chat-head strong.inked {
+    animation: none;
+  }
+}
+
+/* Findings: where the review stands. Once nothing waits, the list is sealed; the seal comes down only as the last decision is made. */
+.findings-head {
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+.findings-ledger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.findings-ledger.done {
+  --seal-cut: var(--bg);
+  color: var(--good);
+  font-weight: 600;
+}
+.findings-ledger.done .muted {
+  font-weight: 400;
+}
+.findings-ledger.fresh {
+  animation: ledger-settle 0.6s var(--ease-out) 0.25s both;
+}
+@keyframes ledger-settle {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+    filter: blur(2px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .findings-ledger.fresh {
+    animation: none;
+  }
+}
+
+/* Every fold opens on the same chevron as Thinking, never the browser's own triangle. */
+.more > summary,
+.audit-json-toggle > summary,
+.check-shared > summary,
+.xc-unread > summary,
+details.muted > summary {
+  list-style: none;
+}
+.more > summary::-webkit-details-marker,
+.audit-json-toggle > summary::-webkit-details-marker,
+.check-shared > summary::-webkit-details-marker,
+.xc-unread > summary::-webkit-details-marker,
+details.muted > summary::-webkit-details-marker {
+  display: none;
+}
+.more > summary::before,
+.audit-json-toggle > summary::before,
+.check-shared > summary::before,
+.xc-unread > summary::before,
+details.muted > summary::before {
+  content: '';
+  display: inline-block;
+  vertical-align: 0.18em;
+  width: 5px;
+  height: 5px;
+  margin: 0 8px 0 1px;
+  border-right: 1.5px solid;
+  border-bottom: 1.5px solid;
+  opacity: 0.7;
+  transform: rotate(-45deg);
+  transition: transform 0.15s var(--ease-out);
+}
+.more[open] > summary::before,
+.audit-json-toggle[open] > summary::before,
+.check-shared[open] > summary::before,
+.xc-unread[open] > summary::before,
+details.muted[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+/* A different tab settles into place instead of appearing at once; the underline above already slides to it. */
+.tab-body > * {
+  animation: tab-settle 0.2s var(--ease-out);
+}
+/* A tab that opens on a wait keeps the wait's own short delay, so a quick load still shows nothing. */
+.tab-body > .loading {
+  animation: loading-in 0.2s ease 0.15s backwards;
+}
+@keyframes tab-settle {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+/* A dialog rises out of the dimmed window it belongs to. */
+.modal {
+  animation: modal-rise 0.26s var(--ease-out);
+}
+@keyframes modal-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+}
+/* What a fold holds unfolds from under its line. */
+details[open] > :not(summary) {
+  animation: fold-open 0.2s var(--ease-out);
+}
+@keyframes fold-open {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+/* Choosing a highlight color draws the marks again, left to right, the way a highlighter goes across a line. So is
+   the passage on the tab before anything is marked: once as it opens, and again for each color tried on it. */
+.hl-specimen mark.hl-ink,
+.hl-row.fresh mark.hl-ink,
+.hl-list.refiltered mark.hl-ink {
+  background-image: linear-gradient(var(--hl-fill, var(--hl)), var(--hl-fill, var(--hl)));
+  background-color: transparent;
+  background-repeat: no-repeat;
+  animation: hl-stroke 0.5s var(--ease-out) both;
+}
+@media (prefers-color-scheme: dark) {
+  .hl-specimen mark.hl-ink,
+  .hl-row.fresh mark.hl-ink,
+  .hl-list.refiltered mark.hl-ink {
+    --hl-fill: color-mix(in srgb, var(--hl) 24%, transparent);
+  }
+}
+/* A highlight made since the tab was last open: its row is washed in the accent as its ink goes down, then settles. */
+.hl-row.fresh mark.hl-ink {
+  animation-duration: 0.7s;
+  animation-delay: 0.25s;
+}
+.hl-row.fresh {
+  animation: hl-arrive 1.6s var(--ease-out) both;
+}
+@keyframes hl-arrive {
+  from {
+    background: var(--accent-soft);
+  }
+}
+.hl-specimen mark.hl-ink {
+  animation-duration: 0.7s;
+  animation-delay: 0.2s;
+}
+@keyframes hl-stroke {
+  from {
+    background-size: 0% 100%;
+  }
+  to {
+    background-size: 100% 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tab-body > *,
+  .modal,
+  details[open] > :not(summary) {
+    animation: fade-in 0.16s ease-out;
+  }
+  .hl-specimen mark.hl-ink,
+  .hl-row.fresh mark.hl-ink,
+  .hl-list.refiltered mark.hl-ink {
+    animation: none;
+    background-size: 100% 100%;
+  }
+  .hl-row.fresh {
+    animation: none;
+  }
+}
+
+/* A run of steps reads as one list: consecutive steps share their rules and corners, and what the assistant
+   says after them stands a little apart. */
+.tool + .tool {
+  margin-top: -7px;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+.tool:has(+ .tool) {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.tool + :not(.tool) {
+  margin-top: 6px;
+}
+/* A settings section starts a clear step below its tabs, not against their rule. */
+.modal-body > .tabs {
+  margin-bottom: 6px;
+}
+
+/* Settings › This computer: each look is a small window drawn in that theme's own colors, whatever the app shows now. */

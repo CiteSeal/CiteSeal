@@ -1,0 +1,103 @@
+/* layout-utilities.css: Scrolling tables with sticky heads, small utility classes (row, stack, pad, grid), error and boot screens. */
+.table-scroll {
+  overflow-x: auto;
+  flex: none;
+}
+/* In a scrolling tab the tab itself scrolls a wide table sideways, so the header row can stay at the top while the
+   rows scroll under it. (A header sticks to the nearest box that scrolls; inside a box that only scrolls sideways
+   it would never stick.) */
+.scroll:has(.table-scroll) {
+  overflow-x: auto;
+}
+/* The box is as wide as its table when the table is wider than the tab, so the tab's padding comes after the table
+   at the end of the sideways scroll, as it does when the table fits. */
+.scroll .table-scroll {
+  overflow-x: visible;
+  width: fit-content;
+  min-width: 100%;
+}
+.table-scroll thead {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  container-type: scroll-state;
+}
+/* A sticky header stops at the scroller's padding; in a padded tab it goes up into it, flush with the top. */
+.scroll.pad-lg .table-scroll thead {
+  top: -20px;
+}
+/* The table's own line under the header stays put while the header moves, so the header draws its own. */
+.table-scroll thead th {
+  background: var(--head);
+  box-shadow: inset 0 -1px 0 var(--line);
+}
+/* While stuck, a band above it covers the seam pixel rounding can leave at the top, through which rows would show.
+   Only then: at rest it would hide the table's top border. */
+@container scroll-state(stuck: top) {
+  .table-scroll thead th {
+    box-shadow:
+      inset 0 -1px 0 var(--line),
+      0 -2px 0 var(--panel);
+  }
+}
+.small {
+  font-size: 12px;
+}
+.mono {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 12px;
+}
+.nowrap {
+  white-space: nowrap;
+}
+.pad {
+  padding: 12px;
+}
+.pad-lg {
+  padding: 20px 24px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.row > .grow {
+  flex: 1;
+}
+button.danger-text {
+  color: var(--bad);
+}
+.row.between {
+  justify-content: space-between;
+}
+/* An intro beside its button fills the row; the reading-width limit is for text standing alone. */
+.row.between > p.muted {
+  flex: 1;
+  min-width: 0;
+}
+.row.end {
+  justify-content: flex-end;
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.grid2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.scroll {
+  overflow-y: auto;
+  height: 100%;
+}
+.error {
+  color: var(--bad);
+}
+.boot {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: var(--muted);
+}

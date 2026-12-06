@@ -1,0 +1,343 @@
+/* states-and-findings.css: Empty and loading states, the seal mark, cards and badges, banners, findings, facts, citations, review. */
+.empty {
+  margin: 0 auto;
+  max-width: 440px;
+  text-align: center;
+  padding: 12vh 24px 40px;
+  color: var(--muted);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  /* The whole of the area it stands in, with the mark in its middle; at least a good part of the window where the
+     area has no height of its own. */
+  min-height: max(40vh, 100%);
+  padding: 24px;
+  color: var(--muted);
+  /* Shown unless its own fade says otherwise: a rule that gives it another animation (a tab settling in) must not
+     leave it unseen for as long as the wait lasts. */
+  animation: loading-in 0.2s ease 0.15s backwards;
+}
+.loading-detail {
+  font-variant-numeric: tabular-nums;
+}
+.loading.compact {
+  flex-direction: row;
+  min-height: 0;
+  padding: 14px 16px;
+  gap: 9px;
+  justify-content: flex-start;
+  font-size: 13px;
+}
+@keyframes loading-in {
+  from {
+    opacity: 0;
+  }
+}
+/* The seal's outline is inked in from one point, filled for a beat, then lifted, and again. */
+.seal-trace {
+  flex: none;
+  overflow: visible;
+}
+.seal-trace path {
+  fill: none;
+  stroke-width: 3.2;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.loading.compact .seal-trace path {
+  stroke-width: 1.8;
+}
+.seal-trace-base {
+  stroke: var(--accent-soft);
+}
+.seal-trace-ink {
+  stroke: var(--accent);
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  fill: var(--accent);
+  fill-opacity: 0;
+  animation: seal-ink 1.8s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+@keyframes seal-ink {
+  0% {
+    stroke-dashoffset: 100;
+    fill-opacity: 0;
+    opacity: 1;
+  }
+  62% {
+    stroke-dashoffset: 0;
+    fill-opacity: 0;
+  }
+  74% {
+    stroke-dashoffset: 0;
+    fill-opacity: 0.22;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    fill-opacity: 0;
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .seal-trace-ink {
+    animation: none;
+    stroke-dashoffset: 0;
+    opacity: 0.6;
+  }
+}
+/* What is not here yet is held in the seal's own outline, set down once as the screen opens. */
+.empty-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  color: var(--accent);
+  margin-bottom: 14px;
+  animation: seal-set 0.5s var(--ease-out) both;
+}
+.empty-seal {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: var(--accent-soft);
+}
+.empty-icon .icon {
+  position: relative;
+}
+@keyframes seal-set {
+  from {
+    transform: scale(1.14) rotate(-9deg);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .empty-icon {
+    animation: none;
+  }
+}
+.empty h2 {
+  color: var(--text);
+  font-size: 16px;
+  margin-bottom: 8px;
+}
+.empty button {
+  margin-top: 16px;
+}
+
+.card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  box-shadow: var(--shadow);
+}
+.badge {
+  /* One height whether or not it carries a seal, so badges side by side line up. */
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  line-height: 1;
+  white-space: nowrap;
+  vertical-align: middle;
+  font-size: 11px;
+  padding: 0 8px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  text-transform: lowercase;
+}
+.badge.bad,
+.badge.sev-high,
+.badge.status-rejected {
+  color: var(--bad);
+  border-color: var(--bad-line);
+  background: var(--bad-soft);
+}
+.badge.warn,
+.badge.sev-medium,
+.badge.status-proposed {
+  color: var(--warn);
+  border-color: var(--warn-line);
+  background: var(--warn-soft);
+}
+/* A status says where a finding, fact or person stands; good, warn and bad are the same colors for anything else. */
+.badge.good,
+.badge.status-confirmed {
+  color: var(--good);
+  border-color: var(--good-line);
+  background: var(--good-soft);
+  --seal-cut: var(--good-soft);
+}
+.banner {
+  border: 1px solid var(--warn-line);
+  border-radius: var(--r-md);
+  padding: 9px 12px;
+  background: var(--warn-soft);
+}
+.banner.good {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text);
+  border-color: var(--good-line);
+  background: var(--good-soft);
+  --seal-cut: var(--good-soft);
+}
+.banner.good .seal-check {
+  color: var(--good);
+  flex: none;
+}
+.banner.bad {
+  border-color: var(--bad-line);
+  background: var(--bad-soft);
+}
+
+.finding {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.badge.kind-note {
+  color: var(--muted);
+}
+.finding-form .quote-row,
+.fact-form .quote-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 10px 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.finding-form .quote-row > :nth-child(3),
+.finding-form .quote-row > button,
+.fact-form .quote-row > :nth-child(3),
+.fact-form .quote-row > button {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+.finding-form .quote-row > :nth-child(3),
+.fact-form .quote-row > :nth-child(3) {
+  justify-self: stretch;
+}
+.citation {
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--quote-line);
+  background: var(--quote);
+  border-radius: var(--r-md);
+}
+.citation .quote {
+  font-family: var(--display);
+  font-size: 15px;
+  line-height: 1.45;
+}
+/* A decision shows on the whole finding: a confirmed one is edged in green, a rejected one steps back. */
+.finding.is-confirmed {
+  border-color: var(--good-line);
+}
+.finding.is-rejected > .row:first-child h2,
+.finding.is-rejected > p,
+.finding.is-rejected .quote {
+  color: var(--muted);
+}
+.finding.is-rejected .citation {
+  background: var(--code);
+  border-color: var(--line);
+  --quote: var(--code);
+}
+/* Confirming: green ink washes over the finding as the seal comes down, then dries. */
+.finding.just-sealed {
+  animation: sealed-wash 1.2s var(--ease-out);
+}
+/* Rejecting greys a finding out over a moment, so it is seen to change rather than swapped. */
+.finding,
+.finding > .row:first-child h2,
+.finding > p,
+.finding .quote,
+.finding .citation {
+  transition:
+    color 0.35s ease-out,
+    background-color 0.35s ease-out,
+    border-color 0.35s ease-out;
+}
+.finding.arrived {
+  animation: finding-in 0.42s var(--ease-out) both;
+}
+@keyframes finding-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+    background: var(--accent-soft);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .finding.arrived {
+    animation: fade-in 0.2s ease-out;
+  }
+}
+@keyframes sealed-wash {
+  from {
+    background: var(--good-soft);
+    border-color: var(--good);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .finding.just-sealed {
+    animation: none;
+  }
+}
+.cite-meta {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+th,
+td {
+  text-align: left;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+th {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  font-weight: 600;
+  background: var(--head);
+  position: relative;
+}
+tr:last-child td {
+  border-bottom: none;
+}
+td.detail {
+  word-break: break-all;
+  color: var(--muted);
+}
+tr.bad-row td {
+  background: color-mix(in srgb, var(--bad) 12%, transparent);
+}
+
+.review {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  height: 100%;
+}

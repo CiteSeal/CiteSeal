@@ -1,0 +1,56 @@
+/* second-check.css: A second check of a finding by another model. */
+/* ---------- Second check: a model's reading of whether a finding's quotations support it ---------- */
+.second-check {
+  margin-top: 4px;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  border: 1px dashed var(--line);
+  background: var(--bg);
+}
+.sc-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.sc-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+.sc-verdict {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 10px;
+  border-radius: var(--r-pill);
+  background: var(--side);
+}
+.sc-verdict.sc-supports {
+  background: var(--good-soft);
+  color: var(--good);
+}
+.sc-verdict.sc-partly {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.sc-verdict.sc-does-not-support,
+.sc-verdict.sc-contradicts {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+.sc-text {
+  margin: 8px 0 0;
+}
+.sc-against {
+  font-weight: 600;
+}
+.sc-stale {
+  margin: 8px 0 0;
+  color: var(--warn);
+}
+.second-check > p:last-child {
+  margin: 10px 0 0;
+}
+
+/* ---------- People: who's who, or who wrote to whom ---------- */

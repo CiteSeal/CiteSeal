@@ -1,0 +1,126 @@
+/* notices.css: Toasts that confirm or warn. */
+/* ---- Notices: a confirmation lands with the seal and lets itself go; a problem stays until it is read ---- */
+.toast {
+  --tone: var(--bad);
+  position: fixed;
+  top: 18px;
+  right: 18px;
+  z-index: 20;
+  width: min(460px, calc(100vw - 36px));
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 4px 12px;
+  align-items: start;
+  padding: 12px 10px 12px 14px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--tone) 5%, var(--panel));
+  border: 1px solid color-mix(in srgb, var(--tone) 38%, var(--line));
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-pop);
+  animation: toast-in 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.toast.info {
+  --tone: var(--good);
+  --seal-cut: color-mix(in srgb, var(--good) 5%, var(--panel));
+}
+.toast-mark {
+  color: var(--tone);
+  display: grid;
+  place-items: center;
+  height: 22px;
+}
+.toast-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  padding-top: 2px;
+}
+.toast-text {
+  color: var(--text);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.toast-again {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--tone) 80%, var(--text));
+  animation: toast-again 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.toast-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  font-size: 13px;
+  color: color-mix(in srgb, var(--tone) 75%, var(--text));
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--tone) 30%, var(--line));
+  border-radius: var(--r-sm);
+}
+.toast-copy:hover {
+  background: color-mix(in srgb, var(--tone) 9%, transparent);
+}
+.toast-close {
+  margin-top: -1px;
+}
+/* The end of a notice: Undo, where there is something to put back, then the ×. */
+.toast-end {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+/* How long a confirmation has left, drawn along the bottom edge; it waits while the pointer or focus is on it. */
+.toast-time {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  transform-origin: left;
+  background: color-mix(in srgb, var(--tone) 55%, transparent);
+  animation: toast-time linear forwards;
+}
+.toast.held .toast-time {
+  animation-play-state: paused;
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.98);
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+@keyframes toast-time {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+@keyframes toast-again {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast,
+  .toast-again {
+    animation: none;
+  }
+  .toast-time {
+    display: none;
+  }
+}

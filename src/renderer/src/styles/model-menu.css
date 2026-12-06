@@ -1,0 +1,155 @@
+/* model-menu.css: The model menu in the message box. */
+/* ---------- Model menu in the message box ---------- */
+.model-menu-wrap {
+  position: relative;
+  min-width: 0;
+}
+.composer-refused {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 0 6px 7px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--warn);
+}
+.composer-refused > svg {
+  flex: none;
+  align-self: center;
+}
+.mm-sep {
+  height: 1px;
+  background: var(--line);
+  margin: 4px 0;
+}
+.mm-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 12px;
+  color: var(--muted);
+}
+.mm-search input {
+  border: none;
+  background: none;
+  box-shadow: none;
+  padding: 4px 0;
+  font-size: 13px;
+  min-width: 0;
+  flex: 1;
+}
+.mm-search input:focus {
+  outline: none;
+  box-shadow: none;
+}
+.mm-vision {
+  font-size: 10px;
+  padding: 0 5px;
+}
+.mm-check {
+  margin-left: auto;
+  display: grid;
+  color: var(--accent);
+  flex: none;
+}
+.mm-empty {
+  padding: 5px 12px;
+  color: var(--muted);
+}
+.mm-think {
+  padding: 6px 12px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.mm-think-head {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+}
+.mm-think-head strong {
+  font-weight: 550;
+  color: var(--text);
+}
+.mm-think input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 18px;
+  border-radius: var(--r-pill);
+  padding: 0;
+  border: 1px solid var(--line);
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--accent) 40%, transparent), var(--accent)) 0 0 / var(--fill, 0px)
+      100% no-repeat,
+    var(--hover);
+  cursor: pointer;
+  box-shadow: none;
+}
+.mm-think input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+.mm-ticks {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 11px;
+  margin-top: -2px;
+}
+.mm-think input[type='range']:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------- Back to the latest message ---------- */
+.transcript-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.to-latest {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  min-width: 32px;
+  padding: 0 9px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: var(--shadow-pop);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  z-index: 5;
+}
+.to-latest svg {
+  transform: rotate(90deg);
+}
+.to-latest:hover {
+  background: var(--hover);
+}
+.to-latest.unseen {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: transparent;
+  padding: 0 12px 0 10px;
+  font-weight: 550;
+}
+.to-latest.unseen:hover {
+  background: color-mix(in srgb, var(--accent) 88%, #000);
+}
+
+/* ---------- Speech transcription: where it is, in the dialog and the sidebar ---------- */

@@ -1,0 +1,323 @@
+/* tabs/chronology-leads.css: Chronology leads, split view, page, unread. */
+/* ---------- Chronology: leads the app finds ---------- */
+.chron-leads {
+  display: grid;
+  gap: 8px;
+}
+.lead-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: var(--r-pill);
+  padding: 4px 14px;
+  font-size: 13px;
+}
+.lead-toggle.open {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.lead-panel {
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--panel);
+}
+.lead-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.lead-item {
+  display: grid;
+  gap: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.lead-item:first-child {
+  border-top: none;
+  padding-top: 0;
+}
+.lead-kind {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--warn);
+}
+.lead-kind strong {
+  color: var(--text);
+}
+.lead-kind .muted {
+  font-weight: 400;
+}
+.lead-fact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+.lead-when {
+  min-width: 15ch;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.lead-statement {
+  flex: 1;
+  min-width: 20ch;
+}
+.helper-steps li.under-way {
+  color: var(--text);
+  font-weight: 500;
+}
+.helper-steps .helper-step-flag {
+  margin-left: 10px;
+}
+/* Steps the helper has decided on and not started: there, but quieter than what is done and what is under way. */
+.helper-steps li.to-do {
+  color: var(--muted);
+}
+
+/* The review of a file that holds several documents: one card a part, in page order. */
+.split-parts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.split-part {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  /* Brought into view under the sticky count. */
+  scroll-margin-top: 44px;
+}
+.split-part.left-out {
+  background: var(--panel);
+}
+.split-part.left-out > .muted,
+.split-part.left-out > .split-words,
+.split-part.left-out > .split-reasons {
+  opacity: 0.85;
+}
+.split-part.done {
+  border-color: var(--good-line);
+  background: var(--good-soft);
+}
+.split-reasons {
+  margin: 0;
+  padding-left: 18px;
+}
+.split-words {
+  overflow-wrap: anywhere;
+  /* A long first line is cut at two lines; its whole is the tooltip. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+/* The picture of a part's first page beside what is known of it, so a title can be checked against the page itself. */
+.split-body {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.split-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.split-thumb {
+  flex: none;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--panel);
+  cursor: zoom-in;
+  line-height: 0;
+  overflow: hidden;
+}
+.split-thumb[aria-expanded='true'] {
+  cursor: zoom-out;
+  border-color: var(--accent);
+}
+.split-part.left-out .split-thumb {
+  opacity: 0.7;
+}
+.split-enlarged {
+  margin-top: 10px;
+  line-height: 0;
+}
+.split-enlarged .page-picture {
+  max-width: 100%;
+}
+/* A page's picture is white paper whatever the theme, so it is as it is on the page: the stamp is read on it as printed. */
+.page-picture {
+  display: block;
+  position: relative;
+  background: #fff;
+  box-sizing: border-box;
+}
+.page-picture canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.page-picture.drawn canvas {
+  opacity: 1;
+}
+.page-picture > span {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  text-align: center;
+  line-height: 1.3;
+  color: #555;
+}
+/* The count and the button stay in view over the cards, so what will happen is never a scroll away. */
+.split-summary {
+  position: sticky;
+  top: -8px;
+  z-index: 1;
+  margin: 0 -20px;
+  padding: 8px 20px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+.split-foot {
+  position: sticky;
+  bottom: -20px;
+  z-index: 1;
+  margin: 0 -20px -20px;
+  padding: 12px 20px;
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+}
+.split-ask input {
+  width: 6ch;
+}
+/* What a model read off a page picture, as a suggestion under a title, and the bar that asks for it. */
+.split-read {
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--accent-soft);
+}
+.split-read-bar {
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+}
+
+/* Pages a model's provider refused in this project, at the head of the Chronology and Findings. */
+.unread {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.unread.has-gaps {
+  background: var(--warn-soft);
+  border-color: var(--warn-line);
+}
+.unread-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+}
+/* At the end of the note's first line, without making it taller. */
+.unread-dismiss {
+  margin-left: auto;
+  align-self: center;
+  margin-block: -6px;
+}
+.unread-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.unread-flag {
+  color: var(--warn);
+}
+.unread-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+}
+/* The model to read refused passages with: wide enough to read a provider and its model, beside its button. */
+.unread-model {
+  flex: 0 1 340px;
+  min-width: 220px;
+}
+.unread-backup {
+  flex-basis: 100%;
+}
+
+/* The session's message box sits at the foot of the window: what @ offers opens above it. */
+.composer-mention .mention-list {
+  top: auto;
+  bottom: calc(100% + 6px);
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+/* Short of room, the page count ("of 1116") and then the zoom figure ("100%") are left out: the page box says the
+   count when pointed at, and − and + still zoom. In a pane by its bar's width, on the document screen by its header's. */
+.sbs-bar.tight .page-of,
+.sbs-bar.tighter .zoom-figure {
+  display: none;
+}
+.viewer-head {
+  container-type: inline-size;
+}
+@container (max-width: 760px) {
+  .viewer-head .page-of {
+    display: none;
+  }
+}
+@container (max-width: 680px) {
+  .viewer-head .zoom-figure {
+    display: none;
+  }
+}
+
+/* A project's settings: wide enough for its audit log; each section scrolls with the window, under the tabs. */
+.modal.project-settings-modal {
+  width: min(1180px, 94vw);
+}
+.project-settings-modal .modal-body > .scroll.pad-lg {
+  overflow: visible;
+  padding: 12px 0 0;
+}
+
+/* Buttons at the foot of a window, under its body, which scrolls above them. */
+.modal > .modal-foot {
+  flex: none;
+  padding: 12px 20px;
+  border-top: 1px solid var(--line);
+}
+/* In a project's settings the section tabs stay at the top; a table's header sticks just under them. */
+.project-settings-modal .scroll.pad-lg .table-scroll thead {
+  top: 46px;
+}
