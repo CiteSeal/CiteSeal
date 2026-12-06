@@ -383,6 +383,53 @@ When OCR was unsure of a page, the assistant is told the text is unreliable, usu
 scan or a picture with little writing in it. The document panel counts those pages (see
 [below](#when-ocr-was-unsure-of-a-page)).
 
+### Screenshots of text messages
+
+A screenshot of a conversation in a messaging app (text messages, iMessage, WhatsApp, Signal and the like) is a
+picture, read by OCR like any other. Read as plain lines, the two sides run together and nothing says who wrote what.
+So when a picture is laid out as a message thread, each message is written under a line saying which side of the
+screen it is on:
+
+```
+Ana Diaz
+
+Tue, Mar 14 at 9:30 AM
+
+[message on the left]
+Did the deposit go out on the
+14th like we agreed?
+
+[message on the right]
+Yes. $4,500 to the account
+ending 2210.
+```
+
+The side comes from where the words sit in the picture, the same way on every computer. The line in brackets is the
+app's and is not in the picture; the assistant is told not to quote it. Times, dates, a name over a message in a group
+chat, "Delivered" and the bar at the top are written as they read, with no side.
+
+Only the side is written, never a name. By the convention of messaging apps the right side is the person whose phone
+the screenshot was taken on, and the name at the top is the other person; the picture does not say whose phone that
+was, so that is for you to establish from elsewhere.
+
+A picture is taken for a thread only when the signs are strong: it is no wider than it is tall, its letters are as
+large as a phone draws them, no line is long, and it holds at least four messages, some starting down the left edge
+and some set in and ending near the right. Anything else is written as it was before, so a thread of three messages,
+a screenshot from a tablet or a computer, and a thread where only one side wrote have no side lines.
+
+What to check against the picture:
+
+- **A very short message can be missing.** OCR sometimes does not read a bubble of one short word ("OK", "Yes") at
+  all, and nothing in the text shows the gap.
+- **A dark screen loses a side.** On a screenshot taken in dark mode, the colored bubbles (usually the right side's)
+  are often not read at all. Such a picture is not written as a thread, and its text holds only the other side.
+- **Emoji, pictures and voice notes in the thread are not text** and are not written.
+- **The order is top to bottom**, as on the screen. The times are only those the screenshot shows.
+
+A screenshot read by OCR before this version keeps the text it had; to have its sides written, read it again (see
+[Reading again](#reading-again)). To bring in the conversation itself rather than pictures of it, export the chat
+from the app where you can: an export has every message, its sender and its time.
+
 ### Tables on a scanned page
 
 A table on a page read by OCR is found from where its words sit. The app gathers the words of the page, sets the ones
@@ -420,8 +467,8 @@ still reads as plain lines where it was.
 The app reads scans a little differently than it once did. A document read by OCR in an earlier version keeps the text
 version made then: it is read the new way only when you press **Read again with text recognition**, which can take as
 long as the first reading did. A document that has no text version yet is read the new way when it is first opened. The recognizer's name, as the
-text version states it, ends with the version of how a page's words are put together ("page layout 2" since captions are
-written by row and a figure is no longer made into a table), so a change there is a new reading on record.
+text version states it, ends with the version of how a page's words are put together ("page layout 3" since a screenshot of a
+message thread is written with each message's side), so a change there is a new reading on record.
 
 A document read again this way, or read again and read differently, gets a second plain-text version. It is kept beside the first, which stays on record
 and reads as the words it held, so a finding that quoted it is still checked against those words. Reading it again

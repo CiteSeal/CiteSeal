@@ -103,7 +103,7 @@ describe('reading text from pictures', () => {
     }
     // Without the picture's size only the text comes back.
     expect((await localOcr(file('scan.png'))).lines).toEqual([]);
-    expect(OCR_ENGINE).toBe('tesseract.js 7, English (best_int), automatic segmentation, 300 dpi, page layout 2');
+    expect(OCR_ENGINE).toBe('tesseract.js 7, English (best_int), automatic segmentation, 300 dpi, page layout 3');
   }, 60_000);
 
   it('reads a scanned PDF page that has no text of its own', async () => {

@@ -3,6 +3,7 @@ import type { PageTable, ScanWord } from '../../shared/types';
 import { pageTextWithTables, type TableBox } from './tables';
 import { lineText, stampOf, stampsOf, tagText, type PageLayout } from './layout';
 import { layoutNumberedLines } from './transcript';
+import { messageThread, threadText } from './messageThread';
 
 /** What a page's text is made of once the recognizer has read it. */
 interface ReadPageInput {
@@ -82,6 +83,10 @@ function bodyOf(input: {
 }): Body {
   const { reading, layout, size, dismissed } = input;
   const tagged = layout.tagged;
+  // A screenshot of a message thread is written message by message, each under the side of the screen it is on: it
+  // has no tables, numbered lines or captions to look for.
+  const thread = !dismissed && size && size.width > 0 ? messageThread(layout.body, size.height / size.width) : null;
+  if (thread) return { text: threadText(thread), tables: [] };
   let text = reading;
   let tables: PageTable[] = [];
   // Transcript line numbers are worked out in pixels; fractions of a page would put every number in one column.
