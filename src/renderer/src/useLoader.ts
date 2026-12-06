@@ -15,7 +15,7 @@ export function useLoader<T>(
       load()
         .then(setValue)
         .catch((err: unknown) => notify(errorText(err))),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- load is a fresh closure each render; reload follows the notifier only
     [notify],
   );
   useEffect(() => void reload(), [reload]);

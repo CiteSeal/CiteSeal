@@ -56,7 +56,6 @@ export function contextSize(overheadChars: number, turns: ModelTurn[], window: n
   return Math.round(counted + since.reduce((n, t) => n + turnChars(t), 0) / CHARS_PER_TOKEN + pictureTokensSince);
 }
 
-/** What the model reads in place of the conversation a summary stands for. */
 /** The most of the reviewer's own words sent on with a summary. Beyond it the oldest are left to be looked up. */
 const SAID_CHARS = 30_000;
 

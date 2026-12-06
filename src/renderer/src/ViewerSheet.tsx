@@ -329,7 +329,7 @@ export function SheetSection(props: {
     if (target) reveal(target);
     else el.scrollIntoView({ block: 'start', behavior: 'smooth' });
     // Only when a place is asked for, not each time the marks are loaded again.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- goes to a place only when one is asked for, not each time the marks load again
   }, [seek]);
 
   const pick = (ref: string) =>

@@ -422,7 +422,6 @@ function attachmentsOf(item: PSTMessage): { n: number; listed: PstListedAttachme
   return out;
 }
 
-/** The people on an item: its sender, and its recipients by kind, from the headers it arrived with where it kept them. */
 /**
  * A message's date as its headers give it, once: some mail systems wrote the Date header as two dates run together
  * with a comma ("Thu, 23 Aug 2001 15:49:51 -0700 (PDT),Thu, 23 Aug 2001 15:49:51 -0600"), and the first is the one
@@ -432,6 +431,7 @@ export function firstDate(dateText: string | undefined): string | undefined {
   return dateText?.split(/,\s*(?=(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun),\s)/)[0].trim() || undefined;
 }
 
+/** The people on an item: its sender, and its recipients by kind, from the headers it arrived with where it kept them. */
 function partiesOf(item: PSTMessage) {
   const transport = tryRead(() => item.transportMessageHeaders) ?? '';
   const sent = transport.trim()

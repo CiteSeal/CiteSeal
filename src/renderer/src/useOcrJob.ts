@@ -20,7 +20,7 @@ export function useOcrJob(evidenceId: string, known: readonly OcrJob[] = [], als
       setJob(ev.job.stage === 'reading' ? ev.job : null);
     });
     // `known` is only the starting point: a new list of it is no reason to forget what has been heard since.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- known is only the starting point; a new list of it must not forget what has been heard since
   }, [evidenceId, alsoOf]);
   return job;
 }

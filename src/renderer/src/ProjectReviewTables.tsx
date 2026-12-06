@@ -104,7 +104,7 @@ export function ReviewTablesTab({
       if (still && !still.some((t) => t.id === tableId)) return void reloadTables();
       ctx.notify(errorText(err));
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reloadTables and project.id do not change what a table's cells are
   }, [tableId]);
   useEffect(() => {
     setCells(null);
@@ -193,7 +193,7 @@ export function ReviewTablesTab({
         ctx.notify(errorText(err));
       }
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reloadEvidence and notify are not reasons to rebuild the opener
     [project.id],
   );
   const index = useMemo(() => cellIndex(cells ?? []), [cells]);
@@ -1207,7 +1207,7 @@ function TableForm({
       live = false;
       stop();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- loads once per project; the notifier is not a reason to load again
   }, [project.id]);
   /** The files to choose from, by folder and name; and the table's rows that are no longer in the folders. */
   const listed = useMemo(() => {

@@ -258,13 +258,13 @@ export async function runDelegated(
 
   /** Why the provider last refused the helper's text, when it did. */
   let refusal: InputRefusedError | null = null;
+  /** What the helper was doing when it ended, for its report: the step it was on, and since when it had waited. */
+  let asking = { step: 1, since: Date.now() };
   /**
    * One model call. When the provider refuses what it was sent for its content, the results it was given since its
    * last answer are taken out one at a time, and the call made again, so the helper goes on without them. Null when
    * nothing is left to take out: what was refused is the brief itself.
    */
-  /** What the helper was doing when it ended, for its report: the step it was on, and since when it had waited. */
-  let asking = { step: 1, since: Date.now() };
   const callModel = async (): Promise<ModelResponse | null> => {
     for (;;) {
       try {

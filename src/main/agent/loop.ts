@@ -326,10 +326,10 @@ export function contextUse(
 /** What the assistant replies when only the reviewer can answer a helper's question. */
 const ASK_REVIEWER_MARK = 'ASK_REVIEWER';
 
-/** The calls one message makes to the model: an ordinary one, and the one that summarizes the session. */
 /** A run's own helpers, typed apart so modelCalls can make another run's for the backup reader. */
 const delegatesFor = (args: LoopArgs): { delegate(toolCall: ToolCall): Promise<ToolResult> } => modelCalls(args);
 
+/** The calls one message makes to the model: an ordinary one, and the one that summarizes the session. */
 function modelCalls(args: LoopArgs) {
   const { chat, project, profile, provider, host, signal } = args;
   const specs = args.tools.some((t) => t.name === DELEGATE_TOOL) ? args.tools : [...args.tools, DELEGATE_SPEC];
@@ -572,10 +572,6 @@ function modelCalls(args: LoopArgs) {
   };
 
   /**
-   * Hands a task to a helper and waits for its report. The helper's steps are audited as they happen, each
-   * entry carrying the run's id; its history is kept on the result and never sent to this session's model.
-   */
-  /**
    * A helper's question, put first to this session's assistant in a call of its own: the session as it stands,
    * with the step that started the helpers answered "still running" and the question on the helper's own call.
    * What the assistant cannot answer goes to the reviewer. Both are audited; the exchange is kept in the
@@ -678,6 +674,10 @@ function modelCalls(args: LoopArgs) {
       }
     : undefined;
 
+  /**
+   * Hands a task to a helper and waits for its report. The helper's steps are audited as they happen, each
+   * entry carrying the run's id; its history is kept on the result and never sent to this session's model.
+   */
   const delegate = async (toolCall: ToolCall): Promise<ToolResult> => {
     const title = (toolCall.input as { title?: unknown } | null)?.title;
     let status: HelperStatus = {
@@ -829,10 +829,10 @@ async function runTurn(args: LoopArgs): Promise<void> {
         if (out) {
           await save();
           // The project's backup reader reads it instead, and its report takes the place of what was refused.
-          const call = callFor(chat.turns, out.id);
-          if (readRefused && call && out.withheld) {
+          const refusedCall = callFor(chat.turns, out.id);
+          if (readRefused && refusedCall && out.withheld) {
             const request = [...chat.turns].reverse().find((t) => t.role === 'user');
-            const read = await readRefused(call, out.withheld, request?.role === 'user' ? request.text : '');
+            const read = await readRefused(refusedCall, out.withheld, request?.role === 'user' ? request.text : '');
             takeBackupReading(chat.turns, out.id, read.reader, read.report, read.run);
             await save();
           }

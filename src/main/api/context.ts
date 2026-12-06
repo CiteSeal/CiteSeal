@@ -361,13 +361,13 @@ export function createContext(rawDeps: ApiDeps): ApiContext {
     team: JSON.stringify([db.workspace.members, db.projects, db.devices.length, state.syncStatus, state.syncMessage]),
     logs: new Map(Object.entries(db.replica).map(([id, head]) => [id, head.seq])),
   });
-  /** Bring teammates' changes in before a screen lists them, without making the screen wait where it need not. */
   /** Cross-checks running on this computer, by project, so leaving the tab neither stops nor loses one. */
   const crossChecks = new Map<
     string,
     { promise: Promise<TriageReport>; progress: { done: number; total: number; step: string } }
   >();
 
+  /** Bring teammates' changes in before a screen lists them, without making the screen wait where it need not. */
   const freshen = async (): Promise<void> => {
     if (!remote() || deps.refresh !== 'background') return refreshMirror();
     // The person has just done something here: they are waiting to see its result, so fetch first.

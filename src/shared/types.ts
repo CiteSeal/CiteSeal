@@ -35,8 +35,8 @@ export interface Workspace {
 // ---------- AI model providers ----------
 
 export type ModelKind = 'anthropic' | 'openai-compatible';
-/** How hard the model thinks before answering. 'off' asks it not to; the others set its effort where the provider takes one. */
 export type Theme = 'system' | 'light' | 'dark';
+/** How hard the model thinks before answering. 'off' asks it not to; the others set its effort where the provider takes one. */
 export type Thinking = 'off' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 export const THINKING_ORDER: Thinking[] = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
 export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
@@ -483,8 +483,10 @@ export interface FileIndex {
   mentioned: FileNote[];
   /** Every other file found in the project's folders, with no labels yet. Labeling one moves it to `files`. */
   others: FileNote[];
-  /** Documents the app made from the project's files, each with the key of the file it came from where that is known. */
-  /** basedOn: for a document the assistant wrote, the names of the documents it is based on. */
+  /**
+   * Documents the app made from the project's files, each with the key of the file it came from where that is known.
+   * basedOn: for a document the assistant wrote, the names of the documents it is based on.
+   */
   derived: { record: EvidenceRecord; parentKey: string | null; parentName: string; basedOn?: string[] }[];
   /**
    * Plain-text files that the app found to be copies of another listed file (same name with .txt, and words that
@@ -593,10 +595,6 @@ export interface SearchIndexStatus {
 export const HIGHLIGHT_COLORS = ['yellow', 'green', 'blue', 'pink', 'orange', 'purple', 'teal'] as const;
 export type HighlightColor = (typeof HIGHLIGHT_COLORS)[number];
 
-/**
- * A highlighted passage, with an optional comment. It is anchored by the page and the exact words,
- * not by coordinates, so it holds for any rendering of the same document.
- */
 /** A box on a page, as fractions of its width and height from the top left. */
 export interface PageRegion {
   x0: number;
@@ -681,6 +679,10 @@ export interface ThreadReply {
   deletedAt?: string;
 }
 
+/**
+ * A highlighted passage, with an optional comment. It is anchored by the page and the exact words,
+ * not by coordinates, so it holds for any rendering of the same document.
+ */
 export interface Annotation {
   id: string;
   projectId: string;
@@ -831,7 +833,6 @@ export interface FrameGrab {
   resolved?: Resolution;
 }
 
-/** An email, a mailbox, or an email thread printed to PDF, as the document screen shows it. */
 /** Which stretch of a long mailbox a `ViewedDocument` carries, and what its bar says of the whole mailbox. */
 export interface MailboxStretch {
   /** The first message of the stretch sent, from 0. */
@@ -847,6 +848,7 @@ export interface MailboxStretch {
   attachments: number;
 }
 
+/** An email, a mailbox, or an email thread printed to PDF, as the document screen shows it. */
 export interface EmailView {
   /** The messages found in the text, each where it is in it (see shared/thread.ts). */
   thread: ThreadMessage[];
@@ -1703,9 +1705,9 @@ export interface HelperStatus {
   steps: number;
   /** The tool it is running now, or null while it waits on the model. */
   doing: ToolCall | null;
-  /** A question it is waiting on an answer to: the assistant's, or, when the assistant cannot answer, the reviewer's. */
   /**
-   * A question it is waiting on. `goOn`: it reached its step limit and asks the reviewer whether it may go on,
+   * A question it is waiting on an answer to: the assistant's, or, when the assistant cannot answer, the reviewer's.
+   * `goOn`: it reached its step limit and asks the reviewer whether it may go on,
    * answered with two buttons rather than words.
    */
   question?: { id: string; text: string; to: 'assistant' | 'reviewer'; goOn?: true };

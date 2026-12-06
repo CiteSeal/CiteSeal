@@ -175,7 +175,7 @@ export function SpeechPane(
     const [l, b] = [line.getBoundingClientRect(), box.getBoundingClientRect()];
     if (l.top >= b.top + 8 && l.bottom <= b.bottom - b.height / 4) return;
     scrollToLine(box, line);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- scrolls only when the current line changes, not on every render of the others
   }, [key]);
 
   const onKeyDown = (e: React.KeyboardEvent) => {

@@ -106,7 +106,7 @@ export function CrossChecksTab({
       setBusy(false);
       setProgress(null);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- starts once per project; the helpers named inside do not change what it joins
   }, [project.id]);
   // Coming back to the tab while a check runs picks it up where it is.
   useEffect(() => {

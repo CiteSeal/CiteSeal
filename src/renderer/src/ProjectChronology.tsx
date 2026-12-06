@@ -81,7 +81,7 @@ export function ChronologyTab({
   // Arriving from the People tab: the chronology filtered to that person.
   useEffect(() => {
     if (focus?.person) setPerson(canon(focus.person));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- follows the focus handed over, not the canon function's identity
   }, [focus]);
   const [issue, setIssue] = useState('');
   /** Which decisions to show: open (proposed and confirmed, the default), one status, or all of them. */

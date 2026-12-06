@@ -106,7 +106,7 @@ describe('the review table', () => {
     });
     const tool = (name: string) => tools.find((t) => t.spec.name === name)!;
     const run = async (name: string, input: unknown) =>
-      JSON.parse(await tool(name).execute(input)) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+      JSON.parse(await tool(name).execute(input)) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- the JSON reply is read loosely by the test
     const names = {
       evidence: (id: string) => store.db.evidence.find((e) => e.id === id)?.name,
       member: (id: string) => store.db.workspace.members.find((m) => m.id === id)?.name,

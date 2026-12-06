@@ -620,7 +620,6 @@ export function createReplica(deps: {
     return [...fromServer, ...waiting.map((e) => ({ ...e, seq: 0 }))];
   };
 
-  /** Recheck every stored replica against its chain. */
   /** One shared project's own log, as held here, checked against the server's chain for it: nothing else is read. */
   const verifyReplica = (projectId: string): AuditVerification => {
     const p = db.projects.find((x) => x.id === projectId);
@@ -641,6 +640,7 @@ export function createReplica(deps: {
     return { ok: true, count, scope: 'project' };
   };
 
+  /** Recheck every stored replica against its chain. */
   const verifyReplicas = (): { ok: boolean; count: number; reason?: string } => {
     let count = 0;
     for (const p of db.projects) {

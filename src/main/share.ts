@@ -108,9 +108,9 @@ export function createShare(deps: ShareDeps) {
     };
   };
 
-  /** Bring members, computers, projects, keys and logs up to date. Throws when the server cannot be reached. */
   /** What the last refresh was doing, in words, so a failure can say where it stopped. */
   let step = '';
+  /** Bring members, computers, projects, keys and logs up to date. Throws when the server cannot be reached. */
   const refreshOnce = async (): Promise<void> => {
     const session = sync.session;
     if (!session) return;

@@ -15,7 +15,7 @@ import {
 
 export interface Answer {
   status: number;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the host is handed whatever the plugin declares
   body: any;
 }
 

@@ -459,10 +459,10 @@ export function createMove(deps: MoveDeps) {
       const formerly: Record<string, string> = {};
       const detail = { ...e.detail };
       for (const field of ['key', 'from', 'to'] as const) {
-        const now = typeof d[field] === 'string' ? rekeyed.get(d[field]) : undefined;
-        if (now) {
+        const moved = typeof d[field] === 'string' ? rekeyed.get(d[field]) : undefined;
+        if (moved) {
           formerly[field] = d[field]!;
-          detail[field] = now;
+          detail[field] = moved;
         }
       }
       // A local profile named in an entry (who opened a document, say) is the mover too; its name stays.

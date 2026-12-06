@@ -165,7 +165,7 @@ export function AuditTab({ ctx, project }: { ctx: Ctx; project: Project }) {
     if (from === null) return;
     const i = shown.findIndex((e) => e.hash === from);
     if (i >= 0 && i < shown.length - 1) setOpenHash(shown[i + 1].hash);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- steps on only when older entries arrive; shown is read as of then
   }, [entries]);
 
   if (!entries) return <Loading label="Loading the audit log…" />;

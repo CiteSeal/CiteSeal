@@ -51,12 +51,12 @@ const CP1252: Record<number, string> = {
   0x9f: 'Ÿ',
 };
 
+/** The nth of the private-use characters, U+E000 onward. */
+const PU = (n: number) => String.fromCharCode(0xe000 + n);
 /**
  * Where a stretch of tracked change or hidden text starts and ends while the text is put together (private-use
  * characters no document text uses); replaced at the end.
  */
-/** The nth of the private-use characters, U+E000 onward. */
-const PU = (n: number) => String.fromCharCode(0xe000 + n);
 const MARKS = {
   del: { start: PU(0), end: PU(1), label: 'deleted' },
   ins: { start: PU(2), end: PU(3), label: 'inserted' },

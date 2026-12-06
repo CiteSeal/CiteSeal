@@ -182,7 +182,7 @@ describe('labels, links and uploaded files', () => {
       connectorFor: () => fx.drive,
     });
     const run = async (name: string, input: unknown) =>
-      JSON.parse(await tools.find((t) => t.spec.name === name)!.execute(input)) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+      JSON.parse(await tools.find((t) => t.spec.name === name)!.execute(input)) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- the JSON reply is read loosely by the test
     return { ...fx, run };
   };
 
@@ -1500,7 +1500,7 @@ describe('search across a project', () => {
     });
     const out = JSON.parse(
       await tools.find((t) => t.spec.name === 'search_project')!.execute({ query: 'day-2' }),
-    ) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    ) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- the JSON reply is read loosely by the test
     expect(out.cloud_sources).toEqual([{ source_id: 'src_1', provider: 'box', folder: '/Case', files_matching: 1 }]);
     expect(out.cloud_files_matching).toMatchObject([{ source_id: 'src_1', path: '/Case/Transcripts/day-2.txt' }]);
     expect(out.cloud_note).toMatch(/have not been downloaded or read/);
@@ -1528,7 +1528,7 @@ describe('search across a project', () => {
     });
     const out = JSON.parse(
       await tools.find((t) => t.spec.name === 'search_project')!.execute({ query: 'personal rating', max_results: 1 }),
-    ) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    ) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- the JSON reply is read loosely by the test
     expect(out).toMatchObject({
       looked_for: ['personal', 'rating'],
       pages_matching: 2,

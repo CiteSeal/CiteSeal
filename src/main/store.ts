@@ -440,10 +440,6 @@ export class Store {
   }
 
   /**
-   * Marks the database changed. Changes made in the same turn of the event loop are written to
-   * disk together, once, right after it.
-   */
-  /**
    * What was last found out and can be found out again, kept so the app need not wait for it after it starts: a
    * project's folder listing. Apart from the workspace's records: written at once, never part of `db`.
    */
@@ -464,6 +460,10 @@ export class Store {
         .run(key, JSON.stringify(value));
   }
 
+  /**
+   * Marks the database changed. Changes made in the same turn of the event loop are written to
+   * disk together, once, right after it.
+   */
   save(): void {
     if (unsaved.has(this)) return;
     unsaved.add(this);

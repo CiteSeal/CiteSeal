@@ -39,6 +39,9 @@ export default tseslint.config(
       ],
       // File names and extracted text are cleaned of control characters on purpose.
       'no-control-regex': 'off',
+      // typescript-eslint's recommended set turns this off because tsc reports it, but tsc misses a key written
+      // twice in a literal that also spreads something in, so it is asked for here.
+      'no-dupe-keys': 'error',
     },
   },
   {

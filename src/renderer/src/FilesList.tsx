@@ -33,7 +33,6 @@ function Choice({
   );
 }
 
-/** The tags as a list of checkboxes behind one button, so a project with many tags keeps a short filter row. */
 /**
  * A written date to type in. Empty, it shows a quiet dash like the category beside it; the form a date takes shows only
  * while it is pointed at or being typed in, so a column of empty dates does not read as a column of broken ones.
@@ -57,6 +56,7 @@ function DateCell({ value, label, onSave }: { value: string; label: string; onSa
   );
 }
 
+/** The tags as a list of checkboxes behind one button, so a project with many tags keeps a short filter row. */
 function TagPicker({
   tags,
   chosen,

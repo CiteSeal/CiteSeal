@@ -98,10 +98,6 @@ export function chatMethods(
   const helperQuestions = new Map<string, { chatId: string; answer(text: string): void }>();
   const { freeze, transcribe, scanLines } = ctx.transcripts;
   const { speech, speechState } = ctx.speechWork;
-  /**
-   * Messages sent while the assistant is answering, per session, in order. Kept for as long as the app
-   * runs; each goes out when the answer before it has finished. A stopped answer pauses the queue.
-   */
   /** How full a session is for its model, for the screen. Left out when its model is no longer set up here. */
   const contextOf = (chat: Chat): { context?: Chat['context'] } => {
     try {
@@ -118,6 +114,10 @@ export function chatMethods(
       return {};
     }
   };
+  /**
+   * Messages sent while the assistant is answering, per session, in order. Kept for as long as the app
+   * runs; each goes out when the answer before it has finished. A stopped answer pauses the queue.
+   */
   const queues = new Map<string, QueuedMessage[]>();
   const queueOf = (chatId: string) => queues.get(chatId) ?? [];
   const setQueue = (chatId: string, queue: QueuedMessage[]) => {
@@ -341,7 +341,7 @@ export function chatMethods(
           .map((c) => c.title),
         // The level is fitted to what this model takes, so the request and the audit log say what was actually asked.
         thinking:
-          opts?.thinking && THINKING_ORDER.includes(opts.thinking) ? fitThinking(profile, opts.thinking) : undefined,
+          opts.thinking && THINKING_ORDER.includes(opts.thinking) ? fitThinking(profile, opts.thinking) : undefined,
       },
       host,
     );
@@ -543,7 +543,7 @@ export function chatMethods(
           }
         });
       }, LOCK_RENEW_MS);
-      const ended = await new Promise<boolean>((resolve, reject) => {
+      await new Promise<boolean>((resolve, reject) => {
         startRun(chatId, item!.text, item!.thinking, {
           chat,
           profile,
@@ -563,7 +563,6 @@ export function chatMethods(
       });
       // Finished, or stopped by the person who sent it: either way this message has had its turn.
       if (!lost) await sc.done(chatId, item.id, lockToken);
-      void ended;
       share.chatChanged(chatId);
     } catch (err) {
       emit({ chatId, type: 'error', message: errorText(err) });
@@ -778,7 +777,7 @@ export function chatMethods(
       const said: Record<string, unknown> = {};
       // Each choice is a profile and one of its provider's models; the profile's own model is kept as no model.
       const readers = { ...(db.settings.backupReaders ?? {}) };
-      const now = {
+      const current = {
         model: { profileId: before.model, model: before.modelId },
         vision: { profileId: before.vision, model: before.visionModelId },
         backup: { profileId: readers[projectId], model: before.backupModelId },
@@ -789,7 +788,7 @@ export function chatMethods(
         if (to === undefined) continue;
         const p = to ? modelFor(to.profileId, to.model) : null;
         const own = p && p.model === profileById(p.id).model;
-        const was = now[key];
+        const was = current[key];
         if ((p?.id ?? undefined) === was.profileId && (p && !own ? p.model : undefined) === was.model) continue;
         if (key === 'backup') {
           if (p) readers[projectId] = p.id;
@@ -829,8 +828,8 @@ export function chatMethods(
             if (Date.now() - (chatsFetchedAt.get(projectId) ?? 0) > FRESH_MS) {
               chatsFetchedAt.set(projectId, Date.now());
               void share.listChats(projectId).then(
-                (now) => {
-                  if (JSON.stringify(now) !== JSON.stringify(kept)) deps.changed?.({ scope: 'chats', projectId });
+                (fresh) => {
+                  if (JSON.stringify(fresh) !== JSON.stringify(kept)) deps.changed?.({ scope: 'chats', projectId });
                 },
                 () => {},
               );

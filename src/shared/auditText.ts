@@ -599,10 +599,10 @@ export function describeAudit(e: Pick<AuditEntry, 'actor' | 'action' | 'detail'>
   }
 }
 
-/** What each way of opening a document means. */
 /** A cloud storage provider's name, from the code an entry records. */
 const PROVIDER: Record<string, string> = { dropbox: 'Dropbox', onedrive: 'OneDrive', box: 'Box' };
 
+/** What each way of opening a document means. */
 const VIA: Record<string, string> = {
   open_document: 'to read it',
   read_pages: 'to read more pages',

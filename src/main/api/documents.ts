@@ -30,7 +30,6 @@ import { csv, fileNameBase, newId, now, saveChosenFile, sha256Hex } from '../uti
 import { xlsxBytes } from '../xlsx';
 import { clientInfo, type ApiContext } from './context';
 
-/** The pages a recognizer read with less confidence than it takes to trust, by number. */
 /** One of a page's tables, by its place in the list; throws when there is none there. */
 function tableOf(tables: PageTable[], index: number): PageTable {
   const table = tables[index];

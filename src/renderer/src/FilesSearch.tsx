@@ -179,7 +179,7 @@ export function FileSearch({
     if (!built || ran.current === initial.n) return;
     ran.current = initial.n;
     void run(initial.query);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when a handed-over search or the built state changes, not each time run is rebuilt
   }, [initial, built]);
 
   return (

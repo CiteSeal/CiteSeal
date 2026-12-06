@@ -168,7 +168,7 @@ describe('text copies in a project', () => {
       search: search as never,
     });
     const run = async (name: string, input: unknown) =>
-      JSON.parse(await tools.find((t) => t.spec.name === name)!.execute(input)) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+      JSON.parse(await tools.find((t) => t.spec.name === name)!.execute(input)) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- the JSON reply is read loosely by the test
     return { ...fx, run };
   };
 

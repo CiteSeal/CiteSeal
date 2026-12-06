@@ -125,7 +125,7 @@ describe('upgrading a server from before rows named their workspace', () => {
         },
         body: body !== undefined ? text : undefined,
       });
-      return { status: res.status, body: (await res.json()) as any }; // eslint-disable-line @typescript-eslint/no-explicit-any
+      return { status: res.status, body: (await res.json()) as any }; // eslint-disable-line @typescript-eslint/no-explicit-any -- the JSON reply is read loosely by the test
     };
     expect((await call('GET', '/me')).body).toMatchObject({
       memberId: 'mem_1',

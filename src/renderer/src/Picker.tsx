@@ -208,16 +208,16 @@ export function PickerPopover({
   // As the search changes, the best match is the active one.
   useLayoutEffect(() => {
     if (q) setActive(choosable[0] ?? 0);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- follows the search text only; the choosable list is derived from it
   }, [q]);
   useLayoutEffect(() => {
     list.current?.querySelector(`#${CSS.escape(optionId(active))}`)?.scrollIntoView?.({ block: 'nearest' });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- scrolls when the active option changes, not when optionId is rebuilt
   }, [active]);
   useLayoutEffect(() => {
     // Without a search, the list itself takes the keys.
     if (!searching) list.current?.focus();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- focuses the list once, when the picker opens
   }, []);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;

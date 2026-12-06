@@ -128,7 +128,7 @@ export function BoardTab(props: {
   const stamp = board ? `${board.id}|${board.updatedAt ?? board.at}` : '';
   useEffect(() => {
     if (busy.current === 0) setItems(board?.items ?? []);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- follows the board's stamp, not the identity of its items array
   }, [stamp]);
 
   /** Lays the cards out as given and keeps them so, one save after another in the order made. */

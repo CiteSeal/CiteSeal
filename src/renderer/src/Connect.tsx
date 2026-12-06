@@ -304,7 +304,7 @@ export function ModelSetup({ ctx }: { ctx: Ctx }) {
     if (!keyReady) return;
     const t = setTimeout(() => void loadModels(true), apiKey ? 600 : 0);
     return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- asks for models when a key becomes usable or changes, not each time loadModels is rebuilt
   }, [keyReady, draft?.id, apiKey]);
   const set = (patch: Partial<ProfileDraft>) => setDraft((d) => (d ? { ...d, ...patch } : d));
 

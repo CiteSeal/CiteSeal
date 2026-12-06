@@ -365,7 +365,7 @@ export function Home(props: {
     return () => {
       live = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reads the counts when the set of projects changes, not each time the project objects do
   }, [projectIds]);
 
   const ready: Project | undefined = projects.find((p) => p.sources.length > 0);

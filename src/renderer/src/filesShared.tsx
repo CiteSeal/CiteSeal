@@ -17,7 +17,6 @@ export const sayDate = factDateLabel;
 export const LABEL_PROMPT =
   'Label every file with a category, its language and the date it was written, and link the files that belong together.';
 
-/** The snippet with the words that were searched for picked out. */
 /** What every view of the labeled files is given. */
 export interface FilesProps {
   index: FileIndex;
@@ -70,6 +69,7 @@ export function FileName({ f, files, plain }: { f: FileNote | undefined; files: 
   );
 }
 
+/** The snippet with the words that were searched for picked out. */
 export function Marked({ text, terms }: { text: string; terms: string[] }) {
   const patterns = terms.map(termPattern).filter(Boolean);
   if (patterns.length === 0) return <>{text}</>;

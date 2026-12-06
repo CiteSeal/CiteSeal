@@ -78,7 +78,7 @@ export function FilesTab({
       }
       setOpening(null);
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- opening a file does not depend on the identity of the helpers it calls
     [project.id],
   );
   if (!index && failed)

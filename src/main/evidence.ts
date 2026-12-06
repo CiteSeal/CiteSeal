@@ -223,7 +223,6 @@ interface PageView {
   written: string[];
 }
 
-/** The text read from a document, as it is kept beside the document's copy; `engine` is the recognizer's, when one read any of it. */
 /**
  * What a text version's positions file holds: for the text version it goes with (by SHA-256), the words found on each
  * page read by text recognition with their places, and the tables found there, as grids and counted.
@@ -239,7 +238,11 @@ interface Positions {
 /** A place on the page, a fraction of its size, to four places: a tenth of a pixel on a page drawn 1,000 wide. */
 const at4 = (n: number) => Math.round(n * 1e4) / 1e4;
 
-/** `fromVersion`: taken from a text version on record, which is the document's reading whichever recognizer made it. */
+/**
+ * The text read from a document, as it is kept beside the document's copy; `engine` is the recognizer's, when one read
+ * any of it. `fromVersion`: taken from a text version on record, which is the document's reading whichever recognizer
+ * made it.
+ */
 type CachedText = ExtractedText & {
   name?: string;
   v?: number;
@@ -278,11 +281,6 @@ const READER: Record<string, string> = Object.fromEntries(
   ['.xls', '.xlsx', '.xlsm', '.ods'].map((ext) => [ext, 'sheets-2']),
 );
 
-/**
- * Content-addressed evidence store. Every document the agent reads is first
- * acquired here: stat'ed, downloaded, hashed, checked against the provider's
- * own hash, written read-only under its SHA-256, and logged.
- */
 /** A file's path inside its project folder ("/Sub/a.pdf"), or undefined if it is not under the folder's path. */
 export function inFolderOf(filePath: string, root: CloudEntry | null): string | undefined {
   const base = (root?.path ?? '').replace(/\/+$/, '');
@@ -293,6 +291,11 @@ export function inFolderOf(filePath: string, root: CloudEntry | null): string | 
 /** How many pages earlier versions of the app read by text recognition, at most. */
 const OLD_OCR_LIMIT = 300;
 
+/**
+ * Content-addressed evidence store. Every document the agent reads is first
+ * acquired here: stat'ed, downloaded, hashed, checked against the provider's
+ * own hash, written read-only under its SHA-256, and logged.
+ */
 export class EvidenceStore {
   /** Sealed copies: kept until removed by a person. */
   private readonly dir: string;

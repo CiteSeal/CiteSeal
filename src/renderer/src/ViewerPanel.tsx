@@ -183,7 +183,6 @@ export function DetailsForm({
   );
 }
 
-/** One link between this file and another, read as a sentence, with its grounds. */
 /** The places a file mentions another, each a press away from being opened there. */
 export function MentionPlaces(props: { mentions: FileMention[]; onOpen(m: FileMention): void; small?: boolean }) {
   return (
@@ -203,6 +202,7 @@ export function MentionPlaces(props: { mentions: FileMention[]; onOpen(m: FileMe
   );
 }
 
+/** One link between this file and another, read as a sentence, with its grounds. */
 export function LinkCard(props: {
   l: DocumentLink;
   readOnly: boolean;

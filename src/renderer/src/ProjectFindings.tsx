@@ -372,7 +372,6 @@ export function CitationQuote({
   );
 }
 
-/** A person's own finding or note. Quotes are optional; each one given is checked against the document before it is saved. */
 /** A decided finding's words changed in place: its title, what was found and its severity, not its quotations. */
 function EditFinding(props: { ctx: Ctx; project: Project; finding: Finding; onClose(): void; onSaved(): void }) {
   const [evidence] = useLoader<EvidenceRecord[]>(
@@ -394,6 +393,7 @@ function EditFinding(props: { ctx: Ctx; project: Project; finding: Finding; onCl
   );
 }
 
+/** A person's own finding or note. Quotes are optional; each one given is checked against the document before it is saved. */
 function FindingForm({
   ctx,
   project,

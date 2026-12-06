@@ -97,9 +97,9 @@ export interface Api {
   testModelProfile(id: string): Promise<ModelTestResult>;
   /**
    * Ask an OpenAI-compatible endpoint which models it offers. With no apiKey, the key stored for
-   * profileId is used. Not every endpoint supports this; it throws when one does not.
+   * profileId is used. Not every endpoint supports this; it throws when one does not. For Claude
+   * (`kind: 'anthropic'`) the base URL may be empty: the Anthropic API is asked.
    */
-  /** For Claude (`kind: 'anthropic'`) the base URL may be empty: the Anthropic API is asked. */
   listEndpointModels(input: {
     baseUrl: string;
     apiKey?: string;
@@ -203,8 +203,10 @@ export interface Api {
   /** `modelId` picks one of the provider's models other than the one the profile was set up with. */
   createChat(projectId: string, modelProfileId: string, modelId?: string): Promise<ChatMeta>;
   getChat(chatId: string): Promise<Chat>;
-  /** thinking: how hard the model thinks for this message; left out, the profile's own setting applies. */
-  /** Sends the message, or, while the assistant is answering, queues it to go out when it has finished. */
+  /**
+   * Sends the message, or, while the assistant is answering, queues it to go out when it has finished. thinking: how
+   * hard the model thinks for this message; left out, the profile's own setting applies.
+   */
   sendMessage(chatId: string, text: string, opts?: { thinking?: Thinking }): Promise<{ queued: boolean }>;
   cancelRun(chatId: string): Promise<void>;
   /** The messages waiting in this session. */
@@ -233,7 +235,6 @@ export interface Api {
   listFindings(projectId: string): Promise<Finding[]>;
   /** Every highlight in the project, newest first, with the name of the document each is in. */
   listHighlights(projectId: string): Promise<HighlightEntry[]>;
-  /** Check every acquired document against the others: copies, versions, shared numbers and sums, and points about single files. */
   /**
    * The automated checks. With `download`, every file in the project's folders that is new or changed is downloaded,
    * fingerprinted, recorded as evidence and read into the search index first; then every document on record is
@@ -367,9 +368,8 @@ export interface Api {
   /**
    * Ask a model (`profileId`) whether a finding's quotations, each sent with the words around it, support what the
    * finding says, and for the strongest reading against it. Kept on the finding as the model's reading; logged as a
-   * model call. Returns the finding.
+   * model call. Returns the finding. `modelId` is one of the profile's provider's models; left out, the profile's own.
    */
-  /** `modelId` is one of the profile's provider's models; left out, the profile's own. */
   secondCheckFinding(findingId: string, profileId: string, modelId?: string): Promise<Finding>;
   /**
    * Who wrote to whom: the messages of the emails, mailboxes, attachments and printed threads the project has read,
@@ -381,10 +381,6 @@ export interface Api {
    * among the files in its folders, with where each is mentioned. From the documents read so far.
    */
   listMissingDocuments(projectId: string): Promise<MissingDocument[]>;
-  /**
-   * Have a model write a scan or photograph out as Markdown in the original's layout, one page picture per call,
-   * and keep it as evidence under the original. Returns the new record's id.
-   */
   /**
    * Makes a Markdown transcript of a scan, from pictures of its pages or from its OCR text. From OCR
    * text, a formatted PDF of the transcript is made too and its id returned; otherwise the transcript's.

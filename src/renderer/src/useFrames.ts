@@ -41,7 +41,7 @@ export function useFrames(input: {
     return () => {
       canceled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- pictures already fetched are skipped, so they are not a reason to fetch again
   }, [grabIds, projectId]);
   // Opened at a moment (from a captured frame's own page): go there once the video can.
   useEffect(() => {
@@ -52,7 +52,7 @@ export function useFrames(input: {
     };
     if (v.readyState >= 1) go();
     else v.addEventListener('loadedmetadata', go, { once: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- goes to the moment once per document and start, not when the player's refs change
   }, [doc?.media, startAt]);
 
   /** Keep the picture the player is showing right now, with its moment. */

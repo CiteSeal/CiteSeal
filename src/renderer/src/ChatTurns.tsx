@@ -199,7 +199,6 @@ const doingLabel = (call: ToolCall) =>
     .replace(/^Highlighted/, 'Highlighting')
     .toLowerCase();
 
-/** What a step under way is about, from what it was asked: a file's name, the words looked for. */
 /** Why a step failed, in a line: what the tool said, without the note to the model that may follow it. */
 function whyFailed(content: string): string {
   const said = content.split(/\n\n\[From the application\.\]/)[0].trim();
@@ -207,6 +206,7 @@ function whyFailed(content: string): string {
   return line.length > 240 ? `${line.slice(0, 240)}…` : line || 'The tool gave no reason.';
 }
 
+/** What a step under way is about, from what it was asked: a file's name, the words looked for. */
 function askedAbout(call: ToolCall): string {
   const i = (call.input ?? {}) as Record<string, unknown>;
   const file = typeof i.file_id === 'string' ? i.file_id : typeof i.folder_id === 'string' ? i.folder_id : '';

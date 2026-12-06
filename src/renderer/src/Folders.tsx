@@ -52,7 +52,7 @@ export function FolderBrowser({
   }, [load]);
   useEffect(() => {
     onChange({ connectionId, folder: current });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reports the folder when it changes, not each time the callback's identity does
   }, [connectionId, current?.ref]);
 
   const folders = (entries ?? []).filter((e) => e.kind === 'folder');

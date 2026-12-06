@@ -49,7 +49,7 @@ export function OcrTray({
   // A refresh of the whole state may know of readings this screen missed, or no longer hold ones that ended.
   useEffect(() => {
     setJobs(new Map(ctx.state.ocrJobs.map((j) => [j.id, j])));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when the set of known jobs changes, read from the state at that moment
   }, [known]);
   useEffect(
     () =>

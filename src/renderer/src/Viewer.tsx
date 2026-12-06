@@ -236,7 +236,6 @@ function DocumentPane(
   const [hearing, setHearing] = useState(false);
   /** Making a formatted transcript of this document with an AI model. */
   const [transcribing, setTranscribing] = useState(false);
-  /** What the transcript dialog starts from: the scanned text, or page pictures when a model is asked to read hard pages. */
   /** What Transcribe… opens on: left out, the project's choice; "pictures" when a model is to read unsure pages. */
   const [transcribeFrom, setTranscribeFrom] = useState<'ocr' | 'pictures' | undefined>(undefined);
   /** Reviewing where the documents inside this file start and end, to split it. */
@@ -480,7 +479,7 @@ function DocumentPane(
       canceled = true;
       void task?.destroy();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- loads the PDF for this data and key; the other props it reads must not reload it
   }, [data, readKey]);
 
   /** Pictures of each area highlight, cut from its page, so the export shows what was marked. */
@@ -1059,7 +1058,7 @@ function DocumentPane(
       document.removeEventListener('keydown', onKey);
       if (!paned) before?.focus?.();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- installed once; the handlers read current values through refs
   }, []);
 
   if (!doc || heard)
@@ -1220,9 +1219,9 @@ function DocumentPane(
     const at = saidAt(page, quote);
     return at ? `${clock(at.start)} in the transcript` : 'the transcript';
   };
-  /** A document whose own words or picture can be highlighted here. A recording is marked through its transcript. */
   /** A sound recording that can be played here: its screen is a video's without the picture. */
   const sound = doc.kind === 'other' && Boolean(doc.media);
+  /** A document whose own words or picture can be highlighted here. A recording is marked through its transcript. */
   const markable = doc.kind !== 'video' && !frame && !sound;
   /** The captured frame open over the player. The player stays until the frame is there to take its place. */
   const openFrame = openGrab === null ? undefined : doc.grabs.find((g) => g.id === openGrab);
