@@ -7,12 +7,11 @@
 - **Tell speakers apart, or hear anything but speech.** A speech transcript (see
   [chapter 14](14-file-types.md#speech-in-recordings-and-video)) writes out what is said and when, not who said it,
   and nothing about tone, music or other sounds. It can mishear, so the recording stays the evidence.
-- **Read chat exports other than WhatsApp's** (Slack, Teams and others; one in plain text reads as plain text),
-  **OpenDocument text and presentations, or archives other
-  than ZIP** (.rar, .7z, .tar). They are acquired and given a fingerprint, but not read. Spreadsheets, Excel's and
-  OpenDocument's, are read (see [chapter 14](14-file-types.md#spreadsheets)), and so are PowerPoint presentations
-  (see [chapter 14](14-file-types.md#powerpoint-presentations)) and ZIP archives (see
-  [chapter 14](14-file-types.md#zip-archives)).
+- **Read chat exports other than WhatsApp's, OpenDocument text and presentations, or archives other than ZIP.** Each is
+  acquired and given a fingerprint, but not read; a chat export in plain text (Slack, Teams and others) reads as plain
+  text. The archives not read include .rar, .7z and .tar. Spreadsheets, Excel's and OpenDocument's, are read (see
+  [chapter 14](14-file-types.md#spreadsheets)), and so are PowerPoint presentations (see [chapter
+  14](14-file-types.md#powerpoint-presentations)) and ZIP archives (see [chapter 14](14-file-types.md#zip-archives)).
 - **Unpack everything in a ZIP archive.** A file protected by a password, one over 200 MB, the files after the first
   5,000 or past 2 GB unpacked from one archive in all, the clutter a Mac adds, and a damaged file are listed but not
   unpacked, each with the reason. An archive inside three others is listed but not unpacked. An archive split across
@@ -25,8 +24,8 @@
   the same ZIP archive or folder as the chat. A phone number counts as the same person only when it is written with
   its country code both times, or without it both times.
 - **Tell whether a quoted email is what was sent.** The earlier messages of a thread are rebuilt from the text of the
-  email that quotes them (see [chapter 14](14-file-types.md#threads)). It counts a message once wherever it is found,
-  by its sender, date, subject and opening words; two copies that differ in those are counted apart.
+  email that quotes them (see [chapter 14](14-file-types.md#threads)). The app counts a message once wherever it is
+  found, by its sender, date, subject and opening words; two copies that differ in those are counted apart.
 - **Open a document saved with a password to open without its password.** The app does not guess it. Enter it on
   the document screen, and every document of the project it opens is read from then on (see
   [chapter 14](14-file-types.md#documents-saved-with-a-password-to-open)). An Excel 5.0/95 workbook saved with a
@@ -46,13 +45,14 @@
   from the text that was read: exhibit stamps, bookmarks, pages that repeat the same short text and, weakly, a change of
   page kind or size. It can miss a document inside a longer one, or propose one where there is none. Check each
   proposal against the pages before you split (see [chapter 3](03-files.md#files-that-hold-several-documents)).
-- **Split a file that is not an original PDF.** Only an original PDF that is not protected with a password can be
-  split. A copy the app made, a picture, a Word document and a protected PDF cannot. Documents may not overlap one
-  another, and the page CiteSeal adds to an exported PDF is never in one. Files attached inside a PDF are listed by name
-  but not unpacked, so they are not offered as documents. A part shows its file's reading, so reading the file again
-  changes the part's words too while the file's reading is kept; a part opens from the copy kept beside it when it is not.
+- **Split a file that is not an original PDF.** Only an original PDF that is not protected with a password can be split.
+  A copy the app made, a picture, a Word document and a protected PDF cannot. Documents may not overlap one another, and
+  the page CiteSeal adds to an exported PDF is never in one. Files attached inside a PDF are listed by name but not
+  unpacked, so they are not offered as documents. A part shows its file's reading, so reading the file again changes the
+  part's words too while the file's reading is kept; a part opens from the copy kept beside it when it is not.
 - **Read a handwritten number on a sticker.** A number written on an exhibit sticker is read as text, and often wrongly
-  ("302" may come out "202") or not at all. Look at the picture before relying on it, have a model read the first page in the split review (see [chapter 3](03-files.md#having-a-model-read-the-titles)), or have a model read the page (see
+  ("302" may come out "202") or not at all. Look at the picture before relying on it, have a model read the first page
+  in the split review (see [chapter 3](03-files.md#having-a-model-read-the-titles)), or have a model read the page (see
   [chapter 14](14-file-types.md#when-ocr-was-unsure-of-a-page)). A document split from a file takes its title from such
   a sticker, so check each title against the page and rename it.
 - **Read page numbers and captions without a mistake.** A page number at the foot of a scan is sometimes misread
@@ -67,11 +67,11 @@
   it against the original. See [chapter 14](14-file-types.md#handwriting).
 - **Watch a whole video for you.** The assistant samples frames. You can play a video yourself and capture frames
   (see [chapter 3](03-files.md#reviewing-a-video)).
-- **Acquire files over 200 MB, other than Outlook data files.** No other file larger than 200 MB is acquired, a video
-  or a recording included. An Outlook data file (.pst, .ost) is acquired up to 50 GB, copied in a piece at a time, and
-  read from that copy (see [chapter 14](14-file-types.md#outlook-data-files-pst-and-ost)); the app needs that much free
-  space where it keeps its copies, and 512 MB more. The automated checks list a file over its limit as larger than the
-  limit, and opening one says so (see the table below).
+- **Acquire files over 200 MB, other than Outlook data files.** The limit is 200 MB for every other kind of file, a
+  video or a recording included. An Outlook data file (.pst, .ost) is acquired up to 50 GB, copied in a piece at a time,
+  and read from that copy (see [chapter 14](14-file-types.md#outlook-data-files-pst-and-ost)); the app needs that much
+  free space where it keeps its copies, and 512 MB more. The automated checks list a file over its limit as larger than
+  the limit, and opening one says so (see the table below).
 - **Read every message of a very large Outlook data file.** One file is read up to 50,000 messages, 20,000 characters
   of any one message's body and 50 million characters in all; its last page says what was left out (see
   [chapter 14](14-file-types.md#outlook-data-files-pst-and-ost)). Nor can it read a file saved with Outlook's "high"
@@ -170,7 +170,7 @@
 | A large Outlook data file takes a long time to open, and is listed at the bottom of the sidebar meanwhile | Its messages are read one by one; the list shows how many. A file over 200 MB is copied in first, which for a file in cloud storage takes as long as downloading it. If you close the app, the reading starts again the next time the file is opened. |
 | "… A file over 200 MB is read only from the copy on disk, by the reader for its kind … and cannot be read whole for this" | Something was asked of a large Outlook data file that only works by reading a file whole, such as the assistant's report of a file's stored details. Read its messages instead: open it, or ask the assistant to read or search it. |
 | "is outside the folder this source is limited to" | The assistant tried to reach a file outside the project's folder. Add that folder as a source if it should be in scope. |
-| A highlight or quote on a word that is now read differently | A scan read by OCR is read again the first time it is opened after the app began reading scans differently, and when you press **Read again with text recognition**. A highlight or a finding made earlier keeps the words it was made with, and stays on record, with its comment. If OCR now reads one of those words another way, the highlight may not be drawn on the page where it was, because its words are no longer there. Select the words again as they are now and make a new highlight, and ask the assistant to record the finding again, which checks the quote against the page as it reads now. The earlier ones stay, so the change is on record. A text version made by the earlier reading is checked against the words it holds. |
+| A highlight or quote on a word that is now read differently | A scan read by OCR is read again only when you press **Read again with text recognition**, and the app may then read a word differently than it did. A highlight or a finding made earlier keeps the words it was made with, and stays on record, with its comment. If OCR now reads one of those words another way, the highlight may not be drawn on the page where it was, because its words are no longer there. Select the words again as they are now and make a new highlight, and ask the assistant to record the finding again, which checks the quote against the page as it reads now. The earlier ones stay, so the change is on record. A text version made by the earlier reading is checked against the words it holds. |
 | A finding was not recorded: "citations could not be verified" | The quote was not word for word on that page. The assistant normally re-reads and tries again; if not, ask it to. |
 | "no longer matches its recorded SHA-256" | The stored copy of a document on this computer was damaged or changed. Do not rely on it; acquire the file again and keep the audit entry. |
 | A video "could not be decoded on this computer" | Its encoding is not supported here. The details stored inside the file (such as its author, dates and the software that made it) can still be read; convert a copy outside the app if you need to see frames, and note that the copy is not the original. |

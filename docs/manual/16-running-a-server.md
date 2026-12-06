@@ -32,7 +32,8 @@ That runs the server at `http://localhost:8787`, reachable from this computer on
 ## On DigitalOcean
 
 There are two ready-made ways to put the server on DigitalOcean. Both need a DigitalOcean account, and DigitalOcean
-bills you for what they create. Neither has been tested as widely as the install script, so use the install script for a server your team relies on.
+bills you for what they create. Neither has been tested as widely as the install script, so use the install script for a
+server your team relies on.
 
 ### One click: App Platform
 
@@ -43,7 +44,8 @@ domain name: DigitalOcean gives the server an HTTPS address ending in `ondigital
 1. Follow the link, change **TEAM_NAME** if you like, and create the app.
 2. When the first deployment finishes, open the app's **Runtime Logs** and copy the line that starts
    `OWNER INVITE LINK:`. Do this straight away; the link is printed once.
-3. In the app, go to **Settings › Workspace server**, paste the link under **Invite link** and press **Join the workspace**.
+3. In the app, go to **Settings › Workspace server**, paste the link under **Invite link** and press **Join the
+   workspace**.
 
 Keep the app at one instance. Live updates between teammates pass through a single server process's memory, so a
 second instance would make them unreliable. A development database is DigitalOcean's smallest kind; check their

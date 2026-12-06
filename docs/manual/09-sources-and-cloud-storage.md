@@ -1,16 +1,20 @@
 # 9. Sources and cloud storage
 
 The **Sources** tab lists the folders a project reads its documents from. A folder can be on this computer or in
-Dropbox or OneDrive, and one project can have several of either kind. This chapter covers adding and removing them, what to do when a cloud folder moves, and connecting Dropbox or OneDrive.
+Dropbox or OneDrive, and one project can have several of either kind. Here you add and remove folders, point a
+folder at its new place when it has moved, and connect Dropbox or OneDrive. The chapter also says what the app adds
+to your storage, which is the only thing it writes there.
 
 ## Adding and removing folders
 
 A new project offers two choices on the Sources tab: **A folder on this computer** or **A folder in cloud storage**
-(see [A folder on this computer](#a-folder-on-this-computer) and [Cloud storage](#cloud-storage) below). **Add a folder** adds another of either kind.
-Beside a Dropbox or OneDrive folder, **Open in Dropbox** (or OneDrive) opens it on that service's website. Under each
-folder, **Read only: the app never changes a file in this folder** and the date it was added: the app reads the
-folder's files and never edits, moves or deletes one. The only thing it adds is a document you ask it to save, in its
-own `_CiteSeal` folder (see [What the app adds to your storage](#what-the-app-adds-to-your-storage)).
+(see [A folder on this computer](#a-folder-on-this-computer) and [Cloud storage](#cloud-storage) below). **Add a
+folder** adds another of either kind. Beside a Dropbox or OneDrive folder, **Open in Dropbox** (or OneDrive) opens it
+on that service's website.
+
+Under each folder is the line **Read only: the app never changes a file in this folder** and the date it was added.
+The app reads the folder's files and never edits, moves or deletes one. The only thing it adds is a document you ask
+it to save, in its own `_CiteSeal` folder (see [What the app adds to your storage](#what-the-app-adds-to-your-storage)).
 
 Removing a folder stops the assistant reaching it. The app asks you to confirm first. Documents already
 acquired keep their evidence records and fingerprints.
@@ -34,10 +38,10 @@ Click **Check the documents**. The app reads every file in the folder and finds 
 fingerprint, not its name, so a renamed file is still found. Before anything changes, it shows:
 
 - the documents found with the same fingerprint, and where each one is now;
-- the documents with a same-named file whose content differs. These are not taken for the document on record;
+- the documents with a same-named file whose content differs, which the app does not take for the document on record;
 - the documents not found at all.
 
-Click **Point the folder here** to apply it. The folder and every document found are pointed at their new place.
+Click **Point the folder here** to apply it. The app points the folder and every document found at their new place.
 Fingerprints never change, and each document is checked against its fingerprint again whenever it is read. A
 document not found keeps its evidence record and findings, and its record still names where it was. If none of the
 documents on record are in the folder you chose, nothing changes.
@@ -65,7 +69,8 @@ Choose **A folder on this computer** and pick the folder. There is no account an
 ## Cloud storage
 
 The app reads documents from Dropbox and OneDrive. It never edits, replaces, moves, renames or deletes
-anything there. It does add files of its own, in one folder, described next.
+anything there. It does add files of its own, in one folder named `_CiteSeal`. To connect an account, see
+[Dropbox and OneDrive: just sign in](#dropbox-and-onedrive-just-sign-in).
 
 ### What the app adds to your storage
 
@@ -147,8 +152,8 @@ to copy. In short:
 The write permission only lets the app add its own files in `_CiteSeal` (see
 [What the app adds to your storage](#what-the-app-adds-to-your-storage)); it never changes a file of yours.
 
-Both registrations use the redirect address `http://localhost:47823/oauth/callback`, where your browser hands the sign-in back to
-the app on this computer.
+Both registrations use the redirect address `http://localhost:47823/oauth/callback`, where your browser hands the
+sign-in back to the app on this computer.
 
 The services' settings pages change; if a step in the app does not match what you see, look for the names above.
 
@@ -160,8 +165,8 @@ Nothing in the account is changed, and files and evidence already acquired are n
 
 ### What the app can see
 
-Connecting an account lets the app read what that account can read. A project narrows this: the assistant can reach only
-the project's folders, and cannot list, search or open anything outside them.
+Connecting an account lets the app read what that account can read. A project narrows this: the assistant can reach
+only the project's folders, and cannot list, search or open anything outside them.
 
 ### Dropbox shared folders in a shared project
 

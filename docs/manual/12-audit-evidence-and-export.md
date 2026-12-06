@@ -1,16 +1,23 @@
 # 12. Audit, evidence and export
 
-What makes a review something you can stand behind: the audit log's record of everything that happened, the evidence record kept for every document opened, and the report you export at the end.
+This chapter covers the record the app keeps of a review and how to take the review out of the app:
+
+- the [audit log](#audit-log) of everything that happened in a project, which you can verify, filter and read entry
+  by entry;
+- the [evidence record](#evidence) kept for every document opened;
+- [exporting a review](#exporting-a-review) as a PDF report, a Word document, an Excel workbook of the findings or
+  JSON data.
 
 ## Audit log
 
 The audit log is in the project's **⋯** menu, under **Project settings** › **Audit log**. It shows what happened in
-the project: who did what, every step the assistant took, what was sent to
-which model in each call, and which model, at which address, produced each reply. Entries cannot be edited. Each
-carries a fingerprint of the project's entry before it, so a changed or deleted entry shows; this link from entry to
-entry is the project's chain. **Verify the audit log** recomputes this project's chain, and only this project's: a
-problem in another project's entries does not affect the result. It reports how many entries verify, or the entry and
-time where the chain stops.
+the project: who did what, every step the assistant took, what was sent to which model in each call, and which model,
+at which address, produced each reply.
+
+Entries cannot be edited. Each carries a fingerprint of the project's entry before it, so a changed or deleted entry
+shows; this link from entry to entry is the project's chain. To check it, press **Verify the audit log**. It
+recomputes this project's chain, and only this project's: a problem in another project's entries does not affect the
+result. It reports how many entries verify, or the entry and time where the chain stops.
 
 In a project shared through a workspace server, the chain checked is the project's shared log, which the server keeps
 for the project alone. On this computer, each project's entries have had a chain of their own since December 3, 2026.
@@ -39,12 +46,13 @@ each document made, for example: "Rey Rodrigues made pages 3 to 5 of “20181015
 “State's Exhibit 302”, recorded as “… .pdf” (SHA-256 …); the boundaries were drawn by a person." The last clause says who
 proposed the boundaries: **the app's detector proposed the boundaries** (taken exactly as proposed), **the boundaries
 were drawn by a person** (you changed the pages or the title, or split or merged them), or **the assistant proposed the
-boundaries**. When you used a title a model read from the first page, the entry goes on: "; the title was read from the first
-page by Qwen Token Plan · deepseek-v4.1-flash-1017 and accepted by a person." Each page picture sent for that is its own
-entry, "sent page 164 of “Exhibits Volume 13.pdf” as a picture, to read its exhibit label to …", with the model's answer
-recorded as one that is a suggestion for a person to decide on. Looking for the documents in a file, and each time it is opened for that, are recorded like any other
-reading of it ("to look for the documents inside it", "to split it into documents"). A part's export lists the pages and
-file it was cut from (see [chapter 3](03-files.md#files-that-hold-several-documents)).
+boundaries**. When you used a title a model read from the first page, the entry goes on: "; the title was read from the
+first page by Qwen Token Plan · deepseek-v4.1-flash-1017 and accepted by a person." Each page picture sent for that is
+its own entry, "sent page 164 of “Exhibits Volume 13.pdf” as a picture, to read its exhibit label to …", with the
+model's answer recorded as a suggestion for a person to decide on. Looking for the documents in a file, and each time it
+is opened for that, are recorded like any other reading of it ("to look for the documents inside it", "to split it into
+documents"). A part's export lists the pages and file it was cut from (see
+[chapter 3](03-files.md#files-that-hold-several-documents)).
 
 The **What happened** column says each entry in a plain sentence, for example: "The AI assistant (for Rey Rodrigues)
 searched “20181015-Day-1.pdf” for “exhibit”." The app works the sentence out from the recorded entry by fixed rules,
@@ -68,24 +76,24 @@ accepted. A file from Dropbox, OneDrive or Box is checked against the fingerprin
 "…; it matched the provider's own hash." Entries written by earlier versions of the app credit these reads to the
 person who ran the check or added the folder, as they were recorded.
 
-In a project that is not shared, the **#** column is the entry's number in the whole log of this computer, which also holds entries that belong to no
-project (the app starting, a change of settings) and entries of other projects. So the numbers of one project's entries
-can skip, and the highest can be larger than the count above the log.
+In a project that is not shared, the **#** column is the entry's number in the whole log of this computer, which also
+holds entries that belong to no project (the app starting, a change of settings) and entries of other projects. So
+the numbers of one project's entries can skip, and the highest can be larger than the count above the log.
 
 Before December 2026, two copies of the app open on the same computer at once could split the log into two chains for a
-few minutes. **Verify the audit log** reports such a split as a side branch, with when it happened and how many entries are on it, not
-as a break: every entry on both sides is intact and links to an earlier one, and none is missing. The app now continues
-a single chain in that case.
+few minutes. **Verify the audit log** reports such a split as a side branch, with when it happened and how many
+entries are on it. It does not report a break: every entry on both sides is intact and links to an earlier one, and
+none is missing. The app now continues a single chain in that case.
 
 ### Filtering the log and opening an entry
 
 Above the log, three filters narrow it:
 
 - **Status**: **Failed or refused** (a model call that failed, a step of the assistant that failed, a quote the app
-  refused, a file that did not match its fingerprint or the storage service's own fingerprint of it), **Cut short or retried** (a call sent
-  again after the connection dropped, a stopped assistant, a reply cut off at the output limit, a document not found
-  where it was looked for) or **Completed**. The app works the status out by fixed rules, as it does the sentence.
-  Entries that are not completed are marked in the **Action** column.
+  refused, a file that did not match its fingerprint or the storage service's own fingerprint of it), **Cut short or
+  retried** (a call sent again after the connection dropped, a stopped assistant, a reply cut off at the output limit,
+  a document not found where it was looked for) or **Completed**. The app works the status out by fixed rules, as it
+  does the sentence. Entries that are not completed are marked in the **Action** column.
 - **Person**: choose one of these:
   - a person, with everything the assistant did for them;
   - the assistant alone, for one person;
@@ -125,10 +133,11 @@ computer, or the automated checks. Opening a document:
 
 ### No copies are kept, unless you ask
 
-By default the app does not keep documents on this computer. A document is held only while a session step is reading
-it and is deleted when the step ends. A document you open on the document screen is held while it is open on any screen,
-so moving through it does not fetch it again, and deleted when you close it. The next time it is needed, the app reads
-it from its source again and checks it against the fingerprint on record. If the file has changed, the app refuses to
+By default the app does not keep documents on this computer. To keep them, turn on **Keep a sealed copy of every
+document opened**, described at the end of this section. Without it, a document is held only while a session step is
+reading it and is deleted when the step ends. A document you open on the document screen is held while it is open on any
+screen, so moving through it does not fetch it again, and deleted when you close it. The next time it is needed, the app
+reads it from its source again and checks it against the fingerprint on record. If the file has changed, the app refuses to
 read past the change, says so, and records it; opening the file again records the new version as a separate entry.
 
 What does stay on this computer:
@@ -178,9 +187,17 @@ project it covers every member's calls, because the audit log is shared.
 ## Exporting a review
 
 **Export review…** asks which kind of file you want: a PDF report, the same report as a Word document, an Excel
-workbook of the findings, or JSON data.
-Whichever you choose, the export is written to the audit log with the file's fingerprint, so a copy can later be
-checked against the log. None of them contains the documents themselves.
+workbook of the findings, or JSON data. Whichever you choose, the export is written to the audit log with the file's
+fingerprint, so a copy can later be checked against the log. None of them contains the documents themselves.
+
+Parts of a review have exports of their own, described in their chapters:
+
+- a session, as a PDF or a Word document ([chapter 2](02-projects-and-sessions.md#exporting-a-session));
+- a document with its comments, as a PDF or a Word document
+  ([chapter 3](03-files.md#exporting-a-documents-comments));
+- a scan, as a PDF that can be searched ([chapter 3](03-files.md#a-searchable-pdf-of-a-scan));
+- the chronology, as a PDF, a Word document or a CSV ([chapter 6](06-chronology.md#exporting-the-chronology));
+- a review table, as an Excel workbook or a CSV ([chapter 7](07-review-tables.md#exporting-a-review-table)).
 
 When the file is saved, the dialog shows the same fingerprint with a **Copy** button, and **Show in folder** opens the
 folder it was saved to. Send the fingerprint separately from the file, for example in the covering email, so whoever
@@ -218,12 +235,12 @@ fingerprint of exactly what the server returned, and the page's main text withou
 fetched, the report says so and is still made. A model on your own hardware has no page to fetch. Each fetch is an
 entry in the audit log.
 
-What the copy tells you: what the provider published that day. It does not show which terms your own account is under,
-or that the provider keeps to them.
+The copy shows what the provider published that day. It does not show which terms your own account is under, or that
+the provider keeps to them.
 
 ### Word report
 
-The PDF report's contents as a Word document, to edit or paste from: the same sections in the same order, with
+The PDF report's contents as a Word document, to edit or paste from. It has the same sections in the same order, with
 headings, tables and quotations as Word's own, fingerprints in a monospace face, and a line at the foot of each page
 with its number. It is written from the same pages the PDF is printed from, so it also copies the providers'
 data-handling terms as of now. The PDF's colors and layout are not carried over. Hand over the PDF when the report

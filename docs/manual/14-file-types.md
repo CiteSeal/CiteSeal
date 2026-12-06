@@ -1,22 +1,21 @@
 # 14. Documents, pictures, video and sound
 
 Every file the assistant opens, whatever its type, is acquired (read from its source and recorded) and given a
-fingerprint. What differs is how much of it
-the assistant can read.
+fingerprint. What differs is how much of it the assistant can read.
 
 | Kind of file | How it is read | Can be quoted in a finding |
 |---|---|---|
-| PDF with text, Word (.docx and .doc, see below), and any plain-text file: text, CSV, HTML, source code, scripts, logs | The text is taken from the file. A page that is a scan, or whose text is a poor reading, is read by OCR instead (see [below](#text-read-by-ocr)). | Yes |
-| Email: a message (.eml, Outlook .msg) or a mailbox (.mbox, or an Outlook data file: .pst, .ost) | Each message's headers and body; its attachments open as documents of their own (see below). | Yes |
-| PowerPoint presentation (.pptx, .ppt, and slide shows: .ppsx, .pps) | Each slide's text, a slide to a unit, in the order of the slide show, with its speaker notes and comments (see [below](#powerpoint-presentations)). | Yes, with the slide |
+| PDF with text, Word (.docx and .doc, see [below](#word-documents)), and any plain-text file: text, CSV, HTML, source code, scripts, logs | The text is taken from the file. A page that is a scan, or whose text is a poor reading, is read by OCR instead (see [below](#text-read-by-ocr)). | Yes |
+| Email: a message (.eml, Outlook .msg) or a mailbox (.mbox, or an Outlook data file: .pst, .ost) | Each message's headers and body; its attachments open as documents of their own (see [below](#email)). | Yes |
+| PowerPoint presentation (.pptx, .pptm, .ppt, and slide shows: .ppsx, .pps) | Each slide's text, a slide to a unit, in the order of the slide show, with its speaker notes and, in a .pptx, its comments (see [below](#powerpoint-presentations)). | Yes, with the slide |
 | WhatsApp chat export (a .txt file, on its own or in a ZIP) | Each message with its date, time and sender; the files it names open when the project has them (see [below](#whatsapp-chat-exports)). | Yes |
 | ZIP archive (.zip) | The list of the files in it; each file is unpacked as a document of its own and read as what it is (see [below](#zip-archives)). | The list, yes; each file, as a document of its own |
-| Spreadsheet: Excel (.xlsx, .xlsm, .xls) or OpenDocument (.ods) | Each sheet's cells, row by row, with its formulas, comments and what it keeps hidden; an .xls also its hyperlinks, data validation, text boxes, headers and footers, charts, defined names, links and macros (see below). | Yes, with the sheet and cells |
+| Spreadsheet: Excel (.xlsx, .xlsm, .xls) or OpenDocument (.ods) | Each sheet's cells, row by row, with its formulas, comments and what it keeps hidden; an .xls also its hyperlinks, data validation, text boxes, headers and footers, charts, defined names, links and macros (see [below](#spreadsheets)). | Yes, with the sheet and cells |
 | Scanned PDF, photograph or screenshot of a document (PNG, JPEG, WebP, BMP, GIF, HEIC) | Read by text recognition (OCR) on this computer: the app reads the printed text in the picture or scan. | Yes, labeled "read by OCR" |
-| Photograph of something else | The details stored inside the file (such as its author, dates and the software that made it), and the model can look at it. | No (see below) |
+| Photograph of something else | The details stored inside the file (such as its author, dates and the software that made it), and the model can look at it. | No (see [below](#pictures)) |
 | Video (MP4, MOV, WebM) | Up to 40 frames spread across the video, no closer than a second apart, with on-screen writing read by OCR; the model can look at frames. What is said is read once you make a speech transcript. | On-screen writing, labeled with frame and time; speech, from its transcript |
 | Sound recording (MP3, WAV, M4A, AAC, OGG, Opus, FLAC) | Not read until you make a speech transcript: the app writes out what is said, on this computer. You can play it in the app. | Yes, from the speech transcript, with the time |
-| Handwriting | OCR is unreliable, and so is a handwritten number on a sticker; the model looks at the picture and reads it itself. | Only from a formatted transcript (see below) |
+| Handwriting | OCR is unreliable, and so is a handwritten number on a sticker; the model looks at the picture and reads it itself. | Only from a formatted transcript (see [below](#handwriting)) |
 | Anything else (OpenDocument text and presentations, other kinds of archive such as .rar and .7z) | Acquired and fingerprinted; the stored details where available. | No |
 
 ## Word documents
@@ -42,15 +41,20 @@ sections like any text document:
   The text then starts with a line saying which of these the document has. Quote such text with its brackets, as
   it reads.
 
-Formatting, pictures and embedded objects are not read. Neither is a Word 6.0/95 file; the app says so, and the file
-is still acquired and fingerprinted. A `.doc` that is really a web page or plain text, as some programs save one, is
-read as text.
+Formatting, pictures and embedded objects are not read. Neither is a Word 6.0/95 file; the app says so, and the file is
+still acquired and fingerprinted. A `.doc` that is really a web page or plain text, as some programs save one, is read
+as text.
+
+A `.docx` read by an earlier version of the app lacks its notes, headers and comments, leaves out deleted and moved-away
+text without saying so, and runs hidden text in with the rest. It is read again the next time it is opened or an
+automated check runs. An ordinary document keeps its section numbers. One with line breaks within paragraphs has those
+lines kept apart when it is read again, so a section may start a few words earlier or later than it did.
 
 ### Documents saved with a password to open
 
-A Word document, an Excel workbook or a PowerPoint presentation (`.pptx`) can be saved with a **password to open**. Such a file is encrypted, so nothing
-in it can be read without the password. Open it on the document screen and the app asks for the password. Give the
-right one and the document is read like any other.
+A Word document, an Excel workbook or a PowerPoint presentation (`.pptx`) can be saved with a **password to open**. Such
+a file is encrypted, so nothing in it can be read without the password. Open it on the document screen and the app asks
+for the password. Give the right one and the document is read like any other.
 
 - A password that opens the document is kept for the project on this computer, encrypted, like the app's other
   secrets. Every document of the project that opens with it is read from then on without asking: on the document
@@ -67,20 +71,13 @@ right one and the document is read like any other.
   Excel 97–2003 does encrypt an .xls protected only against changes, with a password of its own that every copy of
   Excel knows; the app opens such a workbook without asking.
 
-Earlier versions of the app could not read a document saved with a password to open at all.
-
-Earlier versions of the app read a `.docx` without its notes, headers and comments; they left out deleted and
-moved-away text without saying so, and ran hidden text in with the rest. A `.docx` read that way is read again the
-next time it is opened or an automated check runs. An ordinary document reads as before, so its sections keep their
-numbers; one with line breaks within paragraphs used to have those lines run together, and now keeps them apart, so a
-section may start a few words earlier or later than before.
-
 ## PowerPoint presentations
 
-A presentation, whether a `.pptx` (PowerPoint 2007 and later, and a `.pptm` or a slide show saved as `.ppsx`) or a
-`.ppt` (PowerPoint 97 to 2003, or a `.pps`), is read a slide to a unit, in the order the slides are shown, whatever
-order the file keeps them in. A citation, a highlight or a search hit says which slide ("slide 4"), and the document
-screen shows each slide's words as a card labeled with its number.
+A PowerPoint presentation is read slide by slide: each slide's words, then its speaker notes and, in a `.pptx`, its
+comments. The app reads a `.pptx` (PowerPoint 2007 and later, and a `.pptm` or a slide show saved as `.ppsx`) and a
+`.ppt` (PowerPoint 97 to 2003, or a `.pps`). Each slide is a unit, in the order the slides are shown, whatever order the
+file keeps them in. A citation, a highlight or a search hit says which slide ("slide 4"), and the document screen shows
+each slide's words as a card labeled with its number.
 
 - **The words on the slide**, shape by shape: the title first, as PowerPoint puts it, then the other text, a paragraph
   to a line. A table reads as its rows, its cells separated by tabs. In a `.pptx`, a picture is given by its
@@ -90,14 +87,17 @@ screen shows each slide's words as a card labeled with its number.
 - **Comments** come last in a `.pptx`, under `--- Comments ---`, each with its author and when it was made, replies
   after the comment they answer: `Dana Reyes, 2023-03-14 09:30: Check the 12% against the ledger`.
 
-The slides' look, their pictures themselves, charts, diagrams (SmartArt) and embedded objects are not read, and a
-`.ppt`'s comments are not read either. A `.pptx` saved with a password to open asks for its password like a Word
-document (see [below](#documents-saved-with-a-password-to-open)). A `.ppt` saved with one cannot be read: the app does
-not open encrypted PowerPoint 97–2003 files, and says to save the presentation as `.pptx` in PowerPoint. A PowerPoint
-95 file or older is not read either; the app says so. Each is still acquired and fingerprinted.
+The slides' look, their pictures themselves, charts, diagrams (SmartArt) and embedded objects are not read, and neither
+are a `.ppt`'s comments. A PowerPoint 95 file or older is not read; the app says so, and the file is still acquired and
+fingerprinted.
 
-Earlier versions of the app did not read presentations at all. One passed over then is read the next time it is
-searched, opened or an automated check runs.
+A `.pptx` saved with a password to open asks for its password like a Word document (see [Documents saved with a password
+to open](#documents-saved-with-a-password-to-open)). A `.ppt` saved with one cannot be read: the app does not open
+encrypted PowerPoint 97–2003 files, and says to save the presentation as `.pptx` in PowerPoint. The file is still
+acquired and fingerprinted.
+
+A presentation that an earlier version of the app passed over is read the next time it is searched, opened or an
+automated check runs.
 
 ## Email
 
@@ -116,12 +116,15 @@ A long message is split into sections, like a text document.
 
 ### Outlook data files (.pst and .ost)
 
-An Outlook data file is one document, a mailbox: each item in it is a message of its own, cited as "message 12" and
-shown on its own page, as in an .mbox. Its file can be up to 50 GB. A file over 200 MB is copied into the app a piece
-at a time and read from that copy on this computer, never all at once, so the app needs that much free space where it
-keeps its copies, and a little more (see [chapter 15](15-limits-and-troubleshooting.md#troubleshooting)). Reading
-a large one takes a while: it is listed at the bottom of the sidebar meanwhile, with how many of its messages are read.
-If the app is closed while it reads, the reading starts again from the beginning the next time the file is opened.
+An Outlook data file (`.pst`, or the offline `.ost`) holds a whole mailbox. The app reads it as one document: each item
+in it is a message of its own, cited as "message 12" and shown on its own page, as in an .mbox. Mail is read, and so are
+appointments, contacts, tasks, notes and journal entries, each with the folder it is in and a list of its attachments.
+
+The file can be up to 50 GB. A file over 200 MB is copied into the app a piece at a time and read from that copy on this
+computer, never all at once, so the app needs that much free space where it keeps its copies, and 512 MB more (see
+[chapter 15](15-limits-and-troubleshooting.md#troubleshooting)). Reading a large file takes a while: meanwhile it is
+listed at the bottom of the sidebar, with how many of its messages are read. If the app is closed while it reads, the
+reading starts again from the beginning the next time the file is opened.
 
 Each message is written as its headers (From, To, Cc, Bcc, Date, Subject), then **Folder:**, the folder it is in
 (`Inbox/Projects`), and its attachments, and then its body. The addresses and the Date are read from the headers the
@@ -140,7 +143,7 @@ as a reader of the HTML sees it; where it has only rich text (RTF), its words.
   a meeting invitation included, is an attachment. A message attached whole to a message is listed but cannot be
   unpacked, as with a .msg.
 - **Limits.** One Outlook data file is read up to 50,000 messages, up to 20,000 characters of any one message's body,
-  and up to 50 million characters of text in all. Nothing is left out without saying so: a message cut short ends with
+  and up to 50 million characters of text in all. The app says what it leaves out: a message cut short ends with
   a line saying how many more characters it has, and when reading stops early, a last page headed **About this
   mailbox (written by the app, not part of the file)** says after which message it stopped and why. To read the rest,
   export the later folders in Outlook to a smaller data file and add that.
@@ -151,9 +154,9 @@ as a reader of the HTML sees it; where it has only rich text (RTF), its words.
   above and below. Going to a highlight, a finding or a search result in another stretch brings that stretch up.
 
 The app reads files from Outlook 97 to 2002 (ANSI) and from Outlook 2003 and later (Unicode), including the offline
-files Outlook 2013 and later write. It reads a file saved with Outlook's usual "compressible" encryption or none, and a
-file with a password set in Outlook, which does not encrypt what is in it, without asking for the password. It cannot
-read a file saved with Outlook's "high" encryption, or one that is damaged; it says which (see
+files Outlook 2013 and later write. It reads a file saved with Outlook's usual "compressible" encryption or with none. A
+password set in Outlook does not encrypt what is in the file, so the app reads such a file without asking for the
+password. It cannot read a file saved with Outlook's "high" encryption, or one that is damaged; it says which (see
 [chapter 15](15-limits-and-troubleshooting.md#troubleshooting)).
 
 ### Attachments
@@ -190,15 +193,23 @@ A thread printed to PDF is a PDF like any other: it opens as its pages. The mess
 
 ## WhatsApp chat exports
 
-WhatsApp's **Export chat** writes a chat as a text file. On an iPhone it is `_chat.txt`, inside a ZIP archive named like
-"WhatsApp Chat - Ana Diaz.zip", with the photos and other files beside it when the chat is exported with media. On
-Android it is a file named like "WhatsApp Chat with Ana Diaz.txt", with the media sent alongside.
+A WhatsApp chat export is the text file that WhatsApp's **Export chat** writes. The app reads it as a chat: each message
+with the date and time it was sent, as written, and who sent it. The document screen shows each message under its
+sender, and a file a message names opens when the project has it.
 
-The app knows such a file by what it says, not by its name. A `.txt` file, or one unpacked from a ZIP archive, is read
-as a chat when its first line is a message line; when it holds at least three, all written in one form, at least one of
-them sent by someone; when nine in ten or more of its lines that start with a date are such message lines; and when
-its dates agree on which way round they are written (see below). Any other text file is read as text, exactly as
-before.
+On an iPhone the file is `_chat.txt`, inside a ZIP archive named like "WhatsApp Chat - Ana Diaz.zip", with the photos
+and other files beside it when the chat is exported with media. On Android it is a file named like "WhatsApp Chat with
+Ana Diaz.txt", with the media sent alongside.
+
+The app knows such a file by its lines, whatever it is named. A `.txt` file, on its own or unpacked from a ZIP archive,
+is read as a chat when all of these are so:
+
+- its first line is a message line;
+- it holds at least three message lines, all written in one form, at least one of them sent by someone;
+- nine in ten or more of its lines that start with a date are such message lines;
+- its dates agree on which way round they are written (see below).
+
+Any other text file is read as text.
 
 **What is read.** Each message: the date and time it was sent, as written, who sent it, and what they said. A line
 that does not start with a date goes on with the message before, so a message of several lines is one message. Both
@@ -215,7 +226,7 @@ system lines, sent by no one; an iPhone writes them under the chat's own name, w
 
 **The text is the file's.** Nothing is rewritten or reordered: quotes are checked word for word against the file's own
 text, the date and the name included when you quote them. The chat is split into sections like any text document, of
-about 3,000 characters, but always between two messages, never inside one. A message longer than a section is a
+about 3,000 characters, but always between two messages. A message longer than a section is a
 section of its own. Search finds a chat's words and opens the chat at the section they are in.
 
 **On the document screen** a bar above the chat says how many messages it has, who wrote in it, the dates of the first
@@ -236,10 +247,10 @@ file that is not there is shown by name only. A chat exported without media says
 omitted" instead; a deleted message says "This message was deleted"; an edited one ends with "<This message was
 edited>". Each is shown as written.
 
-**What is not read.** The export holds only what WhatsApp writes in it: not who owned the phone, not the message a
-reply quoted, reactions, or anything said in a call. Names are those the exporting phone had saved, or phone numbers.
-The files a chat sent are read as documents of their own, not as part of the chat. Exports of other chat apps (Slack,
-Teams and others) are read as plain text.
+**What is not read.** The export holds only what WhatsApp writes in it. It does not say who owned the phone, and it
+leaves out the message a reply quoted, reactions, and anything said in a call. Names are those the exporting phone had
+saved, or phone numbers. The files a chat sent are read as documents of their own, not as part of the chat. Exports of
+other chat apps (Slack, Teams and others) are read as plain text.
 
 **Which way round the dates are.** A phone writes dates in its own order: 14/03/2023 is day first, 3/14/23 month
 first. The app decides the order once, for the whole chat, from the chat itself: a date whose first number is over 12
@@ -252,15 +263,18 @@ on the People tab the chat's messages are listed with their dates as written and
 
 A chat the project read as plain text before December 6, 2026 is cut at the same places as before wherever no
 message ran across a cut, so the section numbers its highlights and quotes give still point at the same words. Where a
-message did run across one, that message now starts the next section, and the sections after it may be numbered
+message did run across one, that message starts the next section, and the sections after it may be numbered
 differently once the chat is read again. Until then the screen shows the rest of such a message at the top of the
 next section.
 
 ## ZIP archives
 
-A `.zip` file reads as the list of the files in it: for each one, its path inside the archive, its size, and when it
-was last changed as the archive records it (in the time of the computer that made the archive). The assistant, search
-and the document screen all see this list as the archive's text.
+A ZIP archive (`.zip`) gives two things: the list of the files in it, which is the archive's own text, and each of those
+files, unpacked as a document of its own and read as what it is.
+
+The list gives, for each file, its path inside the archive, its size, and when it was last changed as the archive
+records it (in the time of the computer that made the archive). The assistant, search and the document screen all see
+this list as the archive's text.
 
 When the archive is read, each file in it is unpacked, byte for byte, as a document of its own: fingerprinted, listed on
 the Files tab under the archive, described as "A file from the archive", and read like any other document (a PDF, a
@@ -292,8 +306,8 @@ Some files in an archive are listed but not unpacked. The list says why beside e
   size than the archive says.
 - **Compressed in a way the app cannot unpack.** Most archives use the usual compression, which it can.
 
-Folders are not listed as files; the path of each file says where it was. A path inside an archive is only ever a
-name: nothing is written anywhere by it.
+An archive split across several files is not read. Folders are not listed as files; the path of each file says where it
+was. A path inside an archive is only ever a name: nothing is written anywhere by it.
 
 ### Archives inside archives
 
@@ -340,8 +354,9 @@ numbered as a sheet of its own and saying which part it is ("rows 1–850, part 
 
 ### What else an .xls gives
 
-An .xls is also read for the words it keeps outside its cells. Each kind is listed under the sheet's rows, under a
-heading of its own:
+Besides its cells, formulas and comments, an .xls is read for what it keeps outside its cells: hyperlinks, data
+validation, text boxes, page headers and footers, charts, defined names, links to other files and macros. Each kind is
+listed under the sheet's rows, under a heading of its own:
 
 - **Hyperlinks**, with their cells and where they go: a web address, a file, or a place in the workbook, and the
   tooltip shown over them. Quoted, a hyperlink is recorded as `Ledger!A3 (hyperlink)`.
@@ -367,14 +382,15 @@ workbook. A file cut short is read as far as it goes, and the sheet where it end
 
 Pictures and formatting (colors, bold, merged cells) are not read; neither are an .xlsx's hyperlinks, data validation,
 text boxes, headers and footers, charts, defined names or macros. An Excel 2.x–4.0 workbook (from before 1993) is not
-read; the app says so, and the file is still acquired and fingerprinted. A workbook saved with a password to open
-asks for it on the document screen, as a Word document does (see
-[Documents saved with a password to open](#documents-saved-with-a-password-to-open)); an Excel 5.0/95 one is not
-opened with a password, and the app says so.
+read; the app says so, and the file is still acquired and fingerprinted.
 
-Earlier versions of the app read an .xls without the text of its formulas, the lists above or its macro sheets' cells,
-and wrote time past a day as the time of day. A workbook read that way is read again the next time it is opened or an
-automated check runs. Its cells read as before, so quotations from them are still found and cited the same way.
+A workbook saved with a password to open asks for it on the document screen, as a Word document does (see [Documents
+saved with a password to open](#documents-saved-with-a-password-to-open)); an Excel 5.0/95 one is not opened with a
+password, and the app says so.
+
+An .xls read by an earlier version of the app lacks the text of its formulas, the lists above and its macro sheets'
+cells, and has time past a day written as the time of day. It is read again the next time it is opened or an automated
+check runs. Its cells read as before, so quotations from them are still found and cited the same way.
 
 ## HEIC photographs
 
@@ -396,20 +412,21 @@ copied; the audit log records how many the file holds.
 
 ## Text read by OCR
 
-OCR runs on your computer; the picture is not sent anywhere for it. It reads printed English. Every scanned page of a
-PDF is read by OCR, however long the document. Several pages are read at once (up to four, fewer on a computer with
-few processor cores), shared by everything reading at the time. A page takes one to two seconds, so a scan of 1,000
-pages takes about half an hour.
+Text recognition (OCR) reads the printed words in a scan or a picture, so that they can be searched and quoted. It runs
+on your computer; the picture is not sent anywhere for it. It reads printed English. Every scanned page of a PDF is read
+by OCR, however long the document. Several pages are read at once (up to four, fewer on a computer with few processor
+cores), shared by everything reading at the time. A page takes one to two seconds, so a scan of 1,000 pages takes about
+half an hour.
 
 Each page is kept as soon as it is read. If the reading stops part way, because the app was closed or a page could not
 be read, it goes on from the next page the next time the document is opened, and pages already read are not read
 again. Only one page's picture is held at a time for each page being read, so a long scan does not fill the
 computer's memory.
 
-Earlier versions of the app read at most the first 300 scanned pages of a PDF; later pages kept the text the file has
-of its own, which can be a poor earlier reading (wrong digits in dates and numbers) or nothing. A document read that
-way says so under **Text recognition** in the panel beside the page, naming the pages ("Text recognition has not read
-pages 301–1116"), and the assistant is told the same pages when it opens or reads the document. Press **Read again
+A PDF read by an earlier version of the app has at most its first 300 scanned pages read by OCR; later pages keep the
+text the file has of its own, which can be a poor earlier reading (wrong digits in dates and numbers) or nothing. Such a
+document says so under **Text recognition** in the panel beside the page, naming the pages ("Text recognition has not
+read pages 301–1116"), and the assistant is told the same pages when it opens or reads the document. Press **Read again
 with text recognition** to read every page; for a document split from such a file, read the file again.
 
 A document is read by OCR the first time anyone opens it, you or a helper, or when the app indexes it for search.
@@ -432,9 +449,9 @@ For the second and third, the app trusts its own reading only when OCR was fairl
 more). Then OCR's reading becomes the page's text, and the page is marked as read by OCR like any other. When OCR was
 less sure, the file's own text stays as the page's text.
 
-The file's own text is not thrown away. When OCR's reading takes the place of it, the app keeps the file's own text
-aside with the reason it was set aside, and writes it under that page in the document's plain-text version (see
-[chapter 3](03-files.md#text-versions-of-documents-read-by-ocr)), after a line such as:
+When OCR's reading takes the place of the file's own text, the app keeps that text aside with the reason it was set
+aside, and writes it under that page in the document's plain-text version (see [chapter
+3](03-files.md#text-versions-of-documents-read-by-ocr)), after a line such as:
 
 ```
 --- page 3: the file's own text, set aside (the page is a scan with a hidden text layer) ---
@@ -468,11 +485,12 @@ A header or footer is a line that repeats near the top or bottom of most pages, 
 pages for the app to tell one. A quote is checked without these lines, and a quote that runs across a line that ends
 in a hyphen is still found, whether the word is joined, hyphenated or spaced.
 
-The words are laid over the page in the order you read it, so a selection can begin in a header and run on into the
-body, or run from the body into a footer or a stamp, though the page's text writes those lines after the body. Such a
-quote is found, as long as each part is where the selection would have passed through: it ends a header (or the
-body), and the part after it begins the body (or the footer or stamp), with any whole lines between. The same words in
-another order, or beginning partway into a header, are not on the page that way and are refused.
+On the page, the words are laid over the scan in the order you read it, though the page's text writes headers, footers
+and stamps after the body. A selection can therefore begin in a header and run on into the body, or run from the body
+into a footer or a stamp. Such a quote is found, as long as each part is where the selection would have passed through:
+it ends a header (or the body), and the part after it begins the body (or the footer or stamp), with any whole lines
+between. The same words in another order, or beginning partway into a header, are not on the page that way and are
+refused.
 
 Where a page sets short lines across from each other, as in the caption of a court filing (the parties down the left,
 the court and the cause number down the right), the lines are written row by row, as you read them, with three spaces
@@ -486,7 +504,7 @@ COUNTY OF ALLEN ~~)   CAUSE NO.: 02D08-2210-MR-1
 
 This is done only where the lines on one side stand alone, each across from a line of the other, and are short. Two
 columns of running text, two blocks that each run down the page (an address beside an address), a table and a list are
-left as they were read. A page where this is not clear is written exactly as before.
+left as they were read, and so is a page where this is not clear.
 
 On a court transcript page with line numbers down the left margin, each number is kept at the start of the line it
 numbers (` 12  Q. Where were you that night?`), so the assistant can cite page and line. A quote that runs across two
@@ -498,10 +516,10 @@ scan or a picture with little writing in it. The document panel counts those pag
 
 ### Screenshots of text messages
 
-A screenshot of a conversation in a messaging app (text messages, iMessage, WhatsApp, Signal and the like) is a
-picture, read by OCR like any other. Read as plain lines, the two sides run together and nothing says who wrote what.
-So when a picture is laid out as a message thread, each message is written under a line saying which side of the
-screen it is on:
+A screenshot of a conversation in a messaging app (text messages, iMessage, WhatsApp, Signal and the like) is a picture,
+read by OCR like any other. When the picture is laid out as a message thread, the app also writes each message under a
+line saying which side of the screen it is on, because plain lines would run the two sides together and say nothing of
+who wrote what:
 
 ```
 Ana Diaz
@@ -527,7 +545,7 @@ was, so that is for you to establish from elsewhere.
 
 A picture is taken for a thread only when the signs are strong: it is no wider than it is tall, its letters are as
 large as a phone draws them, no line is long, and it holds at least four messages, some starting down the left edge
-and some set in and ending near the right. Anything else is written as it was before, so a thread of three messages,
+and some set in and ending near the right. Anything else is written as plain lines, so a thread of three messages,
 a screenshot from a tablet or a computer, and a thread where only one side wrote have no side lines.
 
 What to check against the picture:
@@ -539,9 +557,9 @@ What to check against the picture:
 - **Emoji, pictures and voice notes in the thread are not text** and are not written.
 - **The order is top to bottom**, as on the screen. The times are only those the screenshot shows.
 
-A screenshot read by OCR before this version keeps the text it had; to have its sides written, read it again (see
-[Reading again](#reading-again)). To bring in the conversation itself rather than pictures of it, export the chat
-from the app where you can: an export has every message, its sender and its time.
+A screenshot read by OCR in an earlier version of the app keeps the text it had; to have its sides written, read it
+again (see [Reading again](#reading-again)). To bring in the conversation itself rather than pictures of it, export the
+chat from the app where you can: an export has every message, its sender and its time.
 
 ### Tables on a scanned page
 
@@ -561,11 +579,12 @@ Each cell holds the words OCR read for it, joined by spaces and never moved from
 parenthesis in a cell (`**15,16,18`, `16,(17),18`) stays where it was read. A cell with nothing in it is left empty. A
 heading set over two or three lines is joined into one cell, and a second line in a cell (a date over its time) is kept
 in that cell. Specks of the ruling that OCR read as dots, colons and dashes, and a bar stuck to the edge of a word, are
-left out. The page's other text is written as before, and a page with no table reads exactly as it did.
+left out. The rest of the page's text is written as usual, and so is a page with no table.
 
-A group of words OCR was mostly unsure of is not made into a table. A figure, a screenshot or a chart's labels, read
-as noise, fall into rows and columns as easily as a table does, and a grid of that would only look sure of itself. When
-the median confidence of the words in what would be the table is under 60 percent, the lines stay lines of the page.
+A group of words OCR was mostly unsure of is not made into a table. A figure, a screenshot or a chart's labels, read as
+noise, fall into rows and columns as easily as a table does, and written as a table they would look more certain than
+they are. When the median confidence of the words in what would be the table is under 60 percent, the lines stay lines
+of the page.
 
 A quote that runs across the cells of a row is found: the bars between cells and the row of dashes under the heading
 are not counted. The assistant is told that a page has tables, that a cell is quoted as it stands, and that a cell may
@@ -577,24 +596,25 @@ still reads as plain lines where it was.
 
 ### Reading again
 
-The app reads scans a little differently than it once did. A document read by OCR in an earlier version keeps the text
-version made then: it is read the new way only when you press **Read again with text recognition**, which can take as
-long as the first reading did. A document that has no text version yet is read the new way when it is first opened. The recognizer's name, as the
-text version states it, ends with the version of how a page's words are put together ("page layout 3" since a screenshot of a
-message thread is written with each message's side), so a change there is a new reading on record.
+To make the app read a document again, open a PDF, picture or HEIC photograph and choose **Actions › Read again with
+text recognition** in the panel beside the page. The app throws away the text, words and tables it kept for the document
+and reads them again, which can take as long as the first reading did; the document is listed at the bottom of the
+sidebar meanwhile. The page then shows the new words, and the reading is recorded in the audit log as the document
+opened to read it again. A copy the app made, such as a text version, cannot be read again; read its original. Viewers
+cannot read again ([roles](10-teams.md#roles)).
 
-A document read again this way, or read again and read differently, gets a second plain-text version. It is kept beside the first, which stays on record
-and reads as the words it held, so a finding that quoted it is still checked against those words. Reading it again
-after that, with the same settings, adds no further version.
+Earlier versions of the app put a page's words together a little differently. A document read by OCR in an earlier
+version keeps the text version made then, and is read the current way only when you read it again. A document that has
+no text version yet is read the current way when it is first opened. The recognizer's name, as the text version states
+it, ends with the version of how a page's words are put together ("page layout 3" since a screenshot of a message thread
+is written with each message's side), so a change there is a new reading on record.
 
-A highlight or a quote on a word that is now read differently is checked against the page's words as they are now;
-see [chapter 15](15-limits-and-troubleshooting.md#troubleshooting).
+A document read again this way, or read again and read differently, gets a second plain-text version. It is kept beside
+the first, which stays on record and reads as the words it held, so a finding that quoted it is still checked against
+those words. Reading it again after that, with the same settings, adds no further version.
 
-To make the app read a document again, open a PDF, picture or HEIC photograph and choose **Actions › Read again with text
-recognition** in the panel beside the page. The text, words and tables kept for it are thrown away
-and read again, listed at the bottom of the sidebar while it is read. The page then shows the new words, and the
-reading is recorded in the audit log as the document opened to read it again. A copy the app made, such as a text
-version, cannot be read again; read its original. Viewers cannot read again ([roles](10-teams.md#roles)).
+A highlight or a quote on a word that is now read differently is checked against the page's words as they are now; see
+[chapter 15](15-limits-and-troubleshooting.md#troubleshooting).
 
 ### When OCR was unsure of a page
 
@@ -603,19 +623,20 @@ recognition was unsure of 3 pages (pages 4, 9, 12). The words it read there may 
 that page, and with more than six pages, **Next unsure page** goes to the next one. Beside it is **Have a model
 read this document**. It opens the same dialog as **Transcribe…**, with **From page pictures** already chosen, so only
 models that can read pictures are offered (see [Formatted transcripts](#formatted-transcripts)). Nothing is sent until
-you press the dialog's button, and it names where the pictures go first. Each page sent is logged as ever.
+you press the dialog's button, and it names where the pictures go first. Each page sent is logged.
 
 ![The panel beside a long scan: the pages text recognition was unsure of, as links, with Next unsure page and Have a model read this document](../screens/text-recognition.png)
 
 ## Formatted transcripts
 
 OCR gives plain text and loses most of the layout: a form loses which answer goes with which question, and a table the
-app does not find (see [Tables on a scanned page](#tables-on-a-scanned-page)) becomes a run of words. Where that matters for a scan or photograph, make a transcript in one of two ways:
+app does not find (see [Tables on a scanned page](#tables-on-a-scanned-page)) becomes a run of words. Where that matters
+for a scan or photograph, make a transcript in one of two ways:
 
-- **From the document:** open a PDF or picture and choose **Actions › Transcribe…** at the head of its details (it is also on the
-  file's row on the Files tab), then choose how. It starts on what the project's **Project settings** say transcripts are
-  made from, the scanned text unless you chose page pictures there
-  ([chapter 2](02-projects-and-sessions.md#project-settings)):
+- **From the document:** open a PDF or picture and choose **Actions › Transcribe…** at the head of its details (it is
+  also on the file's row on the Files tab), then choose how. It starts on what the project's **Project settings** say
+  transcripts are made from, the scanned text unless you chose page pictures there ([chapter
+  2](02-projects-and-sessions.md#project-settings)):
   - **From the scanned text:** works with any model. Only the words read on this computer are sent, with where each line
     sits on the page; no picture leaves the computer. The words that come back are compared with the scanned text,
     and any word added, dropped or changed is listed on that page as **[Check: …]**. The model is asked to answer
@@ -656,31 +677,34 @@ app does not find (see [Tables on a scanned page](#tables-on-a-scanned-page)) be
   model cannot read pictures, in a project with no model for pictures, is told so and makes none from pictures. It can
   also decide to make one itself.
 
-From page pictures, the model looks at each page and writes it out in the layout of the original: headings,
-paragraphs, numbered lists, tables, bold and italic text, form fields and tick boxes. What is not text is described
-in brackets, such as [logo: Acme Ltd] or [handwritten: …], and words it cannot read are marked [illegible] rather
-than guessed. A stamp, seal, sticker, handwritten note, signature or margin note that sits on top of the text, or
-apart from it, is written as a thing of its own, with where it sits on the page, and is **drawn in place over the
-page**: a stamp outlined in red and a little crooked, a seal in blue, a sticker in yellow, handwriting in a script
-face, a signature as a labeled mark, a margin note in a dashed box. Each carries its kind in small capitals above its
-words. The place the model gave is where the thing starts and the least room it takes: it grows as wide as its longest
-line needs, so the words of a stamp do not wrap because the model judged the box narrow, and the lines the model wrote
-inside it stay lines (RECEIVED over MAR 30 2006, as stamped). A thing that would run past the right edge of the page
-moves left to stay on it, and its words wrap only if even the whole width of the page is not enough. The text under it is written whole, as if it were lifted off, and shows through; nothing is covered by a solid
-block. Where the model gave no usable place, the thing is printed as a small labeled box in the text where it occurs,
-such as **Stamp: RECEIVED MAR 30 2006**. Only these things are drawn: any other markup a model writes (a link, a
-picture, a script) is printed as the words it was, and nothing is fetched or run. Where a model keeps to the older
-brackets, those print as they are written. The words of a stamp, seal or note are part of the page's text: they can
-be searched, selected, highlighted and quoted like any other words of that page.
+From page pictures, the model looks at each page and writes it out in the layout of the original: headings, paragraphs,
+numbered lists, tables, bold and italic text, form fields and tick boxes. What is not text is described in brackets,
+such as [logo: Acme Ltd] or [handwritten: …], and words it cannot read are marked [illegible] rather than guessed.
+
+A stamp, seal, sticker, handwritten note, signature or margin note that sits on top of the text, or apart from it, is
+written as a thing of its own, with where it sits on the page, and is **drawn in place over the page**: a stamp outlined
+in red and a little crooked, a seal in blue, a sticker in yellow, handwriting in a script face, a signature as a labeled
+mark, a margin note in a dashed box. Each carries its kind in small capitals above its words. The text under it is
+written whole, as if the thing were lifted off, and shows through; nothing is covered by a solid block. The words of a
+stamp, seal or note are part of the page's text: they can be searched, selected, highlighted and quoted like any other
+words of that page.
+
+The place the model gave is where the thing starts and the least room it takes. It grows as wide as its longest line
+needs, so the words of a stamp do not wrap because the model judged the box narrow, and the lines the model wrote inside
+it stay lines (RECEIVED over MAR 30 2006, as stamped). A thing that would run past the right edge of the page moves left
+to stay on it, and its words wrap only if even the whole width of the page is not enough. Where the model gave no usable
+place, the thing is printed as a small labeled box in the text where it occurs, such as **Stamp: RECEIVED MAR 30 2006**.
+
+Only these things are drawn: any other markup a model writes (a link, a picture, a script) is printed as the words it
+was, and nothing is fetched or run. Where a model keeps to the older brackets, those print as they are written.
 
 - **Lines that are separate on the page stay separate where they carry meaning.** The model is asked to write a
   sentence that the page only wraps at its edge on one line, and to write an address, a letterhead, a signature block,
-  a poem or a form one line under the other. In a transcript made from now on, a line the model wrote that is 60
-  characters or fewer and is followed by another line of the same paragraph ends there, so a letterhead prints as the
-  lines it was ("Wisconsin Department of Justice", then "Division of Law Enforcement Services", then the address)
-  instead of one run-on paragraph. A longer line is joined to the next, as it always was, so a paragraph the model
-  wrapped at the width of a line still prints as a paragraph. A transcript already made is a PDF and does not change;
-  neither does a frozen copy.
+  a poem or a form one line under the other. A line the model wrote that is 60 characters or fewer and is followed by
+  another line of the same paragraph ends there, so a letterhead prints as the lines it was ("Wisconsin Department of
+  Justice", then "Division of Law Enforcement Services", then the address) and does not run together as one paragraph. A
+  longer line is joined to the next, so a paragraph the model wrapped at the width of a line still prints as a
+  paragraph. A transcript made before lines were kept this way is a PDF and does not change; neither does a frozen copy.
 - **Each page picture is sent to the model**, one call per page (four pages at a time, retried if the provider asks
   to slow down), and logged like every other model call. The audit log shows the model's address for that document,
   marked "+ picture".
@@ -703,8 +727,8 @@ be searched, selected, highlighted and quoted like any other words of that page.
   was not transcribed, was cut off at the model's limit or runs over. A transcript of eight pages thus has nine, and
   its ninth is not a page of the original: a quote from it checks against that page like any other, but it matches
   nothing in the original. Every page, that one included, has the transcript's signature in its footer: the
-  transcript's name, the first sixteen characters of the original's SHA-256, and "page x of y". Transcripts made
-  before this change keep their account at the top of page 1 and open and line up as they always did.
+  transcript's name, the first sixteen characters of the original's SHA-256, and "page x of y". A transcript made by an
+  earlier version of the app keeps its account at the top of page 1, and opens and lines up as it did.
 - The transcript is saved as one PDF listed under the original, named after it and ending `.transcribed.pdf`, and it
   opens when it is done (see [chapter 3](03-files.md#formatted-transcripts-written-by-a-model)). If one already
   exists, the assistant reads that one; ask it for a new one, or press **Transcribe…** again, to make another. Each
@@ -719,6 +743,9 @@ What it says about a picture is its own observation. It is told not to identify 
 state that a picture or signature is genuine or altered; it reports what it sees as something to corroborate.
 
 ## Video
+
+The assistant reads a video as frames: up to 40 spread across it, with any writing on screen read by OCR. What is said
+is read from a speech transcript, once you make one.
 
 ![A sheet of frames from a screen recording](../screens/video-overview-sheet.jpg)
 

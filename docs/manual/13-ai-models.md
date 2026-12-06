@@ -2,6 +2,20 @@
 
 The assistant is whichever model you connect. You can connect several and choose one per session.
 
+This chapter covers:
+
+- [connecting a model](#connecting-a-model), from a provider or on your own hardware;
+- [the workspace setup](#the-workspace-setup), one model an owner sets up for a CiteSeal Cloud workspace;
+- [what is sent to the model](#what-is-sent-to-the-model), and what to do
+  [when a provider refuses](#when-a-provider-refuses-what-it-is-sent) pages for their content;
+- choosing a provider for [zero retention and no training](#zero-retention-and-no-training);
+- [keeping track of what was sent](#keeping-track-of-what-was-sent).
+
+Two related settings are in other chapters. A project's own choices (the model its sessions start on, its backup
+model for refusals, its model for pictures) are under **Project settings**
+([chapter 2](02-projects-and-sessions.md#project-settings)). Search by meaning uses a separate model that runs inside
+the app, apart from the ones you connect here ([chapter 3](03-files.md#search-by-meaning)).
+
 ## Connecting a model
 
 Go to **Settings › AI models** (or the first step on Home). Choose a provider (the company or service that runs the
@@ -138,25 +152,25 @@ The model list shows either setting once it is set, for example "32,000-token co
 
 ### Thinking that cannot be read
 
-Thinking can come back encrypted in two ways. When the provider sends thinking the app knows is encrypted, there is
-nothing to open, and the session shows only how long the model thought (see
-[chapter 2](02-projects-and-sessions.md#reading-a-session)). This section is about the other case: some
-OpenAI-compatible providers send encrypted thinking the app cannot tell apart from text, so it shows under
-**Thinking** in a session as a long run of random characters.
+Some OpenAI-compatible providers send encrypted thinking the app cannot tell apart from text, so it shows under
+**Thinking** in a session as a long run of random characters. For a model on such a provider, tick **Don't read the
+model's thinking** under **More options** (OpenAI-compatible models only).
 
-For a model on such a provider, tick **Don't read the model's thinking** under **More options** (OpenAI-compatible
-models only). Its thinking is then not shown: while the model thinks, the session shows **Thinking** with three
+This setting is not needed when the provider sends thinking the app knows is encrypted: there is then nothing to
+open, and the session shows only how long the model thought (see
+[chapter 2](02-projects-and-sessions.md#reading-a-session)).
+
+With the box ticked, the model's thinking is not shown: while the model thinks, the session shows **Thinking** with three
 pulsing dots until the answer starts. The thinking is not kept with the session and not shared with your team. Each
-answer's audit log entry still says that thinking came back, with its length and fingerprint, so the record shows it
-was received. The model list shows "thinking not read" for that model. Answers received before you ticked it keep
-the thinking they had.
+answer's audit log entry still says that thinking came back, with its length and fingerprint. The model list shows
+"thinking not read" for that model. Answers received before you ticked it keep the thinking they had.
 
 ## The workspace setup
 
 In a workspace on CiteSeal Cloud ([chapter 10](10-teams.md#creating-a-workspace-on-citeseal-cloud)), an owner can set
 up one model for everyone who runs reviews. Owners and reviewers see it at the top of **Settings › AI models**, under
-**Workspace setup**; viewers do not. It is a CiteSeal Cloud feature: on a workspace server you run yourself
-([chapter 16](16-running-a-server.md)) it is not shown, and each person connects their own models.
+**Workspace setup**; viewers do not. Only CiteSeal Cloud has it: on a workspace server you run yourself ([chapter
+16](16-running-a-server.md)) it is not shown, and each person connects their own models.
 
 - **Setting it up.** An owner presses **Set up for the workspace**, chooses **Claude (Anthropic API)** or
   **OpenAI-compatible endpoint**, and fills in the display name, model id, base URL, API key and data-handling note.
@@ -178,7 +192,8 @@ up one model for everyone who runs reviews. Owners and reviewers see it at the t
 - **Using it.** Owners and reviewers see it listed with their own models, under its display name, and a new session
   starts on it. Anyone can pick another model for a session, and that session keeps the model it was given. A session
   started on the workspace setup cannot continue once the setup is removed: pick another model for it. A shared
-  session runs with the model its starter chose, as always. Projects do not have a model of their own.
+  session runs with the model its starter chose. A project can name the model its new sessions start on, on each
+  computer (see [Project settings](02-projects-and-sessions.md#project-settings)).
 - **Where it is kept.** The setup, API key included, is encrypted on the owner's computer before it goes to the
   workspace server. Only owners' and reviewers' computers can open it; the server cannot. Your computer keeps it in
   memory only and reads it again from the server, so it is never saved in your computer's password store (Keychain
@@ -193,11 +208,11 @@ up one model for everyone who runs reviews. Owners and reviewers see it at the t
 
 CiteSeal staff can offer your workspace a ready-made setup. Owners see it under **Workspace setup** as
 "Offered by CiteSeal staff on" a date, with the model, its address, whether it comes with an API key, and any list
-of allowed or removed models and names for models it sets. Nothing
-uses it until an owner presses **Accept offer**. Accepting stores it as the workspace setup, replacing any current
-one, locked again by the owner's computer, so the setup in use is always one an owner's computer vouches for.
-**Decline** removes the offer. An offer is made for the owners' computers at the time; an owner who has since joined
-from another computer sees it but must accept it from one of those.
+of allowed or removed models and names for models it sets. Nothing uses it until an owner presses **Accept offer**.
+Accepting stores it as the workspace setup, replacing any current one, locked again by the owner's computer, so the
+setup in use is always one an owner's computer vouches for. **Decline** removes the offer. An offer is made for the
+owners' computers at the time; an owner who has since joined from another computer sees it but must accept it from one
+of those.
 
 **A new workspace that comes with its setup.** When CiteSeal staff create a CiteSeal Cloud workspace for you, they
 can include the setup. The link that makes you its first owner is then longer: after the usual part it has a "." and
@@ -235,10 +250,12 @@ Access keys are saved encrypted on this computer and are never sent anywhere exc
 ### When a provider refuses what it is sent
 
 Some providers screen what they are sent before any model reads it, and refuse text for its content: Qwen
-("data_inspection_failed"), Azure OpenAI's content filter, OpenAI's content policy. Case files often hold exactly what
-these filters are made to stop, such as a police report of a homicide or a sexual assault.
+("data_inspection_failed"), Azure OpenAI's content filter, OpenAI's content policy. Case files often hold what these
+filters are made to stop, such as a police report of a homicide or a sexual assault. When that happens the session
+goes on without the refused pages, the app lists what was not read, and you can have another model read it, once or
+from then on.
 
-Sending the same text to the same provider is refused again, so the app does not. It takes the text the model was
+A provider that refused a text refuses it again, so the app does not resend it. It takes the text the model was
 last given out of what it sends, one result at a time, and asks again. The model is told that it was not sent those
 pages, goes on with the rest, and lists in its answer or report what was not read. In the session, the step that
 read the text is marked **not sent · refused by the provider**; point at it to see which provider and why. The pages

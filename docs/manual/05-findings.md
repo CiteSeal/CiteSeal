@@ -1,6 +1,14 @@
 # 5. Findings
 
-A finding is a conclusion drawn from the documents, with the passages that show it. The assistant proposes findings and you confirm or reject each one; you can also write your own. The **Findings** tab lists them all.
+A finding is a conclusion drawn from the documents, with the passages that show it. The assistant proposes findings
+and you confirm or reject each one; you can also write your own. The **Findings** tab lists them all.
+
+On a finding you can:
+
+- [confirm or reject it](#confirming-or-rejecting-a-finding), and reopen it later;
+- [edit or delete it](#changing-or-deleting-a-finding) once it has a decision;
+- ask a model for [a second check](#a-second-check-on-a-finding) of whether its quotes support it;
+- [add a finding or note of your own](#adding-your-own-finding-or-note).
 
 The app stores a finding only if every quote appears word for word on the cited page of the stored document
 (differences in spacing are ignored). Otherwise the finding is refused and the refusal is logged. Quotations in a
@@ -9,18 +17,24 @@ document the assistant saves are checked the same way, and the document is not s
 
 ## Findings are made on the original
 
-A finding rests on the evidence, not on someone's reading of it. A quote taken from a formatted transcript or an OCR
-text version, by you or by the assistant, is checked against the same page of the document it was made from, and
-the finding is recorded there, citing the original. If the words do not read the same on the original's page (the
-transcript put them in a table, or OCR read them differently), the finding is not saved, and the app says which page
-of the original to quote instead. A finding about a transcript as a whole is about its original. Speech transcripts
-are the exception: a recording has no words of its own, so a finding quotes its transcript, with the time.
+A finding cites the original document, even when its quote was taken from a copy the app made. When you or the
+assistant quote a formatted transcript or an OCR text version, the app checks the quote against the same page of the
+document the copy was made from, and records the finding there, citing the original. If the words do not read the same
+on the original's page (the transcript put them in a table, or OCR read them differently), the finding is not saved, and
+the app says which page of the original to quote instead. A finding about a transcript as a whole is about its original.
+Speech transcripts are the exception: a recording has no words of its own, so a finding quotes its transcript, with the
+time.
 
 What the check does and does not tell you:
 
 - It tells you the quoted words are in the document as acquired.
 - It does not tell you the summary is a fair reading of them, or that an OCR quote matches the picture. That is
   what confirming is for.
+
+## Confirming or rejecting a finding
+
+Every finding the assistant records waits for a person's decision. You decide on the **Findings** tab, or on a
+document's screen while you read.
 
 ![Findings from the AI assistant waiting for a decision: each with its summary, its quotes checked against the document and marked as read by OCR, and Second check, Reject and Confirm](../screens/findings.png)
 
@@ -32,12 +46,13 @@ Every finding the assistant records starts as **proposed**. A person then presse
 **Reopen** undoes either. Who decided and when is recorded. The top of the tab says how many findings still wait for a
 decision; once none do, it reads **Every finding has a decision**, with how many were confirmed and rejected.
 
-The same can be done while reading: on a document's screen, each finding that quotes the document, or is about it,
+You can decide while reading too: on a document's screen, each finding that quotes the document, or is about it,
 is listed under **Findings** in the panel beside it ([chapter 3](03-files.md#findings-from-a-document)).
 
 ## Changing or deleting a finding
 
-Once a finding is confirmed or rejected, its card in a document's panel offers **Edit** and **Delete**, and on the Findings tab they are in its **⋯** menu, beside **Reopen**.
+Once a finding is confirmed or rejected, you can edit or delete it. Its card in a document's panel offers **Edit** and
+**Delete**, and on the Findings tab they are in its **⋯** menu, beside **Reopen**.
 
 - **Edit** changes its title, what was found and its severity; its quotations stay as they are. A finding you wrote
   stays confirmed in your name. One the assistant or someone else wrote goes back to **proposed**, since whoever
@@ -49,16 +64,16 @@ Once a finding is confirmed or rejected, its card in a document's panel offers *
 
 ## A second check on a finding
 
-That a quotation's words are on the page does not show that they bear the finding out. **Second check** on a finding
-asks an AI model that other question. You choose the model; the dialog says whether it is private or public before
-anything is sent. The model is sent the finding's title and summary and each of its quotations with about 600
+**Second check** on a finding asks an AI model whether the quoted passages bear the finding out. The app's own check
+shows only that a quotation's words are on the page. You choose the model; the dialog says whether it is private or
+public before anything is sent. The model is sent the finding's title and summary and each of its quotations with about 600
 characters around it on its page, and answers with:
 
 - a verdict: **Supports it**, **Supports it in part**, **Does not support it** or **Contradicts it**;
 - its reasons, naming the quotations they rest on;
 - **The other side**: the strongest reading against the finding, in those passages or what they leave out.
 
-The answer is shown under the finding's quotations, with the model, who asked and when, and labeled as a model's
+The answer is shown under the finding's quotations, with the model, who asked and when. It is labeled as a model's
 reading, not a verification: it does not confirm or reject anything, and a person still decides. **Check again** asks
 again, with the same model or another, and keeps only the latest answer. If the finding is changed afterwards, the
 answer says that it is a reading of its earlier words. The call is in the audit log like the assistant's, with the
@@ -67,8 +82,7 @@ answer with the finding. A note, which quotes nothing, has nothing to check.
 
 ## Adding your own finding or note
 
-Not everything worth recording comes from the assistant. Press **Add a finding or note** and fill in a title, what you
-found and a severity.
+To record something yourself, press **Add a finding or note** and fill in a title, what you found and a severity.
 
 ![The form for your own finding, with one quote](../screens/finding-form.png)
 

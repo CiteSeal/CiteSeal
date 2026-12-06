@@ -1,7 +1,9 @@
 # Start here: CiteSeal in plain words
 
 This page is for anyone new to CiteSeal or to AI tools for document review. It follows one real example from start
-to finish. For the full detail, see [chapter 1](01-getting-started.md) and the chapters after it.
+to finish: install the app, connect a model, ask a question, check the findings and export a report. For the full
+detail, see [chapter 1](01-getting-started.md) and the chapters after it. [Where next](#where-next), at the end, lists
+what else the app does and where each thing is explained.
 
 ## What CiteSeal does, in one paragraph
 
@@ -130,8 +132,9 @@ the *conclusion* is fair.
 ## Step 8: Share the result
 
 Open the **⋯** menu at the top right of the project and choose **Export review…**, then **PDF report**. The report
-holds the confirmed findings with their quotes and pages, which documents were read, and the audit log. You
-can hand it to a colleague, a client or the court.
+holds the confirmed findings with their quotes and pages, which documents were read, and the audit log. You can hand
+it to a colleague, a client or the court. The same report can be exported as a Word document
+([chapter 12](12-audit-evidence-and-export.md#exporting-a-review)).
 
 ## Words you'll see
 
@@ -141,6 +144,7 @@ can hand it to a colleague, a client or the court.
 | **Source** | A folder the project reads from. |
 | **Session** | One conversation with the assistant inside a project. |
 | **Finding** | Something the assistant (or you) recorded, with its quote and page. One the assistant records waits for a person to confirm or reject it; one you write starts confirmed. |
+| **Highlight** | A passage marked in a document, by you or the assistant, with a comment. Highlights can be tagged, linked to one another and laid out on a **board**. |
 | **Review table** | A grid asking the same questions of many documents: documents as rows, questions as columns. Each cell is one document's answer, with the quote behind it, and waits for a person to confirm or reject it like a finding. |
 | **Chronology** | The project's list of what happened and when. Each entry, a **fact**, has a date and the quote that shows it. Like a finding, one the assistant records waits for a person to confirm or reject it; one you write starts confirmed. |
 | **Who's who** | The project's list of the people and organizations in the documents, on the People tab: what the documents say each one is, the other names they go by, and the facts that name them. |
@@ -165,8 +169,23 @@ can hand it to a colleague, a client or the court.
 
 - [Getting started in full](01-getting-started.md): every setup option.
 - [Projects and sessions](02-projects-and-sessions.md): asking questions and following the assistant's work.
-- [Files](03-files.md): labels, the file graph, the timeline, search, and reading a document yourself.
+- [Files](03-files.md): labels, the file graph, the timeline, and reading a document yourself. The same chapter covers
+  [search by words](03-files.md#searching-every-document) and [by meaning](03-files.md#search-by-meaning),
+  [two documents side by side](03-files.md#any-two-documents-side-by-side), and
+  [splitting a volume of exhibits](03-files.md#files-that-hold-several-documents) into its documents.
+- [Highlights](04-highlights.md): marking passages yourself, [tagging](04-highlights.md#tags) and
+  [linking](04-highlights.md#linked-passages) them, and laying them out on [the board](04-highlights.md#the-board).
 - [Findings](05-findings.md), [Chronology](06-chronology.md), [Review tables](07-review-tables.md) and
-  [People](08-people.md): checking and adding to what the assistant records.
-- [Audit, evidence and export](12-audit-evidence-and-export.md): the record behind it all, and the report.
+  [People](08-people.md): checking and adding to what the assistant records. The People tab also shows
+  [who wrote to whom](08-people.md#who-wrote-to-whom) in the project's email and chats.
+- [Working as a team](10-teams.md): sharing a project, roles, and watching a teammate's session.
+- [Documents, pictures, video and sound](14-file-types.md): what the app reads in each kind of file, among them
+  [mailboxes and Outlook data files](14-file-types.md#email),
+  [WhatsApp chat exports](14-file-types.md#whatsapp-chat-exports),
+  [screenshots of text messages](14-file-types.md#screenshots-of-text-messages),
+  [ZIP archives](14-file-types.md#zip-archives), [PowerPoint presentations](14-file-types.md#powerpoint-presentations),
+  [spreadsheets](14-file-types.md#spreadsheets), scans, video and recordings.
+- [Audit, evidence and export](12-audit-evidence-and-export.md): the record behind it all, and the report as a PDF
+  or a Word document. A scan can also be saved as [a PDF that can be searched](03-files.md#a-searchable-pdf-of-a-scan).
+- The manual's [first page](README.md#where-to-find-a-feature) has a table of where each feature is explained.
 - Prefer to watch? The [three-minute walkthrough](README.md#watch-a-review-first) uses the same case.

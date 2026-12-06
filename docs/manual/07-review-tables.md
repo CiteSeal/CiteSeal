@@ -4,6 +4,9 @@ A **review table** asks the same questions of many documents. The documents are 
 and each cell holds one document's answer to one question, with the passage that gives it. Use one to compare leases,
 contracts, invoices or statements side by side: when each ends, what it costs, which law governs it.
 
+The assistant fills the table in and you confirm or reject each answer. You can also write an answer yourself,
+[give rows to teammates](#giving-rows-to-teammates) and [export the table](#exporting-a-review-table) to Excel or CSV.
+
 ![A review table of four leases: dates, rents, governing law and consent to assign, with a seal on confirmed answers and an open ring on proposed ones, and one answer opened beside the table with its quotation](../screens/review-table.png)
 
 **Setting one up.** On the **Review** tab, choose what to start from. A project with no table yet offers sets of
@@ -47,8 +50,8 @@ answers, change a question with **Edit…** if it misses, then fill the rest.
 ring for rejected. Each column's heading says how many of its answers are confirmed, and carries the seal once all are;
 when every answer in the table is confirmed, the line above it says so. Click a cell to open it beside the table, with
 the question, the answer, the passage it quotes and who gave it. There you can **Confirm**, **Reject** or **Reopen**,
-which puts it back to proposed; Escape closes the cell. After a decision the next proposed answer opens, reading across and then
-down.
+which puts it back to proposed; Escape closes the cell. After a decision the next proposed answer opens, reading
+across and then down.
 
 **Confirm all proposed…** confirms every proposed answer the table shows (with a filter on, only those), and **Undo**,
 on the line above the table, puts that batch back right afterward; it works as it does for
@@ -57,12 +60,11 @@ on the line above the table, puts that batch back right afterward; it works as i
 The assistant never changes a confirmed answer. A rejected or proposed answer can be answered again, and the new answer
 replaces it. The audit log keeps every answer given.
 
-**Writing an answer yourself.** In the opened cell, press **Answer it yourself** (on a cell with no answer) or **Write the answer** (on a cell that
-has one). Give the
-answer in the question's form, or tick **The document does not say**. Paste the words that give the answer, with their
-page; they are checked against that file, or its OCR text, before the answer is kept. A file no one has
-opened yet is opened then. Passages already quoted stay unless you untick them. An answer you write carries your name
-and starts as confirmed.
+**Writing an answer yourself.** In the opened cell, press **Answer it yourself** (on a cell with no answer) or
+**Write the answer** (on a cell that has one). Give the answer in the question's form, or tick **The document does
+not say**. Paste the words that give the answer, with their page; the app checks them against that file, or its OCR
+text, before it keeps the answer. A file no one has opened yet is opened then. Passages already quoted stay unless
+you untick them. An answer you write carries your name and starts as confirmed.
 
 **Changing the table.** **Edit…**, beside the table's name, renames it, adds, reorders or removes questions, and adds
 or removes documents (see [Choosing the documents](#choosing-the-documents)). Before saving, the dialog says what the
@@ -110,11 +112,12 @@ only itself; its row's document is the list of the files in it.
 
 ## Giving rows to teammates
 
-A large table can be shared out. Tick the rows (or the box at the top of the Document column for every row shown), then
-choose a member of the project in **Give to…** on the line above the table: each row then shows "Given to" them under
-its document's name. **Nobody** takes rows back. **Rows** beside the filters shows everyone's rows, those given to you,
-those given to nobody, or a teammate's. Who a row is given to is shared with the team and noted in the audit log; it
-does not stop anyone else answering or confirming the row. A row taken out of the table is given to nobody.
+You can share a large table out among the project's members. Tick the rows (or the box at the top of the Document column
+for every row shown), then choose a member of the project in **Give to…** on the line above the table: each row then
+shows "Given to" them under its document's name. **Nobody** takes rows back. **Rows** beside the filters shows
+everyone's rows, those given to you, those given to nobody, or a teammate's. Who a row is given to is shared with the
+team and noted in the audit log; it does not stop anyone else answering or confirming the row. A row taken out of the
+table is given to nobody.
 
 ## Exporting a review table
 

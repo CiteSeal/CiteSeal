@@ -1,6 +1,20 @@
 # 3. Files
 
-The **Files** tab lists and searches every file in the project's folders, opened or not. Any document, from there or from a citation, opens on the document screen: read it page by page, mark it up, and see what has been found in it.
+The **Files** tab lists and searches every file in the project's folders, opened or not. Any document, from there or
+from a citation, opens on the document screen: read it page by page, mark it up, and see what has been found in it.
+
+In this chapter:
+
+- [Organizing files](#organizing-files-labels-links-and-a-timeline): the list, the graph of linked files and the
+  timeline.
+- [Searching every document](#searching-every-document), by its words or [by meaning](#search-by-meaning).
+- [The document screen](#the-document-screen): reading a PDF, text document, spreadsheet, email or video; a scan
+  [beside its transcript](#a-document-beside-its-transcription);
+  [any two documents side by side](#any-two-documents-side-by-side); and
+  [exporting a document's comments](#exporting-a-documents-comments) as a PDF or a Word document.
+- [Files that hold several documents](#files-that-hold-several-documents): splitting a volume of exhibits.
+- [Copies the app makes](#copies-the-app-makes): transcripts, text versions, and
+  [a searchable PDF of a scan](#a-searchable-pdf-of-a-scan).
 
 ## Organizing files: labels, links and a timeline
 
@@ -12,11 +26,11 @@ belong together." It fills in the labels and links the views show.
 ![The timeline: the filter by file name and "110 dated documents · 10 without a date" on the bar beside the view buttons, and under it one line of time with 2003 and 2004 as headings, each document at its date with its title and where the date came from](../screens/timeline.png)
 
 - **List:** every file in the project's folders, labeled files first, with title, category, tags and date where it
-  has them, and its size (in KB, MB or GB, rolling to the next unit before it reaches 1000; point at it for the exact number of
-  bytes). Press a column's heading to
-  sort by it. When the app has just started, the list shows what the folders held the last time it looked, without
-  waiting for them, then looks again and updates itself if anything was added, renamed or removed. Under each file are the copies the app made from it (OCR text, formatted transcripts, frozen PDFs,
-  captured frames) and the documents split from it, in page order (see
+  has them, and its size (in KB, MB or GB, rolling to the next unit before it reaches 1000; point at it for the exact
+  number of bytes). Press a column's heading to sort by it. When the app has just started, the list shows what the
+  folders held the last time it looked, without waiting for them, then looks again and updates itself if anything was
+  added, renamed or removed. Under each file are the copies the app made from it (OCR text, formatted transcripts,
+  frozen PDFs, captured frames) and the documents split from it, in page order (see
   [Files that hold several documents](#files-that-hold-several-documents)). A plain-text file that is a copy of
   another file in the folders is listed under that file too, marked "↳" and "Text copy of _the file_", and counted
   apart, for example "136 files · 100 text copies" (see [Text copies in your folders](#text-copies-in-your-folders)).
@@ -50,7 +64,10 @@ belong together." It fills in the labels and links the views show.
 - **Timeline:** documents in the order they were **written**, by the date on or in each document, not when the file
   was created or copied. Each date says where it came from. It is drawn as the chronology is: one line of time, each
   year a heading with how many documents it has, kept at the top while its documents scroll under it, and a day said
-  once for the documents that share it. **Filter by file name**, on the bar beside the view buttons, keeps only the documents whose file name has every word you type, in any order and without regard to capitals; beside it is how many of the dated documents are shown, and how many labeled files have no date yet. The events the documents describe go in the [chronology](06-chronology.md).
+  once for the documents that share it. **Filter by file name**, on the bar beside the view buttons, keeps only the
+  documents whose file name has every word you type, in any order and without regard to capitals; beside it is how
+  many of the dated documents are shown, and how many labeled files have no date yet. The events the documents
+  describe go in the [chronology](06-chronology.md).
 
 ![The graph: each linked file a point and each link an arrow, here search warrants joined to their supporting affidavits among other linked files, with the grounds for each link in the table below](../screens/graph.png)
 
@@ -68,13 +85,15 @@ links are shared with its members.
 
 ## Searching every document
 
-The **Search** view (the magnifying-glass button at the top right of the **Files** tab) puts its search box on the
-line with the view buttons. The assistant can run the same search. Before you search, the view offers the
-project's most-used tags; press one to search for it. Results list, in order: findings and highlights whose words
+The **Search** view (the magnifying-glass button at the top right of the **Files** tab) searches the words of every
+document in the project, along with its findings, highlights, review-table answers and file tags. With
+[search by meaning](#search-by-meaning) turned on, it also finds pages that say the same thing in other words. Its
+search box is on the line with the view buttons. The assistant can run the same search. Before you search, the view
+offers the project's most-used tags; press one to search for it. Results list, in order: findings and highlights whose words
 match (not rejected findings), answers in the review tables whose words match (the answer, its quotations, its
 question or its document; not rejected answers), files whose tags match, then matches in the documents. An answer
-opens its table on the Review tab, at its cell. When nothing matches, the view
-says what was searched and suggests one word at a time, a word ending in `*`, or tags close to the words.
+opens its table on the Review tab, at its cell. When nothing matches, the view says what was searched and suggests one
+word at a time, a word ending in `*`, or tags close to the words.
 
 ![Search results across trial transcripts and a brief](../screens/search.png)
 
@@ -93,18 +112,18 @@ under the file.
   rather than reading every document. It holds only the newest version read of each file and drops files gone from
   the folders. It holds the text of every document read, so it is a copy of their content kept even when
   [**Keep a sealed copy of every document opened**](12-audit-evidence-and-export.md#no-copies-are-kept-unless-you-ask)
-  (Settings › Cloud storage) is off. **Delete the search text…** under the results removes it; the next search or automated check
-  rebuilds it.
+  (Settings › Cloud storage) is off. **Delete the search text…** under the results removes it; the next search or
+  automated check rebuilds it.
 - **Folders on this computer are read when added, and on the first search.** A folder on this computer is read when
   you add it, by the automated check that runs then. If that has not happened, the first search reads every file in
-  it, up to 5,000, fingerprinting and recording each as evidence as if the assistant had opened it, and reading scans by text
-  recognition (OCR). After that, a file is read again only if it has changed.
+  it, up to 5,000, fingerprinting and recording each as evidence as if the assistant had opened it, and reading scans
+  by text recognition (OCR). After that, a file is read again only if it has changed.
 - **Cloud files are read by the automated checks.** **Download and check all files** on the Automated checks tab
   downloads every file in the project's Dropbox or OneDrive folders and indexes its words. Until then, a cloud file
   nobody has opened is not searched word for word.
 
-**Folders in cloud storage** (Dropbox or OneDrive) are also searched by that storage service, inside the project's folder, so
-files not yet downloaded can be found:
+**Folders in cloud storage** (Dropbox or OneDrive) are also searched by that storage service, inside the project's
+folder, so files not yet downloaded can be found:
 
 - These results are files only, with no page or snippet. The service decides what matches: file names, and contents
   where it indexes them. Dropbox searches inside documents only on some plans, and may not read scans or every file
@@ -175,11 +194,11 @@ for the project on this computer, so you are not asked again for a document it o
 
 ### File details
 
-What can be done to a document is in one menu, **Actions**, at the head of its details: the ones below that apply to
-it. Viewers, who cannot change the project, have none.
+The **Actions** menu, at the head of a document's details, holds what can be done to the document. It lists those of
+the actions below that apply to it. Viewers, who cannot change the project, have only **Save searchable PDF…**, on a scan.
 
-**Edit details** sets the file's title, category, tags and date written, with that date's source: the same labels the Files
-tab shows and the assistant sets. A frozen copy shares the labels of the document it was made from. Nothing is
+**Edit details** sets the file's title, category, tags and date written, with that date's source: the same labels the
+Files tab shows and the assistant sets. A frozen copy shares the labels of the document it was made from. Nothing is
 written to the file.
 
 **Transcribe…**, on a scan, PDF or picture, has an AI model write the document out in the original's
@@ -188,14 +207,22 @@ layout, as a PDF saved beside it (see [Formatted transcripts](14-file-types.md#f
 **Split into documents…**, on an original PDF, looks for the separate documents the file holds and
 lets you split it into them (see [Files that hold several documents](#files-that-hold-several-documents)).
 
-**Read again with text recognition**, on a PDF, picture or HEIC photograph, throws away the words and tables read from it and reads it again. When text recognition was unsure of some pages, the panel counts
-them and offers **Have a model read this document** (see [Reading again](14-file-types.md#reading-again) in chapter 14).
-Buttons in the panel move to a second line when the panel is too narrow for them in one. A document opened before its
-text was read, as a long scan is the first time, shows its pages at once; the panel's notes about the reading (the pages
-text recognition was unsure of, a table on the page, a file that looks like several documents) appear when the reading
-ends, without the pages moving. Under **Text recognition** the panel says **Reading the pages now** with how many are
-read while that goes on, and **Read again with text recognition** waits until it ends. Each page number in the sentence
-about unsure pages goes to that page when pressed, and **Next unsure page** goes to the next after the one in view.
+**Read again with text recognition**, on a PDF, picture or HEIC photograph, throws away the words and tables read from
+it and reads it again. When text recognition was unsure of some pages, the panel counts them and offers **Have a model
+read this document** (see [Reading again](14-file-types.md#reading-again) in chapter 14). Each page number in the
+sentence about unsure pages goes to that page when pressed, and **Next unsure page** goes to the next after the one in
+view.
+
+**Save searchable PDF…**, on an original PDF the recognizer has read or a part split from one, saves a copy with the
+words laid over its pages as hidden text (see [A searchable PDF of a scan](#a-searchable-pdf-of-a-scan)).
+
+A document opened before its text was read, as a long scan is the first time, shows its pages at once. The panel's
+notes about the reading (the pages text recognition was unsure of, a table on the page, a file that looks like several
+documents) appear when the reading ends, without the pages moving. While the reading goes on, the panel says
+**Reading the pages now** under **Text recognition**, with how many are read, and **Read again with text recognition**
+waits until it ends.
+
+Buttons in the panel move to a second line when the panel is too narrow for them in one.
 
 ### Moving between pages
 
@@ -214,7 +241,7 @@ of the original, or **View original** at the top of the formatted transcript. Bo
 window: the original on the left, the transcript on the right, whichever you started from. A document without one
 shows no button; make a transcript with **Transcribe…** first. (The plain text OCR reads from a scan is not offered
 here: see [Text versions of documents read by OCR](#text-versions-of-documents-read-by-ocr).)
-Opening a document from the Files tab, a citation or a search still shows it alone.
+Opening a document from the Files tab, a citation or a search shows it alone.
 
 ![A scanned laboratory report beside its formatted transcript, on a page with a table](../screens/side-by-side.png)
 
@@ -235,17 +262,19 @@ Opening a document from the Files tab, a citation or a search still shows it alo
   goes narrower than 330 pixels. Where you leave it is remembered on this computer, for every document.
 - **Linked scrolling.** Scroll either pane and the other follows to the same page, and to the same fraction of the way
   down it, so a page and its text stay level though they are not the same height. The page navigator in either pane
-  moves both. **Link scrolling** at the top right turns this off, to look at page 3 of one against page 4 of the other, and on
-  again. When the two do not have the same number of pages (a long original page can run onto two pages of a formatted
-  transcript, and a cover adds one), the app uses the **page 4 of the original** line that a formatted transcript prints
-  before each page it made, so page 4 of the original stays level with the transcript's page for it however many pages
-  the transcript has; an **i** appears beside **Link scrolling** at the top and says **The transcription has more
-  pages, so scrolling follows its “page n of the original” lines.** If those lines cannot all be found, in order, it
-  says **These have different numbers of pages, so scrolling keeps to how far through each you are.** and the panes
-  are matched by how far through the whole of each they are. A transcript made by the app now has one page for each
-  page of the original and then its own last page, **About this transcript**: the two are matched page for page,
-  that last page sits past the end of the original, and there is no **i**. While the panes match page for page there
-  is no **i**.
+  moves both. **Link scrolling** at the top right turns this off, to look at page 3 of one against page 4 of the
+  other, and on again.
+  - **The same number of pages.** A transcript the app makes has one page for each page of the original and then its
+    own last page, **About this transcript**. The two are matched page for page, and that last page sits past the end
+    of the original. While the panes match page for page there is no **i** beside **Link scrolling**.
+  - **Different numbers of pages.** A long original page can run onto two pages of a formatted transcript, and a
+    cover adds one. The app then uses the **page 4 of the original** line that a formatted transcript prints before
+    each page it made, so page 4 of the original stays level with the transcript's page for it however many pages the
+    transcript has. An **i** appears beside **Link scrolling** at the top and says **The transcription has more
+    pages, so scrolling follows its “page n of the original” lines.**
+  - **When those lines cannot all be found, in order,** the **i** says **These have different numbers of pages, so
+    scrolling keeps to how far through each you are.** and the panes are matched by how far through the whole of each
+    they are.
 - **The buttons in a pane's bar.** A pane that has pages shows its page navigator and zoom buttons; the **×** closes
   the pane. Everything else is in the **⋯** menu (**More for the original**, **More for the transcription**):
   **Highlight an area**, **Place a numbered point** and **Export** (and, where they apply, **Open the
@@ -258,12 +287,12 @@ Opening a document from the Files tab, a citation or a search still shows it alo
   the panel says it is also recorded against the original.
 - **The details panel** is one column shared by both. It shows the details of the pane you touched last: that pane's bar
   has a line in the accent color under it, and the panel's first line says **Details of the original** or **Details of
-  the transcription** (or the document's name, beside another document). The panel button at the top hides and shows it. It starts hidden in a
-  window narrower than 1,400 pixels, opens when you highlight or write something, and in a window narrower than 1,000
-  pixels it opens over the panes instead of beside them.
+  the transcription** (or the document's name, beside another document). The panel button at the top hides and shows
+  it. It starts hidden in a window narrower than 1,400 pixels, opens when you highlight or write something, and in a
+  window narrower than 1,000 pixels it opens over the panes instead of beside them.
 - **Going between one document and two.** Pressing **View transcript**, or closing a pane, does not read the document
-  again: a document closed on its last screen is kept for a few seconds, long enough to open it again on the next
-  screen, and let go after that as it is anywhere else.
+  again. The app keeps a document for a few seconds after its last screen closes, long enough to open it on the next
+  screen, and lets it go after that as it does anywhere else.
 - **Closing a pane.** The **×** at the right of a pane's bar closes it and leaves the other document on a screen of its
   own, at the page you were on. **Close the original** leaves the transcription; **Close the transcription** leaves the
   original. The back arrow at the top left, or Esc, goes back to the project.
@@ -276,18 +305,18 @@ Opening a document from the Files tab, a citation or a search still shows it alo
 ### Any two documents side by side
 
 To read a document against another one, or two places in one document at once, press the columns button at the top
-of the document screen (**Side by side…**). The dialog sketches the two panes. Choose **This document, twice**, or type part of another file's name,
-title or folder under **Another document** and press **Show side by side** (or Enter once the file is chosen). A
-file nobody has opened yet is read first. If it cannot be opened (it is no longer in its folder, say), the dialog says
-why under the box and stays open. The document you were reading is on the left, at the page you were on.
+of the document screen (**Side by side…**). The dialog sketches the two panes. Choose **This document, twice**, or
+type part of another file's name, title or folder under **Another document** and press **Show side by side** (or Enter
+once the file is chosen). A file nobody has opened yet is read first. If it cannot be opened (it is no longer in its
+folder, say), the dialog says why under the box and stays open. The document you were reading is on the left, at the
+page you were on.
 
 The screen is the one described above for a transcription, with these differences:
 
 - **The title** reads **Side by side**, and each pane's bar shows its document's title or file name; its **i** shows the
   file name, hash and length. One document shown twice is named once, in the title, and its bars show only where each
-  pane is.
-  A document in sections (a text or Word document, a workbook, an email) has no page buttons; its bar says where the
-  pane is instead ("section 3 of 15"), which tells two places in one document apart.
+  pane is. A document in sections (a text or Word document, a workbook, an email) has no page buttons; its bar says
+  where the pane is ("section 3 of 15"), which tells two places in one document apart.
 - **Each pane scrolls on its own.** **Link scrolling** starts off; press it to keep the two level, page for page, or
   by how far through each you are when their page counts differ.
 - **Opening a page of either document** (from a highlight, a citation or a link in its panel) moves that pane only,
@@ -299,10 +328,11 @@ passages, each in its pane at its page or section.
 
 ### Text and Word documents
 
-A text document (plain text, Word .docx or .doc, source code, a transcript) is shown as its text, in numbered sections of about
-3,000 characters: the sections the app stores and checks quotes against. Select words to highlight them or quote
-them in a finding, as on a PDF page; the panel lists each by section ("section 3"). Only the words are shown, not
-Word formatting (fonts, tables, pictures). There is no area highlight, since there is no fixed page to draw a box on.
+A text document (plain text, Word .docx or .doc, source code, a transcript) is shown as its text, in numbered sections
+of about 3,000 characters: the sections the app stores and checks quotes against. Select words to highlight them or
+quote them in a finding, as on a PDF page; the panel lists each by section ("section 3"). Only the words are shown,
+not Word formatting (fonts, tables, pictures). There is no area highlight, since there is no fixed page to draw a box
+on.
 
 ### Spreadsheets
 
@@ -310,9 +340,10 @@ A spreadsheet (Excel or OpenDocument) is shown sheet by sheet, each as a grid th
 scrolls sideways; the line naming the sheet and what it keeps hidden, the column letters and the row numbers stay in
 view as you scroll. Under the grid are the sheet's formulas and comments, and for an .xls its hyperlinks, data
 validation, text boxes and the rest of what the file holds (see
-[chapter 14](14-file-types.md#what-else-an-xls-gives)); a cell named there is a button that goes to the cell. Select words in one cell or across several
-to highlight them or quote them in a finding, as in a text document; the app records which cells they are in. See
-[chapter 14](14-file-types.md#spreadsheets) for how values, dates, comments and hidden rows are read.
+[chapter 14](14-file-types.md#what-else-an-xls-gives)); a cell named there is a button that goes to the cell. Select
+words in one cell or across several to highlight them or quote them in a finding, as in a text document; the app
+records which cells they are in. See [chapter 14](14-file-types.md#spreadsheets) for how values, dates, comments and
+hidden rows are read.
 
 ![A workbook on the document screen: the sheet as a grid, one cell outlined and shown in full, its address above the sheet beside the Wrap text button](../screens/viewer-sheet.png)
 
@@ -371,8 +402,9 @@ The link is listed on both files, each naming the other, marked with two joined 
 the assistant's links look the same. Click the other file's name to open it; the link you came by is briefly marked
 there. Links also appear on the **Graph** view (see
 [Organizing files](#organizing-files-labels-links-and-a-timeline)).
-**Remove link** takes one away, with **Undo** on the notice that says so for a few seconds. Making and removing links are written to the audit log with your name. A frozen copy
-shares the links of its original. Nothing is written to either file.
+**Remove link** takes one away, with **Undo** on the notice that says so for a few seconds. Making and removing links
+are written to the audit log with your name. A frozen copy shares the links of its original. Nothing is written to
+either file.
 
 A file is also linked to every file it **mentions**. When you type **@** and choose another document in a highlight's
 comment, a reply, a note on a captured frame or a finding, the file that text is written on is linked to the file you
@@ -380,7 +412,9 @@ mentioned, with no step of your own. For a finding, the files are those it quote
 a finding you have rejected does not count. These links are worked out from the text each time, not recorded: they
 are not written to the audit log, and they are not labels. A mention of a frozen copy or text version counts as a
 mention of its original, a part of a file counts as a file of its own, and a mention of the file the text is on
-counts for nothing. On the file that writes it, such a link reads "This file **mentions** _the other file_"; on
+counts for nothing.
+
+On the file that writes it, a mention link reads "This file **mentions** _the other file_"; on
 the file mentioned, "This file **is mentioned by** _the other file_". Under it is each place the mention is written
 ("A highlight on page 3", "A reply on page 3", "A finding about the whole document"); click one to open that
 document at the page. It has no **Remove link**, and says "Edit the comment or finding to remove it." Edit or delete
@@ -417,7 +451,8 @@ words; click one to go to its page. To add one, select the words that show the e
 
 ### Reviewing a video
 
-A video opens in a player on the document screen, for your own review; the assistant need not have looked at it.
+A video opens in a player on the document screen, where you can capture frames from it, comment on them and pin
+numbered notes to them. This is for your own review; the assistant need not have looked at the video.
 
 1. Play or scrub to the moment that matters and pause.
 2. Press **Capture this frame**. The picture is kept with its time in the video and listed under **Captured frames**
@@ -438,9 +473,9 @@ Click a frame's time to jump the video there. A video with a speech transcript s
 subtitles over the picture; see [A recording with its transcript](#a-recording-with-its-transcript).
 
 A captured frame is a document of its own, listed on the Files tab under its video with its own fingerprint and
-moment (see [Copies the app makes](#copies-the-app-makes)). Capturing, commenting and removing are written to the audit log. Removing a frame
-takes it off the list; the log still says it was captured and what was written, and the picture stays on record. In
-a shared project teammates see your frames, comments and notes.
+moment (see [Copies the app makes](#copies-the-app-makes)). Capturing, commenting and removing are written to the
+audit log. Removing a frame takes it off the list; the log still says it was captured and what was written, and the
+picture stays on record. In a shared project teammates see your frames, comments and notes.
 
 The built-in player plays MP4, MOV and WebM in the common encodings. A video it cannot play is still fingerprinted
 and recorded. You can add a finding about a video as a whole, but not quote a frame in one: there are no words to
@@ -500,12 +535,13 @@ project, see neither. Once documents have been split from a file, the panel list
 
 ### The review
 
-**Review** and **Split into documents…** open a window that first says it is looking for the documents. It reads the
-file's text if that has not been read yet, as opening it does, and says so, **Reading the pages of … with text
-recognition**, with how many are read; then it lists every document it proposes, in page order. The count of pages and
-documents stays at the top as the list scrolls, and the button stays at the bottom: it says how many documents it will
-make, for example **Split into 7 documents**. Nothing is split until you press it. If the file cannot be split, the window says why (it is not a
-PDF, it is a copy the app made, it is protected with a password, or it cannot be read) and offers only **Close**.
+**Review** and **Split into documents…** open a window where you check, correct and approve the documents the app
+proposes. It first says it is looking for the documents. It reads the file's text if that has not been read yet, as
+opening it does, and says so, **Reading the pages of … with text recognition**, with how many are read; then it lists
+every document it proposes, in page order. The count of pages and documents stays at the top as the list scrolls, and
+the button stays at the bottom: it says how many documents it will make, for example **Split into 7 documents**.
+Nothing is split until you press it. If the file cannot be split, the window says why (it is not a PDF, it is a copy
+the app made, it is protected with a password, or it cannot be read) and offers only **Close**.
 
 ![The review window for a scanned volume: a picture of each part's first page, its pages and title, and the documents already split marked as such](../screens/split-review.png)
 
@@ -550,26 +586,29 @@ In a title, **Enter** moves to the next title, and after the last, to the button
 
 #### Having a model read the titles
 
-Text recognition often misreads a handwritten sticker number, so **Have a model read the titles**, above the list,
-sends a picture of the first page of each document that is in (not those left out, nor those already split) to a model
-that reads pictures and asks it for the exhibit label exactly as it is stamped or written, "State's Exhibit 302", or
-nothing where the page shows none. A window first asks you to choose the model, as **Transcribe…** does, each provider
-with its models, only among models that read pictures or are not checked yet, says where the pictures go (**Page
-pictures go to Qwen Token Plan · qwen3.8-flash**,
-with whether that is a private or public provider) and how many go (**2 page pictures will be sent to …**), and sends
-nothing until you press **Send 2 pictures**. It shows each page as it is read (**Reading page 164… 3 of 9**) and
-**Stop** keeps the pages already read. A page that cannot be read (it has no picture, or the model gave no usable
-answer) is reported and does not lose the others; if the model cannot be reached or refuses, the window shows the
-provider's own sentence and nothing is lost.
+Text recognition often misreads a handwritten sticker number. **Have a model read the titles**, above the list, sends
+a picture of the first page of each document that is in (not those left out, nor those already split) to a model that
+reads pictures. It asks the model for the exhibit label exactly as it is stamped or written, "State's Exhibit 302",
+or nothing where the page shows none.
+
+A window first asks you to choose the model, as **Transcribe…** does: each provider with its models, only among
+models that read pictures or are not checked yet. The window says where the pictures go (**Page pictures go to Qwen
+Token Plan · qwen3.8-flash**, with whether that is a private or public provider) and how many go (**2 page pictures
+will be sent to …**), and sends nothing until you press **Send 2 pictures**. It shows each page as it is read
+(**Reading page 164… 3 of 9**) and **Stop** keeps the pages already read. A page that cannot be read (it has no
+picture, or the model gave no usable answer) is reported and does not lose the others; if the model cannot be reached
+or refuses, the window shows the provider's own sentence and nothing is lost.
 
 What the model read is only a suggestion. Under each title the card says **The model reads: State's Exhibit 302** with
 **Use**, which puts it in the title; **The model reads the same: …** where it agrees with the title already there; **The
 model sees no exhibit label on the first page.**; or why the page could not be read. Nothing replaces a title until you
-press **Use**. **Use all (3)**, which appears when there is something to use and says how many titles it would change, does it for
-every title at once, except a title you typed yourself, which it never writes over. A title you took from the model makes the
-document yours as well as the model's: it is recorded as drawn by a person, and the audit log's entry for the split says
-the title was read from the first page by that model and accepted by a person. Typing in the title afterward makes it
-your own again. Every picture sent is its own entry in the audit log, as for a transcript.
+press **Use**. **Use all (3)**, which appears when there is something to use and says how many titles it would
+change, does it for every title at once, except a title you typed yourself, which it never writes over.
+
+A title you took from the model makes the document yours as well as the model's: it is recorded as drawn by a person,
+and the audit log's entry for the split says the title was read from the first page by that model and accepted by a
+person. Typing in the title afterward makes it your own again. Every picture sent is its own entry in the audit log,
+as for a transcript.
 
 **Check each page for a sticker** sends every page of one document the same way (the window says how many, and not the
 pages already read), for a document in which the app missed that a second exhibit starts. Where a page carries a label
@@ -588,33 +627,35 @@ into smaller documents is listed as those documents, and any pages of it that no
 of their own.
 
 The page CiteSeal adds to the end of an exported PDF is never part of a document. **Split into documents** makes every
-document that is in, shows that it is working, then closes and lists them in the panel. If the main process refuses
-(for example because a document overlaps one made earlier), the window stays open and says why in a sentence, so you
-can change it and press the button again. **Cancel**, **Close** and Esc leave everything as it was.
+document that is in, shows that it is working, then closes and lists them in the panel. If the app refuses (for
+example because a document overlaps one made earlier), the window stays open and says why in a sentence, so you can
+change it and press the button again. **Cancel**, **Close** and Esc leave everything as it was.
 
 ### What a part is
 
 A part is a new PDF of just those pages of the file, copied as they are. It is recorded as evidence with its own
 fingerprint, listed under the file in page order, and saved in the `_CiteSeal` folder beside the originals (see
 [Copies the app makes](#copies-the-app-makes)). If its copy is ever missing, the app makes it again exactly from the
-file. It is **not read again**: its text, the words on its scanned pages and its tables are the file's own reading of
+file. Its page numbers start at 1: page 1 of "State's Exhibit 302" is page 3 of the file.
+
+A part is **not read again**: its text, the words on its scanned pages and its tables are the file's own reading of
 those pages, so you never wait for OCR on a part. It follows the file: when the file is read again, with
 **Read again with text recognition** or after the app began reading scans differently, its parts show the new words.
-A copy of the reading is kept beside each part, and is made again whenever the file is read. A part shows the file's
-reading while that is kept on this computer; otherwise (the file is not kept, which is the usual case when copies are
-not kept, or it is a part made on a teammate's computer) it opens at once from its own copy, so opening three pages
-never waits for a reading of the whole file. Only a part with neither, one made on another computer and never read
-here, reads its file the first time. A highlight or finding on a part quotes the words it was made with and
-is, when those words change, as any highlight is on a file read again (see
-[chapter 15](15-limits-and-troubleshooting.md#troubleshooting)). Its page numbers start at 1:
-page 1 of "State's Exhibit 302" is page 3 of the file.
+A highlight or finding on a part quotes the words it was made with. When those words change, it is treated as any
+highlight is on a file read again (see [chapter 15](15-limits-and-troubleshooting.md#troubleshooting)).
+
+The app keeps a copy of the reading beside each part, and makes it again whenever the file is read. A part shows the
+file's reading while that is kept on this computer. Otherwise (the file is not kept, which is the usual case when
+copies are not kept, or it is a part made on a teammate's computer) it opens at once from its own copy, so opening
+three pages never waits for a reading of the whole file. Only a part with neither, one made on another computer and
+never read here, reads its file the first time.
 
 ![A part's own screen: its header says which pages of the file it is, and the panel says it is pages 3–5 of the file](../screens/part-document.png)
 
 A part is a document like any other. It can be labeled, linked, highlighted, cited in findings and the chronology,
-and searched by itself. Its
-page navigator shows both numbers (**1 of 3 (page 3 of the file)**), and the panel says which file it is part of, with a link that
-opens the file at the part's first page. **Open the file** at the top opens the file at the page you are on.
+and searched by itself. Its page navigator shows both numbers (**1 of 3 (page 3 of the file)**), and the panel says
+which file it is part of, with a link that opens the file at the part's first page. **Open the file** at the top opens
+the file at the page you are on.
 
 A highlight made on a part is also a highlight on the file: it is drawn on the right page of the file and listed in
 its panel, marked "Marked on State's Exhibit 302, page 1" with a link to the part. It can be changed or removed from
@@ -627,8 +668,9 @@ The audit log records each part made, with its pages and title and who drew its 
 
 Ask the assistant to find the documents in a file and it proposes them in the session, with its reasons. It splits the
 file only after you agree: it puts the exact documents (their pages and titles) to you as a choice, **Split into N
-documents** followed by a short code that stands for those exact pages and titles, and goes ahead only when you pick it. If it changes a page or a title, you are asked again. Parts it made
-are recorded as proposed by the assistant and confirmed by you.
+documents** followed by a short code that stands for those exact pages and titles, and goes ahead only when you pick
+it. If it changes a page or a title, it asks you again. Parts it made are recorded as proposed by the assistant and
+confirmed by you.
 
 For a question such as "which documents does this file hold, and where does each begin?" the assistant looks for the
 documents first, rather than reading the file page by page. It then looks at the first page of each document it
@@ -648,11 +690,14 @@ documents. See [chapter 15](15-limits-and-troubleshooting.md) for the limits.
 
 ## Copies the app makes
 
-The app makes copies of documents: frozen copies, OCR text versions, formatted
-transcripts, speech transcripts, captured video frames, attachments unpacked from an email, the documents split
-from a PDF (see [Files that hold several documents](#files-that-hold-several-documents)), and the files unpacked from a
-ZIP archive (see [chapter 14](14-file-types.md#zip-archives)). Each copy is recorded as evidence with its own
-fingerprint and listed under the original with a "↳".
+The app makes copies of documents: frozen copies, OCR text versions, formatted transcripts, speech transcripts,
+captured video frames, attachments unpacked from an email, the documents split from a PDF (see
+[Files that hold several documents](#files-that-hold-several-documents)), and the files unpacked from a ZIP archive
+(see [chapter 14](14-file-types.md#zip-archives)). Each copy is recorded as evidence with its own fingerprint and
+listed under the original with a "↳". This section says where each kind is kept, how it is named, how far to trust
+it, and how to [delete one that came out wrong](#deleting-a-transcript-or-text-version). It also covers
+[text copies that came with your folders](#text-copies-in-your-folders) and saving a scan as
+[a searchable PDF](#a-searchable-pdf-of-a-scan).
 
 Most copies cannot be made again exactly, so each is kept on the computer that made it, whatever the sealed-copy
 setting says. For a document in Dropbox or OneDrive, the copy is also saved in the app's `_CiteSeal` folder beside the
@@ -708,8 +753,8 @@ tab, not offered beside the original, and not found by **⌘K**. You read the sc
 Behind the scenes it is the document's text: word search and search by meaning read it, the assistant reads it, and
 every quote from the scan is checked against it and keeps the **read by OCR** label. A finding is recorded on the
 original, never on the text version (see [chapter 5](05-findings.md#findings-are-made-on-the-original)). A citation
-made before this that points at a text version still opens it, alone. Opening it is always recorded against the
-original too, so the original's entries in the audit log include every use of its text version.
+made in an earlier version of the app that points at a text version still opens it, alone. Opening it is always
+recorded against the original too, so the original's entries in the audit log include every use of its text version.
 
 A page whose own text was set aside in favor of OCR's reading has that text written under it in the text version, with
 the reason (see [chapter 14](14-file-types.md#which-pages-of-a-pdf-are-read-by-ocr)). A document read again after a
@@ -725,10 +770,10 @@ reads the pages again.
 With the text version the app keeps a second file: where each word sits on the scanned pages, and the tables found
 there. For a document in Dropbox or OneDrive it is saved beside the text version in the `_CiteSeal` folder, named
 after it with `.positions.json.gz` added, and it is checked against the fingerprint the text version's record gives
-it, so a teammate's app takes it too. The document then opens from its text version with its words ready to select
-and highlight, on every page. A text version made before this has no such file; **Read again with text recognition**
-adds it (when the reading comes out the same, the text version stays the same one). Until then, a scanned page in view
-has its words found again for selecting and highlighting; its text stays the text version's.
+it, so a teammate's app takes it too. The document then opens from its text version with its words ready to select and
+highlight, on every page. A text version made in an earlier version of the app has no such file; **Read again with
+text recognition** adds it (when the reading comes out the same, the text version stays the same one). Until then, a
+scanned page in view has its words found again for selecting and highlighting; its text stays the text version's.
 
 A text version that read the scan badly is replaced with **Read again with text recognition** on the original.
 
@@ -755,16 +800,17 @@ the original's. The searchable PDF has a fingerprint of its own, because it hold
 
 The layer is the recognizer's reading, with its misreads: it carries the same **read by OCR** caution as any text the
 recognizer read (see [chapter 14](14-file-types.md#text-read-by-ocr)). Check a name or a number against the picture
-before relying on it. The original is never changed.
+before relying on it.
 
 ### Formatted transcripts written by a model
 
 A formatted transcript the assistant makes of a scan or photograph (see [chapter 14](14-file-types.md#formatted-transcripts))
 is saved as a PDF named after the original, ending `.transcribed.pdf`, with the model's headings, lists and tables.
 It is described as **Formatted transcript written by** the model. A last page, headed **About this
-transcript**, records the original's fingerprint, the model and the time made; page 1 starts with the first page of the
-original. (A transcript made earlier has those lines at the top of page 1 and keeps them there.) Each page of the original is on one page of
-its own, under a small "page N of the original" line, with a note when that page was not transcribed. Stamps, seals,
+transcript**, records the original's fingerprint, the model and the time made; page 1 starts with the first page of
+the original. (A transcript made earlier has those lines at the top of page 1 and keeps them there.) Each page of the
+original is on one page of its own, under a small "page N of the original" line, with a note when that page was not
+transcribed. Stamps, seals,
 stickers, handwriting and signatures are drawn over the page where the model put them (see
 [chapter 14](14-file-types.md#formatted-transcripts)). Older transcripts are Markdown files (plain text with simple
 layout marks) ending `.transcript.md`.
@@ -772,16 +818,16 @@ layout marks) ending `.transcript.md`.
 It can be searched, quoted, highlighted and cited like any PDF, and words in a stamp or seal can be selected and
 highlighted too. Its page numbers are the original's, with one more page at the end for the account of how it was
 made (a page that does not fit even in small type runs onto a second sheet and says so; the last page then lists
-it). It is a model's reading of the pages, not the document. The assistant is told to
-say when it quotes one; check names, dates and amounts against the original before confirming a finding. **View
+it). It is a model's reading of the pages, not the document. The assistant is told to say when it quotes one; check
+names, dates and amounts against the original before confirming a finding. **View
 transcription** on the original shows it beside the pages it was written from.
 
 ### Speech transcripts
 
 What the app writes out from a sound recording or a video's soundtrack (see
 [chapter 14](14-file-types.md#speech-in-recordings-and-video)) is saved as a text file named after the original,
-ending `.speech.txt`. It is described as **Speech written out by** the speech recognizer and where it ran: this
-computer or your chosen provider. Its first lines record the original's fingerprint, the recognizer, the time made, the language
+ending `.speech.txt`. It is described as **Speech written out by** the speech recognizer and where it ran: this computer or
+your chosen provider. Its first lines record the original's fingerprint, the recognizer, the time made, the language
 set, the recording's length and how much was too quiet to hold speech. Then comes one line per stretch of speech,
 starting with its times.
 

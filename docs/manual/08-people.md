@@ -1,9 +1,18 @@
 # 8. People
 
 The **People** tab holds the project's who's who: the people and organizations in the documents, listed separately,
-each by name. Each entry has the name the documents use most, what the documents say they are (their **role**, such as "Chief
-Executive, Acme Corp"), the **other names** the documents use for them ("Ms. Diaz", "A. Diaz", an email address), and
-the passages that name them, checked word for word like a finding's quotes.
+each by name. Each entry has the name the documents use most, what the documents say they are (their **role**, such as
+"Chief Executive, Acme Corp"), the **other names** the documents use for them ("Ms. Diaz", "A. Diaz", an email
+address), and the passages that name them, checked word for word like a finding's quotes.
+
+The assistant builds the who's who and you confirm or reject each entry; you can add entries of your own. Two more
+things are done here:
+
+- **Matching names by hand.** A name the chronology or the email uses that no entry has can be made another name of
+  someone already listed (see "Names the chronology uses that are not listed yet" below, and **Not in the who's who**
+  under [Who wrote to whom](#who-wrote-to-whom)).
+- **[Who wrote to whom](#who-wrote-to-whom)**, at the top of the tab, counts who wrote to whom in the project's email
+  and WhatsApp chats.
 
 ![Who's who: each person with their role, other names and quote, and beside them the facts of the chronology that name them](../screens/people.png)
 
@@ -29,11 +38,14 @@ chronology could not tell them apart. A name another entry already has is refuse
 rejected entry's names can be used again.
 
 **Names the chronology uses that are not listed yet** are gathered at the end of the tab, each with how many facts use
-it; the line under the filters links there. For each one, **Add** starts a new entry with that name. Or choose who it
-is under **Same as…**: the row then says what will happen, and **Add** gives way to **Merge** and **Cancel**. Nothing
-changes until you press **Merge**, which makes the name another name of the person you chose, so its facts become
-theirs. This is how "T. Becker" and "Tom Becker" become one person. Merging counts as a change to that entry: if
-someone else's entry was confirmed, the row says it will go back to proposed, for someone to confirm as it then reads.
+it; the line under the filters links there. For each one, you say who it is:
+
+- **Add** starts a new entry with that name.
+- **Same as…** matches the name to someone already listed, which is how "T. Becker" and "Tom Becker" become one
+  person. Choose who it is: the row then says what will happen, and **Add** gives way to **Merge** and **Cancel**.
+  Nothing changes until you press **Merge**, which makes the name another name of the person you chose, so its facts
+  become theirs. Merging counts as a change to that entry: if someone else's entry was confirmed, the row says it will
+  go back to proposed, for someone to confirm as it then reads.
 
 You stay where you are, so you can work down the list. Where the row was, a line says what was merged and how many
 facts joined. **See them** takes you to that person with those facts marked; **Undo** takes the name back off and
@@ -41,8 +53,8 @@ returns it to the list. The line stays until your next merge. To take back an ol
 the name from its other names.
 
 **Checking and changing an entry.** Each entry's buttons, and who recorded it, are under its name. They work as for a
-fact: **Confirm**, **Reject** and **Reopen**, and **Edit** for the name, kind, role, other names and note, while the quotes
-stay as checked. A change to someone else's entry puts it back to proposed, for someone to confirm as it now reads,
+fact: **Confirm**, **Reject** and **Reopen**, and **Edit** for the name, kind, role, other names and note, while the
+quotes stay as checked. A change to someone else's entry puts it back to proposed, for someone to confirm as it now reads,
 unless only the note changed; one you wrote stays confirmed in your name. Type in the search box to find someone by
 name, role, other names or note, or open **Filters** to show only people, only organizations, or entries of one
 status.
@@ -54,18 +66,26 @@ not be there, which sets it aside as rejected, not deleted. Its reason shows on 
 … : …"), and the audit log keeps what the entry said before. It cannot change or withdraw an entry a person wrote,
 confirmed, rejected or changed. See [chapter 6](06-chronology.md#when-the-assistant-corrects-its-own-facts).
 
-In the chronology, a person in the who's who is found by any of their names: choosing **Ana Diaz** in the person menu, or
-clicking a name that says "Ms. Diaz", shows every fact that names her either way.
+In the chronology, a person in the who's who is found by any of their names: choosing **Ana Diaz** in the person
+menu, or clicking a name that says "Ms. Diaz", shows every fact that names her either way.
 
 ## Who wrote to whom
 
-**Who wrote to whom**, at the top of the People tab, shows the email the project has read: every message in its email
-files and mailboxes (Outlook data files included) and their attachments, every earlier message they quote or forward, and every message of an email
-thread printed to PDF (see [chapter 14](14-file-types.md#email)). It counts the WhatsApp chats the project has read
-too (see [chapter 14](14-file-types.md#whatsapp-chat-exports)): each message someone sent in a chat is counted as sent
-to everyone else who wrote in that chat (in a group, all the others), never as copied (Cc), and WhatsApp's own lines
-are no one's. Someone in the chat who never wrote in it is not counted as a recipient, since the export does not name
-them. Nothing is downloaded or read again for it; a document the project has not read yet is not counted.
+**Who wrote to whom**, at the top of the People tab, shows who wrote to whom, how often and when, in the email and
+the WhatsApp chats the project has read. You can read it by people or by conversation, open any pair or conversation
+to list its messages, and match the people it names to the who's who by hand.
+
+- **Email.** It counts every message in the project's email files and mailboxes (Outlook data files included) and
+  their attachments, every earlier message they quote or forward, and every message of an email thread printed to PDF
+  (see [chapter 14](14-file-types.md#email)).
+- **WhatsApp chats.** It counts the WhatsApp chats the project has read too (see
+  [chapter 14](14-file-types.md#whatsapp-chat-exports)). Each message someone sent in a chat is counted as sent to
+  everyone else who wrote in that chat (in a group, all the others), never as copied (Cc). WhatsApp's own lines are no
+  one's. Someone in the chat who never wrote in it is not counted as a recipient, since the export does not name them.
+
+Nothing is downloaded or read again for it; a document the project has not read yet is not counted.
+
+It has three parts:
 
 - **By people** lists each sender and each person they wrote to, the busiest first: how many messages, how many of
   them with the person only copied (Cc), the dates of the first and last, and a line marking when each was written. A
@@ -90,9 +110,11 @@ them. Nothing is downloaded or read again for it; a document the project has not
 The same message is often found in several places: in its own email file, quoted in a reply, in a mailbox, printed in a
 PDF. It is counted once, and listed with each place it was found, the email's own copy first; each opens the document
 there. A chat exported twice is counted once too, message by message, while two messages alike in one chat (the same
-"ok" twice in a minute) stay two. A message found only quoted in another is counted as that email gives it, which its sender could have edited.
+"ok" twice in a minute) stay two. A message found only quoted in another is counted as that email gives it, which its
+sender could have edited.
 
-Dates are read as each email writes them, in English and the main European languages; a date written only in numbers
+Dates are read as each email writes them, in English and the main European languages. A date written only in numbers
 that could be day first or month first (03/04/2023) is not read, and the message is listed with the date as written.
 A chat's dates are read in the order the chat itself shows, or kept as written when it does not show one.
-Filter by a name, an address or a subject.
+
+To narrow any of the lists, filter by a name, an address or a subject.

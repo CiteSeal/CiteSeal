@@ -1,5 +1,9 @@
 # 1. Getting started
 
+This chapter takes you from the installer to a first answer: installing the app, the welcome it shows once, the
+Home screen's four setup steps, and where things are in the window. It also covers how closing and quitting work,
+working with nothing leaving the computer, and the settings each person keeps on their own computer.
+
 To see the whole flow first, watch the [three-minute walkthrough](README.md#watch-a-review-first).
 
 ## Install and start
@@ -18,8 +22,8 @@ once the Home screen is ready. In a team, it also waits for the workspace server
 seconds; if the server is slow, the window opens anyway and the server's copy arrives in it.
 
 The app stores its data (projects, evidence copies, audit log, access keys) in your user profile on this computer.
-Access keys for AI models (API keys) and cloud sign-ins are saved encrypted. The key that unlocks
-them is one entry named **CiteSeal** in your computer's own password store (Keychain on a Mac, Credential Manager on
+It encrypts the access keys for AI models (API keys) and the cloud sign-ins it saves. The key that unlocks them is
+one entry named **CiteSeal** in your computer's own password store (Keychain on a Mac, Credential Manager on
 Windows). If that store is unavailable, the app quits with a message. If you delete the entry, every saved access key
 becomes unreadable and must be entered again.
 
@@ -83,7 +87,7 @@ interpretation and statistics, and peer or defense review of another analysis. Y
 The assistant uses this to review the way your field does. It looks first at what matters in your work (for
 toxicology: specimens, custody, concentrations, methods and quality control) and does not analyze or record findings
 about aspects of the documents that do not bear on it. Anything outside your field that could matter, it mentions in
-one line and leaves to you. Once you have chosen, the assistant no longer asks about your field at the start of each
+one line and leaves to you. Once you have chosen, the assistant does not ask about your field at the start of a
 session.
 
 Your field and these answers are sent to the AI model with every message, as part of its instructions; your name, email
@@ -92,7 +96,8 @@ message you send. They are kept on this computer only, even in a team workspace,
 
 ## Appearance and the data folder
 
-**Settings › This computer** holds what each person sets for themselves on their own computer:
+**Settings › This computer** holds what each person sets for themselves on their own computer: how the app looks,
+where it keeps its data, and whether search by meaning is on.
 
 - **Appearance:** **Match the system** (the default), **Light** or **Dark**. Each choice shows a small picture of the
   app in that look. The chosen one is marked with the seal, and the app changes at once.
@@ -155,9 +160,8 @@ sent to that model.
 - **Tables:** press a column heading to sort by it, again to reverse the order, and a third time to return to the
   table's usual order. Empty cells always sort last. To resize a column, drag the edge of its heading, or move to the
   edge with Tab and use the arrow keys; double-click the edge, or press Home there, to put every column back.
-  A column made narrower than what it holds cuts it short rather than letting it run into the next column. The
-  Files list keeps the widths you give its columns, for each project, on this computer; other tables go back to their
-  own widths when you leave them.
+  A column made narrower than what it holds cuts it short. The Files list keeps the widths you give its columns, for
+  each project, on this computer; other tables go back to their own widths when you leave them.
 - **A project:** tabs for Sessions, Files, Highlights, Board, Findings, Chronology, Review, People, Sources and Automated
   checks, plus a **⋯** menu at the top right with **Edit project**, **Project settings** (its models, its team and its
   audit log), **Export review…** and, for an owner, **Delete project…**. The same menu opens from **⋮** beside

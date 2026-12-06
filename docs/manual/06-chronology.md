@@ -5,11 +5,16 @@ happened in a sentence or two, the people involved, a few short **issues** it be
 it. A fact's quotes are checked word for word against the stored page, as a finding's are; a fact whose quote is not
 on the page is not saved.
 
+The assistant builds the chronology from the documents and you confirm or reject each fact. You can also
+[add and change facts yourself](#adding-and-changing-a-fact-yourself), filter the list by person, issue, date or
+status, and [export it](#exporting-the-chronology) as a PDF, a Word document or a CSV.
+
 The facts sit in one panel; each year's heading stays at the top while you scroll through that year.
 A day is said once: the first fact of a day gives its date ("November 5, 2005", or "November 5, 2005 at 08:00"
 when it has a time), and the facts after it on the same day give only their time ("10:29"), or nothing when they have
 none. Point at a time to see its date. A fact over a period, or one the documents only date roughly ("About November 5,
 2005"), always gives its date in full.
+
 Beside the dates runs a line, unbroken from the first year to the last fact. A seal on it marks a confirmed fact and
 an open ring a proposed one, so you can see what is left to check at a glance. Each year has a mark on the line,
 showing how many facts it holds and how many are proposed. Once every fact of a year is confirmed, its mark carries
@@ -22,10 +27,10 @@ are shown and how many of them are proposed.
 **Building one.** Ask the assistant, for example "Build a chronology of the events in these documents", or press
 **Ask the assistant to build one** on the empty tab. While an assistant is already at work in one of the project's
 sessions, the empty tab says so and offers **Go to the session** instead, and the facts it adds appear as it saves
-each step. It adds each dated event it finds as a **proposed** fact. It
-reads the chronology first, so asking again does not add the same event twice: an event already there with the same
-date and quote is refused. When two documents give different dates or accounts of the same event, it adds each as
-its document gives it and records a finding about the conflict, quoting both.
+each step. The assistant adds each dated event it finds as a **proposed** fact. It reads the chronology first, so
+asking again does not add the same event twice: the app refuses an event already there with the same date and quote.
+When two documents give different dates or accounts of the same event, it adds each as its document gives it and records
+a finding about the conflict, quoting both.
 
 **Checking it.** Each fact has **Confirm**, **Reject** and **Reopen**, as a finding has, and who decided and when is
 recorded. **Confirm all proposed…** confirms every proposed fact the list shows (with a filter on, it says how many,
@@ -43,8 +48,8 @@ facts dated to a month in that year, and a month before its days.
 **Nothing on record.** Where the chronology has a long empty stretch, the line turns to dashes between the two facts,
 with the length beside it ("about 7 months") and a sentence: "Nothing on record between April 2019 and November 18,
 2019." A stretch counts when it is longer than a month and at least three times the usual space between facts in this
-chronology. It describes the
-chronology, not what happened: nothing may have happened then, or nothing was found or added. The dashes are not shown while a filter narrows the list.
+chronology. It describes the chronology, not what happened: nothing may have happened then, or nothing was found or
+added. The dashes are not shown while a filter narrows the list.
 
 **Finding your way.** Type in the search box to show the facts whose statement, people, issues or quotes contain the
 words. **Filters**, beside it, opens a panel to choose a person, an issue, a range of dates (a fact counts when any
@@ -53,8 +58,8 @@ fact to show only the facts that name it; click it again to show them all. While
 facts says how many name it and the span they cover, for example "Ana Diaz is named in 3 facts, from January 14, 2019
 to November 18, 2019". **Clear filters**, on that line, shows every fact again.
 
-A long chronology is drawn as you scroll: the first 40 facts at once, then 100 more each time you near their end. A fact you open from
-search is drawn wherever it is.
+A long chronology is drawn as you scroll: the first 40 facts at once, then 100 more each time you near their end. A
+fact you open from search is drawn wherever it is.
 
 ## Pages a provider refused
 
@@ -91,8 +96,8 @@ rejected, with a **withdrawn** badge, and **Reopen** brings it back.
 Either way the assistant gives a reason, and the fact shows it under who proposed it: "Amended by the assistant
 (DeepSeek / deepseek-chat) on Dec 4, 2026, 3:12 PM: The issue label was misspelled", or "Withdrawn by the assistant
 …". The audit log records what the fact said before and after each correction, and the chronology's PDF shows the
-same lines. A fact a person wrote, confirmed, rejected or changed is never touched: the assistant is refused, and
-tells you in its answer what it thinks is wrong instead.
+same lines. The assistant cannot touch a fact a person wrote, confirmed, rejected or changed: the app refuses it, and
+the assistant tells you in its answer what it thinks is wrong.
 
 ## Adding and changing a fact yourself
 
@@ -107,9 +112,9 @@ March 2019". For something that lasted a while, give **Until** as well.
 You can also add a fact while reading a document: select the words that show the event and press **Add to
 chronology**. The form opens beside the page with those words as its quote.
 
-To save the fact, press the form's own **Add to chronology** button. It saves the fact whether you opened
-the form with **Add a fact** or from a document. The new fact is brought into view where it falls in time and marked for a moment.
-A fact you write carries your name and starts as confirmed, as your own finding does.
+To save the fact, press the form's own **Add to chronology** button. It saves the fact whether you opened the form
+with **Add a fact** or from a document. The new fact is brought into view where it falls in time and marked for a
+moment. A fact you write carries your name and starts as confirmed, as your own finding does.
 
 **Edit** on a fact changes its date, statement, people and issues. Its quotes stay as they were checked; to quote
 other words, add a new fact. A changed fact shows who changed it and when. If it is someone else's, it goes back to
