@@ -485,6 +485,26 @@ describe('child documents', () => {
         made.parts.map((p: { evidence_id: string }) => p.evidence_id),
       );
     });
+
+    it('says a long list of new documents is long, and a short one not', async () => {
+      const f = await setup();
+      const many = 301;
+      f.fx.drive.put('/Case/bundle.pdf', await textPdf(Array.from({ length: many }, (_, i) => `Letter ${i + 1}`)));
+      const bundle = await f.acquire('/Case/bundle.pdf');
+      const split = async (n: number) => {
+        const parts = Array.from({ length: n }, (_, i) => ({ from: i + 1, to: i + 1, title: `Letter ${i + 1}` }));
+        const asked = JSON.parse(await f.tool('split_document').execute({ evidence_id: bundle.id, parts }));
+        answer(f, `Split?\n→ ${/"(Split into [^"]+)"/.exec(asked.note)![1]}`);
+        return JSON.parse(await f.tool('split_document').execute({ evidence_id: bundle.id, parts }));
+      };
+      const short = await split(2);
+      expect(short.parts).toHaveLength(2);
+      expect(short.note).not.toMatch(/long list/);
+      expect(short.note).toMatch(/^Each is a document of its own now/);
+      const long = await split(many);
+      expect(long.parts).toHaveLength(many);
+      expect(long.note).toMatch(/^A long list; read each with read_pages\. Each is a document of its own now/);
+    });
   });
 
   it('gives the screen a scanned page’s words where the page as shown has them, not where its picture does', async () => {

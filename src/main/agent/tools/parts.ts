@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { proposeParts } from '../../forensics/documentParts';
 import { pagesInWords, plural } from '../../../shared/text';
 import { sha256Hex } from '../../util';
-import { type AgentTool, defineTool, pageOf, type ToolKit } from './define';
+import { type AgentTool, defineTool, LIST_PAGE, pageOf, type ToolKit } from './define';
 import { reviewerChoice } from './media';
 
 // Finding the documents inside a file that holds several (a volume of exhibits), and making each one a document of its own.
@@ -156,7 +156,10 @@ export function partsTools(kit: ToolKit): AgentTool[] {
         );
         return {
           parts: records.map(describe),
-          note: "Each is a document of its own now. Read one with read_pages using its evidence_id, and cite it by name and page. Its pages are the file's pages, counted from 1.",
+          // A long list first says so: the model reads the note, and a list this long is read one part at a time.
+          note:
+            (records.length > LIST_PAGE ? 'A long list; read each with read_pages. ' : '') +
+            "Each is a document of its own now. Read one with read_pages using its evidence_id, and cite it by name and page. Its pages are the file's pages, counted from 1.",
         };
       },
     ),
