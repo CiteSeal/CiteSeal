@@ -1,0 +1,3556 @@
+{
+ "totals": {
+  "files": 482,
+  "lines": 126550,
+  "commentWords": 144810,
+  "functions": 13699,
+  "funcsOver60": 547,
+  "funcsOver100": 262,
+  "funcsOver200": 105,
+  "funcsOver400": 38,
+  "filesOver500": 69,
+  "filesOver1000": 12
+ },
+ "byDir": {
+  "src/main": {
+   "files": 179,
+   "lines": 46665,
+   "code": 38514,
+   "comment": 5559,
+   "commentWords": 72695,
+   "funcs": 4349,
+   "longFuncs": 81
+  },
+  "src/preload": {
+   "files": 1,
+   "lines": 36,
+   "code": 29,
+   "comment": 5,
+   "commentWords": 69,
+   "funcs": 12,
+   "longFuncs": 0
+  },
+  "src/renderer": {
+   "files": 123,
+   "lines": 37626,
+   "code": 34063,
+   "comment": 2157,
+   "commentWords": 29394,
+   "funcs": 4573,
+   "longFuncs": 93
+  },
+  "src/shared": {
+   "files": 32,
+   "lines": 7363,
+   "code": 5203,
+   "comment": 1708,
+   "commentWords": 20830,
+   "funcs": 329,
+   "longFuncs": 3
+  },
+  "server/conformance": {
+   "files": 5,
+   "lines": 1587,
+   "code": 1411,
+   "comment": 91,
+   "commentWords": 1086,
+   "funcs": 127,
+   "longFuncs": 7
+  },
+  "server/protocol": {
+   "files": 4,
+   "lines": 563,
+   "code": 377,
+   "comment": 131,
+   "commentWords": 1274,
+   "funcs": 15,
+   "longFuncs": 0
+  },
+  "server/src": {
+   "files": 15,
+   "lines": 2439,
+   "code": 2066,
+   "comment": 241,
+   "commentWords": 2950,
+   "funcs": 188,
+   "longFuncs": 7
+  },
+  "server/tests": {
+   "files": 4,
+   "lines": 545,
+   "code": 497,
+   "comment": 24,
+   "commentWords": 313,
+   "funcs": 52,
+   "longFuncs": 2
+  },
+  "site/astro.config.mjs": {
+   "files": 1,
+   "lines": 59,
+   "code": 49,
+   "comment": 6,
+   "commentWords": 65,
+   "funcs": 6,
+   "longFuncs": 0
+  },
+  "site/src": {
+   "files": 5,
+   "lines": 159,
+   "code": 123,
+   "comment": 15,
+   "commentWords": 204,
+   "funcs": 18,
+   "longFuncs": 0
+  },
+  "site/worker": {
+   "files": 1,
+   "lines": 27,
+   "code": 23,
+   "comment": 3,
+   "commentWords": 59,
+   "funcs": 1,
+   "longFuncs": 0
+  },
+  "scripts": {
+   "files": 6,
+   "lines": 1683,
+   "code": 1502,
+   "comment": 123,
+   "commentWords": 1770,
+   "funcs": 233,
+   "longFuncs": 0
+  },
+  "tests": {
+   "files": 103,
+   "lines": 27651,
+   "code": 24923,
+   "comment": 1006,
+   "commentWords": 13832,
+   "funcs": 3791,
+   "longFuncs": 69
+  },
+  "(root)": {
+   "files": 3,
+   "lines": 147,
+   "code": 122,
+   "comment": 16,
+   "commentWords": 269,
+   "funcs": 5,
+   "longFuncs": 0
+  }
+ },
+ "topFiles": [
+  {
+   "file": "src/main/evidence.ts",
+   "lines": 2681,
+   "commentPct": 21,
+   "commentWords": 7217,
+   "funcs": 230,
+   "exports": 8,
+   "longLines": 40,
+   "maxLine": 269
+  },
+  {
+   "file": "src/renderer/src/Viewer.tsx",
+   "lines": 2645,
+   "commentPct": 7,
+   "commentWords": 2744,
+   "funcs": 328,
+   "exports": 3,
+   "longLines": 31,
+   "maxLine": 191
+  },
+  {
+   "file": "src/shared/types.ts",
+   "lines": 2105,
+   "commentPct": 38,
+   "commentWords": 8899,
+   "funcs": 0,
+   "exports": 139,
+   "longLines": 39,
+   "maxLine": 198
+  },
+  {
+   "file": "tests/files.test.ts",
+   "lines": 2048,
+   "commentPct": 5,
+   "commentWords": 1211,
+   "funcs": 260,
+   "exports": 0,
+   "longLines": 19,
+   "maxLine": 185
+  },
+  {
+   "file": "tests/team.test.ts",
+   "lines": 1697,
+   "commentPct": 7,
+   "commentWords": 1718,
+   "funcs": 244,
+   "exports": 0,
+   "longLines": 22,
+   "maxLine": 152
+  },
+  {
+   "file": "tests/agent.test.ts",
+   "lines": 1569,
+   "commentPct": 3,
+   "commentWords": 524,
+   "funcs": 199,
+   "exports": 0,
+   "longLines": 11,
+   "maxLine": 166
+  },
+  {
+   "file": "src/renderer/src/ProjectReviewTables.tsx",
+   "lines": 1561,
+   "commentPct": 3,
+   "commentWords": 866,
+   "funcs": 198,
+   "exports": 1,
+   "longLines": 10,
+   "maxLine": 340
+  },
+  {
+   "file": "src/renderer/src/ui.tsx",
+   "lines": 1372,
+   "commentPct": 10,
+   "commentWords": 1452,
+   "funcs": 128,
+   "exports": 33,
+   "longLines": 9,
+   "maxLine": 584
+  },
+  {
+   "file": "src/renderer/src/ProjectBoard.tsx",
+   "lines": 1222,
+   "commentPct": 5,
+   "commentWords": 947,
+   "funcs": 192,
+   "exports": 1,
+   "longLines": 5,
+   "maxLine": 274
+  },
+  {
+   "file": "src/main/xls.ts",
+   "lines": 1053,
+   "commentPct": 12,
+   "commentWords": 1309,
+   "funcs": 51,
+   "exports": 3,
+   "longLines": 6,
+   "maxLine": 159
+  },
+  {
+   "file": "src/renderer/src/Connect.tsx",
+   "lines": 1049,
+   "commentPct": 2,
+   "commentWords": 289,
+   "funcs": 95,
+   "exports": 2,
+   "longLines": 11,
+   "maxLine": 244
+  },
+  {
+   "file": "src/main/api/chats.ts",
+   "lines": 1010,
+   "commentPct": 8,
+   "commentWords": 1125,
+   "funcs": 96,
+   "exports": 1,
+   "longLines": 5,
+   "maxLine": 237
+  },
+  {
+   "file": "src/main/agent/loop.ts",
+   "lines": 959,
+   "commentPct": 9,
+   "commentWords": 1124,
+   "funcs": 62,
+   "exports": 8,
+   "longLines": 48,
+   "maxLine": 1666
+  },
+  {
+   "file": "tests/forensics.test.ts",
+   "lines": 955,
+   "commentPct": 3,
+   "commentWords": 330,
+   "funcs": 137,
+   "exports": 0,
+   "longLines": 5,
+   "maxLine": 141
+  },
+  {
+   "file": "src/renderer/src/ChatTurns.tsx",
+   "lines": 954,
+   "commentPct": 6,
+   "commentWords": 847,
+   "funcs": 79,
+   "exports": 11,
+   "longLines": 11,
+   "maxLine": 173
+  },
+  {
+   "file": "src/renderer/src/ViewerPanel.tsx",
+   "lines": 944,
+   "commentPct": 4,
+   "commentWords": 495,
+   "funcs": 80,
+   "exports": 10,
+   "longLines": 0,
+   "maxLine": 120
+  },
+  {
+   "file": "src/renderer/src/ProjectChronology.tsx",
+   "lines": 924,
+   "commentPct": 6,
+   "commentWords": 820,
+   "funcs": 100,
+   "exports": 1,
+   "longLines": 5,
+   "maxLine": 200
+  },
+  {
+   "file": "src/main/api/context.ts",
+   "lines": 895,
+   "commentPct": 11,
+   "commentWords": 1293,
+   "funcs": 114,
+   "exports": 12,
+   "longLines": 5,
+   "maxLine": 157
+  },
+  {
+   "file": "src/main/api/documents.ts",
+   "lines": 894,
+   "commentPct": 7,
+   "commentWords": 1003,
+   "funcs": 113,
+   "exports": 1,
+   "longLines": 5,
+   "maxLine": 244
+  },
+  {
+   "file": "tests/evidence.test.ts",
+   "lines": 872,
+   "commentPct": 6,
+   "commentWords": 720,
+   "funcs": 88,
+   "exports": 0,
+   "longLines": 11,
+   "maxLine": 135
+  },
+  {
+   "file": "src/renderer/src/ProjectPeople.tsx",
+   "lines": 862,
+   "commentPct": 5,
+   "commentWords": 628,
+   "funcs": 105,
+   "exports": 2,
+   "longLines": 3,
+   "maxLine": 238
+  },
+  {
+   "file": "src/renderer/src/Chat.tsx",
+   "lines": 829,
+   "commentPct": 4,
+   "commentWords": 531,
+   "funcs": 115,
+   "exports": 1,
+   "longLines": 8,
+   "maxLine": 182
+  },
+  {
+   "file": "src/shared/auditText.ts",
+   "lines": 826,
+   "commentPct": 3,
+   "commentWords": 300,
+   "funcs": 45,
+   "exports": 8,
+   "longLines": 92,
+   "maxLine": 510
+  },
+  {
+   "file": "tests/xls.test.ts",
+   "lines": 808,
+   "commentPct": 6,
+   "commentWords": 529,
+   "funcs": 95,
+   "exports": 0,
+   "longLines": 6,
+   "maxLine": 132
+  },
+  {
+   "file": "src/shared/providers.ts",
+   "lines": 792,
+   "commentPct": 13,
+   "commentWords": 1165,
+   "funcs": 31,
+   "exports": 37,
+   "longLines": 37,
+   "maxLine": 325
+  },
+  {
+   "file": "src/main/extract.ts",
+   "lines": 758,
+   "commentPct": 24,
+   "commentWords": 2273,
+   "funcs": 45,
+   "exports": 23,
+   "longLines": 7,
+   "maxLine": 328
+  },
+  {
+   "file": "src/renderer/src/Settings.tsx",
+   "lines": 755,
+   "commentPct": 2,
+   "commentWords": 158,
+   "funcs": 80,
+   "exports": 2,
+   "longLines": 2,
+   "maxLine": 199
+  },
+  {
+   "file": "scripts/screens/capture.mjs",
+   "lines": 743,
+   "commentPct": 8,
+   "commentWords": 923,
+   "funcs": 129,
+   "exports": 0,
+   "longLines": 2,
+   "maxLine": 121
+  },
+  {
+   "file": "src/main/xlsformula.ts",
+   "lines": 726,
+   "commentPct": 17,
+   "commentWords": 1380,
+   "funcs": 33,
+   "exports": 8,
+   "longLines": 4,
+   "maxLine": 138
+  },
+  {
+   "file": "src/renderer/src/ViewerPages.tsx",
+   "lines": 721,
+   "commentPct": 10,
+   "commentWords": 1037,
+   "funcs": 80,
+   "exports": 11,
+   "longLines": 4,
+   "maxLine": 128
+  },
+  {
+   "file": "src/main/share/replica.ts",
+   "lines": 705,
+   "commentPct": 8,
+   "commentWords": 795,
+   "funcs": 87,
+   "exports": 3,
+   "longLines": 5,
+   "maxLine": 176
+  },
+  {
+   "file": "src/renderer/src/ProjectHighlights.tsx",
+   "lines": 694,
+   "commentPct": 6,
+   "commentWords": 551,
+   "funcs": 119,
+   "exports": 1,
+   "longLines": 3,
+   "maxLine": 137
+  },
+  {
+   "file": "src/shared/api.ts",
+   "lines": 685,
+   "commentPct": 44,
+   "commentWords": 3489,
+   "funcs": 1,
+   "exports": 4,
+   "longLines": 10,
+   "maxLine": 151
+  },
+  {
+   "file": "src/main/search.ts",
+   "lines": 672,
+   "commentPct": 16,
+   "commentWords": 1350,
+   "funcs": 53,
+   "exports": 6,
+   "longLines": 5,
+   "maxLine": 148
+  },
+  {
+   "file": "server/conformance/relay.ts",
+   "lines": 666,
+   "commentPct": 4,
+   "commentWords": 308,
+   "funcs": 51,
+   "exports": 1,
+   "longLines": 6,
+   "maxLine": 207
+  },
+  {
+   "file": "src/renderer/src/FilesList.tsx",
+   "lines": 664,
+   "commentPct": 3,
+   "commentWords": 260,
+   "funcs": 99,
+   "exports": 1,
+   "longLines": 4,
+   "maxLine": 177
+  },
+  {
+   "file": "server/src/routes/chats.ts",
+   "lines": 662,
+   "commentPct": 8,
+   "commentWords": 605,
+   "funcs": 46,
+   "exports": 1,
+   "longLines": 12,
+   "maxLine": 207
+  },
+  {
+   "file": "src/main/email/pst.ts",
+   "lines": 661,
+   "commentPct": 18,
+   "commentWords": 1499,
+   "funcs": 71,
+   "exports": 11,
+   "longLines": 14,
+   "maxLine": 348
+  },
+  {
+   "file": "src/renderer/src/FilesGraph.tsx",
+   "lines": 658,
+   "commentPct": 5,
+   "commentWords": 471,
+   "funcs": 93,
+   "exports": 2,
+   "longLines": 4,
+   "maxLine": 185
+  },
+  {
+   "file": "src/main/move.ts",
+   "lines": 653,
+   "commentPct": 8,
+   "commentWords": 699,
+   "funcs": 63,
+   "exports": 2,
+   "longLines": 5,
+   "maxLine": 163
+  },
+  {
+   "file": "src/main/offcrypto.ts",
+   "lines": 646,
+   "commentPct": 25,
+   "commentWords": 1890,
+   "funcs": 66,
+   "exports": 6,
+   "longLines": 5,
+   "maxLine": 221
+  },
+  {
+   "file": "tests/chronology.test.ts",
+   "lines": 642,
+   "commentPct": 2,
+   "commentWords": 175,
+   "funcs": 63,
+   "exports": 0,
+   "longLines": 6,
+   "maxLine": 228
+  },
+  {
+   "file": "src/main/forensics/tables.ts",
+   "lines": 636,
+   "commentPct": 24,
+   "commentWords": 2121,
+   "funcs": 131,
+   "exports": 7,
+   "longLines": 13,
+   "maxLine": 142
+  },
+  {
+   "file": "src/renderer/src/ProjectAudit.tsx",
+   "lines": 625,
+   "commentPct": 3,
+   "commentWords": 310,
+   "funcs": 69,
+   "exports": 1,
+   "longLines": 3,
+   "maxLine": 147
+  },
+  {
+   "file": "src/renderer/src/FilesSearch.tsx",
+   "lines": 623,
+   "commentPct": 2,
+   "commentWords": 142,
+   "funcs": 81,
+   "exports": 1,
+   "longLines": 6,
+   "maxLine": 275
+  }
+ ],
+ "topFuncsByLength": [
+  {
+   "file": "src/renderer/src/Viewer.tsx",
+   "name": "DocumentPane",
+   "lines": 2349,
+   "start": 226,
+   "nest": 2,
+   "cx": 301,
+   "jsx": 163
+  },
+  {
+   "file": "src/renderer/src/ProjectBoard.tsx",
+   "name": "BoardTab",
+   "lines": 1105,
+   "start": 80,
+   "nest": 3,
+   "cx": 33,
+   "jsx": 43
+  },
+  {
+   "file": "src/main/api/chats.ts",
+   "name": "chatMethods",
+   "lines": 952,
+   "start": 58,
+   "nest": 1,
+   "cx": 1,
+   "jsx": 0
+  },
+  {
+   "file": "src/main/api/documents.ts",
+   "name": "documentMethods",
+   "lines": 852,
+   "start": 42,
+   "nest": 1,
+   "cx": 1,
+   "jsx": 0
+  },
+  {
+   "file": "tests/files.test.ts",
+   "name": "describe(arg1)",
+   "lines": 828,
+   "start": 500,
+   "nest": 1,
+   "cx": 1,
+   "jsx": 0
+  },
+  {
+   "file": "src/renderer/src/Chat.tsx",
+   "name": "ReviewTab",
+   "lines": 790,
+   "start": 39,
+   "nest": 3,
+   "cx": 106,
+   "jsx": 51
+  },
+  {
+   "file": "tests/agent.test.ts",
+   "name": "describe(arg1)",
+   "lines": 748,
+   "start": 416,
+   "nest": 1,
+   "cx": 1,
+   "jsx": 0
+  },
+  {
+   "file": "src/renderer/src/ProjectReviewTables.tsx",
+   "name": "ReviewTablesTab",
+   "lines": 709,
+   "start": 67,
+   "nest": 3,
+   "cx": 67,
+   "jsx": 84
+  },
+  {
+   "file": "src/main/api/context.ts",
+   "name": "createContext",
+   "lines": 690,
+   "start": 205,
+   "nest": 4,
+   "cx": 11,
+   "jsx": 0
+  },
+  {
+   "file": "server/conformance/relay.ts",
+   "name": "relaySuite",
+   "lines": 659,
+   "start": 7,
+   "nest": 1,
+   "cx": 1,
+   "jsx": 0
+  },
+  {
+   "file": "server/src/routes/chats.ts",
+   "name": "register",
+   "lines": 630,
+   "start": 32,
+   "nest": 1,
+   "cx": 1,
+   "jsx": 0
+  },
+  {
+   "file": "src/renderer/src/FilesSearch.tsx",
+   "name": "FileSearch",
+   "lines": 600,
+   "start": 23,
+   "nest": 1,
+   "cx": 54,
+   "jsx": 63
+  },
+  {
+   "file": "src/main/move.ts",
+   "name": "createMove",
+   "lines": 598,
+   "start": 55,
+   "nest": 1,
+   "cx": 1,
+   "jsx": 0
+  },
+  {
+   "file": "src/main/share/replica.ts",
+   "name": "createReplica",
+   "lines": 598,
+   "start": 105,
+   "nest": 1,
+   "cx": 1,
+   "jsx": 0
+  },
+  {
+   "file": "src/main/api/exports.ts",
+   "name": "exportMethods",
+   "lines": 577,
+   "start": 20,
+   "nest": 1,
+   "cx": 1,
+   "jsx": 0
+  },
+  {
+   "file": "src/main/search.ts",
+   "name": "createSearch",
+   "lines": 572,
+   "start": 98,
+   "nest": 1,
+   "cx": 1,
+   "jsx": 0
+  },
+  {
+   "file": "src/renderer/src/ProjectHighlights.tsx",
+   "name": "HighlightsTab",
+   "lines": 556,
+   "start": 138,
+   "nest": 3,
+   "cx": 43,
+   "jsx": 35
+  },
+  {
+   "file": "src/main/api/projects.ts",
+   "name": "projectMethods",
+   "lines": 550,
+   "start": 14,
+   "nest": 1,
+   "cx": 1,
+   "jsx": 0
+  },
+  {
+   "file": "src/renderer/src/ProjectChronology.tsx",
+   "name": "ChronologyTab",
+   "lines": 547,
+   "start": 40,
+   "nest": 3,
+   "cx": 50,
+   "jsx": 61
+  },
+  {
+   "file": "src/renderer/src/FilesGraph.tsx",
+   "name": "FileGraph",
+   "lines": 543,
+   "start": 115,
+   "nest": 2,
+   "cx": 8,
+   "jsx": 21
+  },
+  {
+   "file": "src/shared/auditText.ts",
+   "name": "describeAudit",
+   "lines": 526,
+   "start": 68,
+   "nest": 4,
+   "cx": 478,
+   "jsx": 0
+  },
+  {
+   "file": "tests/chronology.test.ts",
+   "name": "describe(arg1)",
+   "lines": 518,
+   "start": 124,
+   "nest": 1,
+   "cx": 1,
+   "jsx": 0
+  },
+  {
+   "file": "tests/partsApi.test.ts",
+   "name": "describe(arg1)",
+   "lines": 517,
+   "start": 14,
+   "nest": 1,
+   "cx": 1,
+   "jsx": 0
+  },
+  {
+   "file": "src/renderer/src/Connect.tsx",
+   "name": "ModelSetup",
+   "lines": 507,
+   "start": 242,
+   "nest": 1,
+   "cx": 59,
+   "jsx": 57
+  },
+  {
+   "file": "src/renderer/src/FilesList.tsx",
+   "name": "FileList",
+   "lines": 491,
+   "start": 173,
+   "nest": 1,
+   "cx": 28,
+   "jsx": 46
+  },
+  {
+   "file": "src/main/api/findings.ts",
+   "name": "findingMethods",
+   "lines": 488,
+   "start": 20,
+   "nest": 1,
+   "cx": 1,
+   "jsx": 0
+  },
+  {
+   "file": "src/main/api/workspace.ts",
+   "name": "workspaceMethods",
+   "lines": 485,
+   "start": 31,
+   "nest": 1,
+   "cx": 1,
+   "jsx": 0
+  },
+  {
+   "file": "src/renderer/src/SplitReview.tsx",
+   "name": "SplitReview",
+   "lines": 476,
+   "start": 41,
+   "nest": 2,
+   "cx": 24,
+   "jsx": 33
+  },
+  {
+   "file": "server/conformance/shared-chats.ts",
+   "name": "sharedChatsSuite",
+   "lines": 460,
+   "start": 5,
+   "nest": 1,
+   "cx": 1,
+   "jsx": 0
+  },
+  {
+   "file": "src/main/agent/loop.ts",
+   "name": "modelCalls",
+   "lines": 457,
+   "start": 333,
+   "nest": 1,
+   "cx": 6,
+   "jsx": 0
+  },
+  {
+   "file": "tests/reviewTable.test.ts",
+   "name": "describe(arg1)",
+   "lines": 446,
+   "start": 47,
+   "nest": 1,
+   "cx": 1,
+   "jsx": 0
+  },
+  {
+   "file": "tests/team.test.ts",
+   "name": "describe(arg1)",
+   "lines": 435,
+   "start": 262,
+   "nest": 1,
+   "cx": 1,
+   "jsx": 0
+  },
+  {
+   "file": "src/main/xlsformula.ts",
+   "name": "decompile",
+   "lines": 430,
+   "start": 296,
+   "nest": 13,
+   "cx": 95,
+   "jsx": 0
+  },
+  {
+   "file": "src/main/agent/tools/files.ts",
+   "name": "fileTools",
+   "lines": 428,
+   "start": 42,
+   "nest": 1,
+   "cx": 1,
+   "jsx": 0
+  },
+  {
+   "file": "src/renderer/src/ProjectCrossChecks.tsx",
+   "name": "CrossChecksTab",
+   "lines": 428,
+   "start": 49,
+   "nest": 3,
+   "cx": 84,
+   "jsx": 48
+  },
+  {
+   "file": "src/main/agent/tools/reviewTable.ts",
+   "name": "reviewTableTools",
+   "lines": 413,
+   "start": 71,
+   "nest": 1,
+   "cx": 1,
+   "jsx": 0
+  },
+  {
+   "file": "src/renderer/src/App.tsx",
+   "name": "App",
+   "lines": 403,
+   "start": 54,
+   "nest": 2,
+   "cx": 33,
+   "jsx": 57
+  },
+  {
+   "file": "src/main/agent/tools/read.ts",
+   "name": "readTools",
+   "lines": 401,
+   "start": 12,
+   "nest": 1,
+   "cx": 1,
+   "jsx": 0
+  },
+  {
+   "file": "src/renderer/src/ProjectPeople.tsx",
+   "name": "PeopleTab",
+   "lines": 397,
+   "start": 22,
+   "nest": 3,
+   "cx": 37,
+   "jsx": 43
+  },
+  {
+   "file": "src/main/agent/tools/chronology.ts",
+   "name": "chronologyTools",
+   "lines": 372,
+   "start": 25,
+   "nest": 1,
+   "cx": 1,
+   "jsx": 0
+  },
+  {
+   "file": "src/renderer/src/SideBySide.tsx",
+   "name": "SideBySide",
+   "lines": 369,
+   "start": 80,
+   "nest": 1,
+   "cx": 21,
+   "jsx": 21
+  },
+  {
+   "file": "src/renderer/src/ProjectReviewTables.tsx",
+   "name": "TableForm",
+   "lines": 367,
+   "start": 1164,
+   "nest": 1,
+   "cx": 21,
+   "jsx": 31
+  },
+  {
+   "file": "tests/agent.test.ts",
+   "name": "describe(arg1)",
+   "lines": 363,
+   "start": 35,
+   "nest": 1,
+   "cx": 1,
+   "jsx": 0
+  },
+  {
+   "file": "src/renderer/src/ProjectAudit.tsx",
+   "name": "AuditTab",
+   "lines": 362,
+   "start": 53,
+   "nest": 1,
+   "cx": 38,
+   "jsx": 36
+  },
+  {
+   "file": "src/renderer/src/Welcome.tsx",
+   "name": "Welcome",
+   "lines": 355,
+   "start": 23,
+   "nest": 1,
+   "cx": 37,
+   "jsx": 93
+  },
+  {
+   "file": "src/main/agent/tools/record.ts",
+   "name": "recordTools",
+   "lines": 342,
+   "start": 19,
+   "nest": 1,
+   "cx": 1,
+   "jsx": 0
+  },
+  {
+   "file": "src/renderer/src/Palette.tsx",
+   "name": "Palette",
+   "lines": 340,
+   "start": 87,
+   "nest": 1,
+   "cx": 8,
+   "jsx": 15
+  },
+  {
+   "file": "tests/evidence.test.ts",
+   "name": "describe(arg1)",
+   "lines": 338,
+   "start": 202,
+   "nest": 1,
+   "cx": 1,
+   "jsx": 0
+  },
+  {
+   "file": "tests/evidence.test.ts",
+   "name": "describe(arg1)",
+   "lines": 331,
+   "start": 541,
+   "nest": 1,
+   "cx": 1,
+   "jsx": 0
+  },
+  {
+   "file": "tests/xls.test.ts",
+   "name": "describe(arg1)",
+   "lines": 330,
+   "start": 478,
+   "nest": 1,
+   "cx": 1,
+   "jsx": 0
+  },
+  {
+   "file": "src/renderer/src/Communications.tsx",
+   "name": "CommunicationsView",
+   "lines": 326,
+   "start": 250,
+   "nest": 1,
+   "cx": 19,
+   "jsx": 31
+  },
+  {
+   "file": "src/main/api/reviewTables.ts",
+   "name": "reviewTableMethods",
+   "lines": 321,
+   "start": 20,
+   "nest": 1,
+   "cx": 1,
+   "jsx": 0
+  },
+  {
+   "file": "src/main/agent/tools/people.ts",
+   "name": "peopleTools",
+   "lines": 316,
+   "start": 21,
+   "nest": 1,
+   "cx": 1,
+   "jsx": 0
+  },
+  {
+   "file": "src/main/agent/tools/media.ts",
+   "name": "mediaTools",
+   "lines": 313,
+   "start": 42,
+   "nest": 1,
+   "cx": 1,
+   "jsx": 0
+  },
+  {
+   "file": "src/main/share/live.ts",
+   "name": "createLive",
+   "lines": 309,
+   "start": 41,
+   "nest": 1,
+   "cx": 1,
+   "jsx": 0
+  },
+  {
+   "file": "server/conformance/shared-sessions.ts",
+   "name": "sharedSessionsSuite",
+   "lines": 297,
+   "start": 5,
+   "nest": 1,
+   "cx": 1,
+   "jsx": 0
+  },
+  {
+   "file": "src/main/fullText.ts",
+   "name": "createFullText",
+   "lines": 292,
+   "start": 73,
+   "nest": 1,
+   "cx": 1,
+   "jsx": 0
+  },
+  {
+   "file": "src/main/share.ts",
+   "name": "createShare",
+   "lines": 292,
+   "start": 48,
+   "nest": 1,
+   "cx": 1,
+   "jsx": 0
+  },
+  {
+   "file": "src/main/workspaceProvider.ts",
+   "name": "createWorkspaceProvider",
+   "lines": 289,
+   "start": 115,
+   "nest": 1,
+   "cx": 1,
+   "jsx": 0
+  },
+  {
+   "file": "tests/parts.test.ts",
+   "name": "describe(arg1)",
+   "lines": 286,
+   "start": 66,
+   "nest": 1,
+   "cx": 1,
+   "jsx": 0
+  },
+  {
+   "file": "tests/forensics.test.ts",
+   "name": "describe(arg1)",
+   "lines": 283,
+   "start": 672,
+   "nest": 1,
+   "cx": 1,
+   "jsx": 0
+  },
+  {
+   "file": "src/renderer/src/useSessions.ts",
+   "name": "useSessions",
+   "lines": 280,
+   "start": 23,
+   "nest": 1,
+   "cx": 2,
+   "jsx": 0
+  },
+  {
+   "file": "src/main/sharedChats.ts",
+   "name": "createSharedChats",
+   "lines": 275,
+   "start": 86,
+   "nest": 1,
+   "cx": 1,
+   "jsx": 0
+  },
+  {
+   "file": "src/renderer/src/Setup.tsx",
+   "name": "Home",
+   "lines": 273,
+   "start": 324,
+   "nest": 1,
+   "cx": 25,
+   "jsx": 52
+  },
+  {
+   "file": "tests/zip.test.ts",
+   "name": "describe(arg1)",
+   "lines": 271,
+   "start": 180,
+   "nest": 1,
+   "cx": 1,
+   "jsx": 0
+  },
+  {
+   "file": "server/conformance/shared-sessions.ts",
+   "name": "describe(arg1)",
+   "lines": 267,
+   "start": 34,
+   "nest": 1,
+   "cx": 1,
+   "jsx": 0
+  },
+  {
+   "file": "src/renderer/src/WorkspaceProvider.tsx",
+   "name": "WorkspaceProviderSetup",
+   "lines": 265,
+   "start": 47,
+   "nest": 1,
+   "cx": 35,
+   "jsx": 66
+  },
+  {
+   "file": "src/main/xls.ts",
+   "name": "readSheet",
+   "lines": 264,
+   "start": 660,
+   "nest": 9,
+   "cx": 107,
+   "jsx": 0
+  },
+  {
+   "file": "tests/tableDismissals.test.ts",
+   "name": "describe(arg1)",
+   "lines": 257,
+   "start": 97,
+   "nest": 1,
+   "cx": 1,
+   "jsx": 0
+  },
+  {
+   "file": "src/main/report.ts",
+   "name": "reportHtml",
+   "lines": 252,
+   "start": 188,
+   "nest": 1,
+   "cx": 14,
+   "jsx": 0
+  }
+ ],
+ "topFuncsByComplexity": [
+  {
+   "file": "src/shared/auditText.ts",
+   "name": "describeAudit",
+   "lines": 526,
+   "start": 68,
+   "nest": 4,
+   "cx": 478
+  },
+  {
+   "file": "src/renderer/src/Viewer.tsx",
+   "name": "DocumentPane",
+   "lines": 2349,
+   "start": 226,
+   "nest": 2,
+   "cx": 301
+  },
+  {
+   "file": "src/main/xls.ts",
+   "name": "readSheet",
+   "lines": 264,
+   "start": 660,
+   "nest": 9,
+   "cx": 107
+  },
+  {
+   "file": "src/renderer/src/Chat.tsx",
+   "name": "ReviewTab",
+   "lines": 790,
+   "start": 39,
+   "nest": 3,
+   "cx": 106
+  },
+  {
+   "file": "src/main/xlsformula.ts",
+   "name": "decompile",
+   "lines": 430,
+   "start": 296,
+   "nest": 13,
+   "cx": 95
+  },
+  {
+   "file": "src/main/xls.ts",
+   "name": "readXls",
+   "lines": 230,
+   "start": 408,
+   "nest": 13,
+   "cx": 89
+  },
+  {
+   "file": "src/main/forensics/parts.ts",
+   "name": "findParts",
+   "lines": 241,
+   "start": 289,
+   "nest": 5,
+   "cx": 85
+  },
+  {
+   "file": "src/renderer/src/ProjectCrossChecks.tsx",
+   "name": "CrossChecksTab",
+   "lines": 428,
+   "start": 49,
+   "nest": 3,
+   "cx": 84
+  },
+  {
+   "file": "src/shared/auditText.ts",
+   "name": "describeTool",
+   "lines": 120,
+   "start": 638,
+   "nest": 1,
+   "cx": 76
+  },
+  {
+   "file": "src/main/share/replica.ts",
+   "name": "attachmentFor",
+   "lines": 122,
+   "start": 122,
+   "nest": 3,
+   "cx": 69
+  },
+  {
+   "file": "src/renderer/src/ProjectReviewTables.tsx",
+   "name": "ReviewTablesTab",
+   "lines": 709,
+   "start": 67,
+   "nest": 3,
+   "cx": 67
+  },
+  {
+   "file": "src/main/share/replica.ts",
+   "name": "applyAttachment",
+   "lines": 201,
+   "start": 320,
+   "nest": 5,
+   "cx": 67
+  },
+  {
+   "file": "src/renderer/src/ChatTurns.tsx",
+   "name": "HelperRow",
+   "lines": 203,
+   "start": 305,
+   "nest": 7,
+   "cx": 60
+  },
+  {
+   "file": "src/renderer/src/Connect.tsx",
+   "name": "ModelSetup",
+   "lines": 507,
+   "start": 242,
+   "nest": 1,
+   "cx": 59
+  },
+  {
+   "file": "src/main/api/documents.ts",
+   "name": "viewDocument",
+   "lines": 215,
+   "start": 463,
+   "nest": 5,
+   "cx": 57
+  },
+  {
+   "file": "src/main/ods.ts",
+   "name": "readOds",
+   "lines": 99,
+   "start": 67,
+   "nest": 10,
+   "cx": 57
+  },
+  {
+   "file": "src/renderer/src/FilesSearch.tsx",
+   "name": "FileSearch",
+   "lines": 600,
+   "start": 23,
+   "nest": 1,
+   "cx": 54
+  },
+  {
+   "file": "src/main/annotations.ts",
+   "name": "saveAnnotation",
+   "lines": 126,
+   "start": 87,
+   "nest": 6,
+   "cx": 52
+  },
+  {
+   "file": "src/main/move.ts",
+   "name": "moveProject",
+   "lines": 194,
+   "start": 328,
+   "nest": 6,
+   "cx": 51
+  },
+  {
+   "file": "src/renderer/src/ProjectChronology.tsx",
+   "name": "ChronologyTab",
+   "lines": 547,
+   "start": 40,
+   "nest": 3,
+   "cx": 50
+  },
+  {
+   "file": "src/main/spreadsheet.ts",
+   "name": "readXlsxSheet",
+   "lines": 82,
+   "start": 297,
+   "nest": 9,
+   "cx": 49
+  },
+  {
+   "file": "src/main/evidence.ts",
+   "name": "EvidenceStore#ensure",
+   "lines": 151,
+   "start": 558,
+   "nest": 5,
+   "cx": 48
+  },
+  {
+   "file": "src/main/extract.ts",
+   "name": "extractPages",
+   "lines": 149,
+   "start": 467,
+   "nest": 5,
+   "cx": 46
+  },
+  {
+   "file": "src/renderer/src/ProjectHighlights.tsx",
+   "name": "HighlightsTab",
+   "lines": 556,
+   "start": 138,
+   "nest": 3,
+   "cx": 43
+  },
+  {
+   "file": "src/main/agent/tools/read.ts",
+   "name": "renderPages",
+   "lines": 193,
+   "start": 42,
+   "nest": 5,
+   "cx": 43
+  },
+  {
+   "file": "src/main/forensics/metadata.ts",
+   "name": "video",
+   "lines": 93,
+   "start": 250,
+   "nest": 5,
+   "cx": 39
+  },
+  {
+   "file": "src/renderer/src/ProjectAudit.tsx",
+   "name": "AuditTab",
+   "lines": 362,
+   "start": 53,
+   "nest": 1,
+   "cx": 38
+  },
+  {
+   "file": "src/main/agent/loop.ts",
+   "name": "runTurn",
+   "lines": 168,
+   "start": 791,
+   "nest": 12,
+   "cx": 38
+  },
+  {
+   "file": "src/renderer/src/ProjectPeople.tsx",
+   "name": "PeopleTab",
+   "lines": 397,
+   "start": 22,
+   "nest": 3,
+   "cx": 37
+  },
+  {
+   "file": "src/renderer/src/Welcome.tsx",
+   "name": "Welcome",
+   "lines": 355,
+   "start": 23,
+   "nest": 1,
+   "cx": 37
+  },
+  {
+   "file": "src/main/api/chats.ts",
+   "name": "startRun",
+   "lines": 236,
+   "start": 145,
+   "nest": 2,
+   "cx": 37
+  },
+  {
+   "file": "src/renderer/src/SplitReview.tsx",
+   "name": "row",
+   "lines": 208,
+   "start": 227,
+   "nest": 2,
+   "cx": 37
+  },
+  {
+   "file": "src/main/communications.ts",
+   "name": "communications",
+   "lines": 155,
+   "start": 236,
+   "nest": 7,
+   "cx": 37
+  },
+  {
+   "file": "src/main/agent/loop.ts",
+   "name": "callModel",
+   "lines": 154,
+   "start": 350,
+   "nest": 6,
+   "cx": 37
+  },
+  {
+   "file": "src/main/cfb.ts",
+   "name": "compoundStreams",
+   "lines": 118,
+   "start": 27,
+   "nest": 5,
+   "cx": 36
+  },
+  {
+   "file": "src/renderer/src/WorkspaceProvider.tsx",
+   "name": "WorkspaceProviderSetup",
+   "lines": 265,
+   "start": 47,
+   "nest": 1,
+   "cx": 35
+  },
+  {
+   "file": "src/main/forensics/triage.ts",
+   "name": "triage",
+   "lines": 125,
+   "start": 228,
+   "nest": 6,
+   "cx": 35
+  },
+  {
+   "file": "src/shared/whatsapp.ts",
+   "name": "stampOf",
+   "lines": 40,
+   "start": 104,
+   "nest": 3,
+   "cx": 35
+  },
+  {
+   "file": "src/renderer/src/ProjectBoard.tsx",
+   "name": "cards.map(arg0)",
+   "lines": 188,
+   "start": 950,
+   "nest": 3,
+   "cx": 34
+  },
+  {
+   "file": "src/main/models/anthropic.ts",
+   "name": "AnthropicProvider#run",
+   "lines": 95,
+   "start": 82,
+   "nest": 7,
+   "cx": 34
+  },
+  {
+   "file": "src/shared/thread.ts",
+   "name": "splitThread",
+   "lines": 86,
+   "start": 140,
+   "nest": 7,
+   "cx": 34
+  },
+  {
+   "file": "src/renderer/src/ProjectBoard.tsx",
+   "name": "BoardTab",
+   "lines": 1105,
+   "start": 80,
+   "nest": 3,
+   "cx": 33
+  },
+  {
+   "file": "src/renderer/src/App.tsx",
+   "name": "App",
+   "lines": 403,
+   "start": 54,
+   "nest": 2,
+   "cx": 33
+  },
+  {
+   "file": "src/renderer/src/ChatComposer.tsx",
+   "name": "Composer",
+   "lines": 192,
+   "start": 428,
+   "nest": 1,
+   "cx": 33
+  },
+  {
+   "file": "src/renderer/src/Picker.tsx",
+   "name": "PickerPopover",
+   "lines": 242,
+   "start": 141,
+   "nest": 3,
+   "cx": 32
+  },
+  {
+   "file": "src/renderer/src/Relocate.tsx",
+   "name": "RelocateDialog",
+   "lines": 213,
+   "start": 17,
+   "nest": 1,
+   "cx": 32
+  },
+  {
+   "file": "src/main/agent/delegate.ts",
+   "name": "runDelegated",
+   "lines": 208,
+   "start": 188,
+   "nest": 9,
+   "cx": 32
+  },
+  {
+   "file": "src/main/email/msg.ts",
+   "name": "parseMsg",
+   "lines": 86,
+   "start": 67,
+   "nest": 2,
+   "cx": 32
+  },
+  {
+   "file": "src/main/xls.ts",
+   "name": "validation",
+   "lines": 80,
+   "start": 929,
+   "nest": 5,
+   "cx": 32
+  },
+  {
+   "file": "src/renderer/src/ChatTurns.tsx",
+   "name": "taken.map(arg0)",
+   "lines": 72,
+   "start": 412,
+   "nest": 1,
+   "cx": 32
+  }
+ ],
+ "topFuncsByNesting": [
+  {
+   "file": "src/main/xlsformula.ts",
+   "name": "decompile",
+   "lines": 430,
+   "start": 296,
+   "nest": 13,
+   "cx": 95
+  },
+  {
+   "file": "src/main/xls.ts",
+   "name": "readXls",
+   "lines": 230,
+   "start": 408,
+   "nest": 13,
+   "cx": 89
+  },
+  {
+   "file": "src/main/agent/loop.ts",
+   "name": "runTurn",
+   "lines": 168,
+   "start": 791,
+   "nest": 12,
+   "cx": 38
+  },
+  {
+   "file": "src/main/api/projectFiles.ts",
+   "name": "<anonymous>",
+   "lines": 80,
+   "start": 40,
+   "nest": 12,
+   "cx": 29
+  },
+  {
+   "file": "server/src/routes/events.ts",
+   "name": "streamSSE(arg1)",
+   "lines": 80,
+   "start": 30,
+   "nest": 11,
+   "cx": 15
+  },
+  {
+   "file": "src/main/email/pst.ts",
+   "name": "rtfToText",
+   "lines": 74,
+   "start": 296,
+   "nest": 11,
+   "cx": 30
+  },
+  {
+   "file": "src/main/xls.ts",
+   "name": "hyperlink",
+   "lines": 71,
+   "start": 271,
+   "nest": 11,
+   "cx": 17
+  },
+  {
+   "file": "src/main/agent/tools/reviewTable.ts",
+   "name": "rowsFrom",
+   "lines": 58,
+   "start": 78,
+   "nest": 11,
+   "cx": 18
+  },
+  {
+   "file": "src/main/forensics/pdfpage.ts",
+   "name": "pictureFacts",
+   "lines": 46,
+   "start": 72,
+   "nest": 11,
+   "cx": 26
+  },
+  {
+   "file": "src/main/ods.ts",
+   "name": "readOds",
+   "lines": 99,
+   "start": 67,
+   "nest": 10,
+   "cx": 57
+  },
+  {
+   "file": "src/main/agent/compact.ts",
+   "name": "sessionLedger",
+   "lines": 95,
+   "start": 137,
+   "nest": 10,
+   "cx": 27
+  },
+  {
+   "file": "src/main/store.ts",
+   "name": "Store#flushNow",
+   "lines": 69,
+   "start": 480,
+   "nest": 10,
+   "cx": 17
+  },
+  {
+   "file": "src/main/models/openaiCompat.ts",
+   "name": "toWireMessages",
+   "lines": 43,
+   "start": 27,
+   "nest": 10,
+   "cx": 14
+  },
+  {
+   "file": "src/main/share/chatCopies.ts",
+   "name": "flushChatsOnce",
+   "lines": 39,
+   "start": 30,
+   "nest": 10,
+   "cx": 15
+  },
+  {
+   "file": "src/main/xls.ts",
+   "name": "virtualPath",
+   "lines": 20,
+   "start": 246,
+   "nest": 10,
+   "cx": 14
+  },
+  {
+   "file": "src/main/xls.ts",
+   "name": "readSheet",
+   "lines": 264,
+   "start": 660,
+   "nest": 9,
+   "cx": 107
+  },
+  {
+   "file": "src/main/agent/delegate.ts",
+   "name": "runDelegated",
+   "lines": 208,
+   "start": 188,
+   "nest": 9,
+   "cx": 32
+  },
+  {
+   "file": "src/main/share.ts",
+   "name": "refreshOnce",
+   "lines": 86,
+   "start": 112,
+   "nest": 9,
+   "cx": 29
+  },
+  {
+   "file": "src/main/spreadsheet.ts",
+   "name": "readXlsxSheet",
+   "lines": 82,
+   "start": 297,
+   "nest": 9,
+   "cx": 49
+  },
+  {
+   "file": "src/main/ppt.ts",
+   "name": "readPpt",
+   "lines": 78,
+   "start": 132,
+   "nest": 9,
+   "cx": 25
+  },
+  {
+   "file": "src/main/share/live.ts",
+   "name": "<anonymous>",
+   "lines": 39,
+   "start": 274,
+   "nest": 9,
+   "cx": 13
+  },
+  {
+   "file": "src/main/api/chats.ts",
+   "name": "listChats",
+   "lines": 31,
+   "start": 749,
+   "nest": 9,
+   "cx": 8
+  },
+  {
+   "file": "src/renderer/src/Picker.tsx",
+   "name": "keys",
+   "lines": 30,
+   "start": 245,
+   "nest": 9,
+   "cx": 22
+  },
+  {
+   "file": "src/main/search.ts",
+   "name": "walk",
+   "lines": 17,
+   "start": 116,
+   "nest": 9,
+   "cx": 7
+  },
+  {
+   "file": "src/renderer/src/ProjectBoard.tsx",
+   "name": "<jsx inline fn>",
+   "lines": 13,
+   "start": 804,
+   "nest": 9,
+   "cx": 11
+  },
+  {
+   "file": "src/main/search.ts",
+   "name": "readFolders",
+   "lines": 113,
+   "start": 147,
+   "nest": 8,
+   "cx": 31
+  },
+  {
+   "file": "src/main/move.ts",
+   "name": "matchSource",
+   "lines": 69,
+   "start": 166,
+   "nest": 8,
+   "cx": 26
+  },
+  {
+   "file": "src/main/speechModel.ts",
+   "name": "downloadSpeechModel",
+   "lines": 66,
+   "start": 112,
+   "nest": 8,
+   "cx": 19
+  },
+  {
+   "file": "src/main/api/sourcePlaces.ts",
+   "name": "placeAll",
+   "lines": 43,
+   "start": 93,
+   "nest": 8,
+   "cx": 27
+  },
+  {
+   "file": "src/main/forensics/analysis.ts",
+   "name": "extractFacts",
+   "lines": 38,
+   "start": 112,
+   "nest": 8,
+   "cx": 12
+  },
+  {
+   "file": "src/main/xlsformula.ts",
+   "name": "arrayConstant",
+   "lines": 38,
+   "start": 442,
+   "nest": 8,
+   "cx": 15
+  },
+  {
+   "file": "src/main/communications.ts",
+   "name": "mailDate",
+   "lines": 37,
+   "start": 83,
+   "nest": 8,
+   "cx": 21
+  },
+  {
+   "file": "src/main/xls.ts",
+   "name": "headerText",
+   "lines": 35,
+   "start": 344,
+   "nest": 8,
+   "cx": 17
+  },
+  {
+   "file": "src/main/htmlDocx.ts",
+   "name": "flow",
+   "lines": 32,
+   "start": 230,
+   "nest": 8,
+   "cx": 8
+  },
+  {
+   "file": "src/main/forensics/parts.ts",
+   "name": "labelOf",
+   "lines": 31,
+   "start": 146,
+   "nest": 8,
+   "cx": 17
+  },
+  {
+   "file": "scripts/ocr-eval.mjs",
+   "name": "cellsFound",
+   "lines": 25,
+   "start": 130,
+   "nest": 8,
+   "cx": 9
+  },
+  {
+   "file": "src/main/agent/delegate.ts",
+   "name": "callModel",
+   "lines": 24,
+   "start": 268,
+   "nest": 8,
+   "cx": 11
+  },
+  {
+   "file": "src/renderer/src/FilesGraph.tsx",
+   "name": "onKeyDown",
+   "lines": 13,
+   "start": 394,
+   "nest": 8,
+   "cx": 10
+  },
+  {
+   "file": "src/renderer/src/ChatTurns.tsx",
+   "name": "HelperRow",
+   "lines": 203,
+   "start": 305,
+   "nest": 7,
+   "cx": 60
+  },
+  {
+   "file": "src/main/communications.ts",
+   "name": "communications",
+   "lines": 155,
+   "start": 236,
+   "nest": 7,
+   "cx": 37
+  }
+ ],
+ "topCommentFiles": [
+  {
+   "file": "src/shared/types.ts",
+   "lines": 2105,
+   "commentPct": 38,
+   "commentWords": 8899,
+   "jsdoc": 460,
+   "block": 460,
+   "line": 16
+  },
+  {
+   "file": "src/main/evidence.ts",
+   "lines": 2681,
+   "commentPct": 21,
+   "commentWords": 7217,
+   "jsdoc": 174,
+   "block": 174,
+   "line": 88
+  },
+  {
+   "file": "src/shared/api.ts",
+   "lines": 685,
+   "commentPct": 44,
+   "commentWords": 3489,
+   "jsdoc": 136,
+   "block": 136,
+   "line": 2
+  },
+  {
+   "file": "src/renderer/src/Viewer.tsx",
+   "lines": 2645,
+   "commentPct": 7,
+   "commentWords": 2744,
+   "jsdoc": 100,
+   "block": 100,
+   "line": 58
+  },
+  {
+   "file": "src/main/extract.ts",
+   "lines": 758,
+   "commentPct": 24,
+   "commentWords": 2273,
+   "jsdoc": 53,
+   "block": 53,
+   "line": 28
+  },
+  {
+   "file": "src/main/forensics/tables.ts",
+   "lines": 636,
+   "commentPct": 24,
+   "commentWords": 2121,
+   "jsdoc": 56,
+   "block": 56,
+   "line": 19
+  },
+  {
+   "file": "src/main/offcrypto.ts",
+   "lines": 646,
+   "commentPct": 25,
+   "commentWords": 1890,
+   "jsdoc": 50,
+   "block": 50,
+   "line": 28
+  },
+  {
+   "file": "tests/team.test.ts",
+   "lines": 1697,
+   "commentPct": 7,
+   "commentWords": 1718,
+   "jsdoc": 11,
+   "block": 11,
+   "line": 104
+  },
+  {
+   "file": "src/main/email/pst.ts",
+   "lines": 661,
+   "commentPct": 18,
+   "commentWords": 1499,
+   "jsdoc": 40,
+   "block": 40,
+   "line": 13
+  },
+  {
+   "file": "src/renderer/src/ui.tsx",
+   "lines": 1372,
+   "commentPct": 10,
+   "commentWords": 1452,
+   "jsdoc": 55,
+   "block": 55,
+   "line": 8
+  },
+  {
+   "file": "src/main/xlsformula.ts",
+   "lines": 726,
+   "commentPct": 17,
+   "commentWords": 1380,
+   "jsdoc": 36,
+   "block": 36,
+   "line": 36
+  },
+  {
+   "file": "src/main/search.ts",
+   "lines": 672,
+   "commentPct": 16,
+   "commentWords": 1350,
+   "jsdoc": 35,
+   "block": 35,
+   "line": 25
+  },
+  {
+   "file": "src/main/xls.ts",
+   "lines": 1053,
+   "commentPct": 12,
+   "commentWords": 1309,
+   "jsdoc": 29,
+   "block": 29,
+   "line": 47
+  },
+  {
+   "file": "src/main/api/context.ts",
+   "lines": 895,
+   "commentPct": 11,
+   "commentWords": 1293,
+   "jsdoc": 35,
+   "block": 35,
+   "line": 37
+  },
+  {
+   "file": "src/shared/whatsapp.ts",
+   "lines": 415,
+   "commentPct": 23,
+   "commentWords": 1251,
+   "jsdoc": 47,
+   "block": 47,
+   "line": 4
+  },
+  {
+   "file": "src/main/forensics/parts.ts",
+   "lines": 530,
+   "commentPct": 20,
+   "commentWords": 1243,
+   "jsdoc": 36,
+   "block": 36,
+   "line": 17
+  },
+  {
+   "file": "tests/files.test.ts",
+   "lines": 2048,
+   "commentPct": 5,
+   "commentWords": 1211,
+   "jsdoc": 0,
+   "block": 0,
+   "line": 90
+  },
+  {
+   "file": "src/shared/providers.ts",
+   "lines": 792,
+   "commentPct": 13,
+   "commentWords": 1165,
+   "jsdoc": 45,
+   "block": 45,
+   "line": 8
+  },
+  {
+   "file": "src/main/store.ts",
+   "lines": 582,
+   "commentPct": 18,
+   "commentWords": 1151,
+   "jsdoc": 46,
+   "block": 46,
+   "line": 10
+  },
+  {
+   "file": "src/main/api/chats.ts",
+   "lines": 1010,
+   "commentPct": 8,
+   "commentWords": 1125,
+   "jsdoc": 19,
+   "block": 19,
+   "line": 48
+  },
+  {
+   "file": "src/main/agent/loop.ts",
+   "lines": 959,
+   "commentPct": 9,
+   "commentWords": 1124,
+   "jsdoc": 30,
+   "block": 30,
+   "line": 25
+  },
+  {
+   "file": "src/main/spreadsheet.ts",
+   "lines": 596,
+   "commentPct": 15,
+   "commentWords": 1115,
+   "jsdoc": 28,
+   "block": 28,
+   "line": 23
+  },
+  {
+   "file": "src/renderer/src/ViewerPages.tsx",
+   "lines": 721,
+   "commentPct": 10,
+   "commentWords": 1037,
+   "jsdoc": 23,
+   "block": 23,
+   "line": 23
+  },
+  {
+   "file": "src/main/index.ts",
+   "lines": 508,
+   "commentPct": 14,
+   "commentWords": 1021,
+   "jsdoc": 11,
+   "block": 11,
+   "line": 48
+  },
+  {
+   "file": "src/main/api/documents.ts",
+   "lines": 894,
+   "commentPct": 7,
+   "commentWords": 1003,
+   "jsdoc": 8,
+   "block": 8,
+   "line": 38
+  },
+  {
+   "file": "src/main/forensics/zip.ts",
+   "lines": 407,
+   "commentPct": 22,
+   "commentWords": 1003,
+   "jsdoc": 36,
+   "block": 36,
+   "line": 7
+  },
+  {
+   "file": "src/shared/pageRegions.ts",
+   "lines": 300,
+   "commentPct": 23,
+   "commentWords": 983,
+   "jsdoc": 25,
+   "block": 25,
+   "line": 7
+  },
+  {
+   "file": "src/main/forensics/layout.ts",
+   "lines": 406,
+   "commentPct": 18,
+   "commentWords": 972,
+   "jsdoc": 32,
+   "block": 32,
+   "line": 5
+  },
+  {
+   "file": "src/renderer/src/ProjectBoard.tsx",
+   "lines": 1222,
+   "commentPct": 5,
+   "commentWords": 947,
+   "jsdoc": 38,
+   "block": 38,
+   "line": 25
+  },
+  {
+   "file": "scripts/screens/capture.mjs",
+   "lines": 743,
+   "commentPct": 8,
+   "commentWords": 923,
+   "jsdoc": 0,
+   "block": 0,
+   "line": 56
+  },
+  {
+   "file": "src/renderer/src/reviewParts.ts",
+   "lines": 333,
+   "commentPct": 21,
+   "commentWords": 869,
+   "jsdoc": 42,
+   "block": 42,
+   "line": 7
+  },
+  {
+   "file": "src/renderer/src/ProjectReviewTables.tsx",
+   "lines": 1561,
+   "commentPct": 3,
+   "commentWords": 866,
+   "jsdoc": 27,
+   "block": 27,
+   "line": 26
+  },
+  {
+   "file": "src/renderer/src/ChatTurns.tsx",
+   "lines": 954,
+   "commentPct": 6,
+   "commentWords": 847,
+   "jsdoc": 21,
+   "block": 21,
+   "line": 19
+  },
+  {
+   "file": "src/renderer/src/ProjectChronology.tsx",
+   "lines": 924,
+   "commentPct": 6,
+   "commentWords": 820,
+   "jsdoc": 20,
+   "block": 20,
+   "line": 27
+  },
+  {
+   "file": "server/src/app.ts",
+   "lines": 329,
+   "commentPct": 23,
+   "commentWords": 800,
+   "jsdoc": 28,
+   "block": 28,
+   "line": 5
+  },
+  {
+   "file": "src/main/share/replica.ts",
+   "lines": 705,
+   "commentPct": 8,
+   "commentWords": 795,
+   "jsdoc": 24,
+   "block": 24,
+   "line": 25
+  },
+  {
+   "file": "src/main/communications.ts",
+   "lines": 391,
+   "commentPct": 18,
+   "commentWords": 788,
+   "jsdoc": 17,
+   "block": 17,
+   "line": 13
+  },
+  {
+   "file": "src/main/forensics/messageThread.ts",
+   "lines": 181,
+   "commentPct": 30,
+   "commentWords": 785,
+   "jsdoc": 21,
+   "block": 21,
+   "line": 4
+  },
+  {
+   "file": "src/renderer/src/SideBySide.tsx",
+   "lines": 449,
+   "commentPct": 13,
+   "commentWords": 762,
+   "jsdoc": 31,
+   "block": 31,
+   "line": 8
+  },
+  {
+   "file": "src/renderer/src/paneLayout.ts",
+   "lines": 187,
+   "commentPct": 35,
+   "commentWords": 756,
+   "jsdoc": 23,
+   "block": 23,
+   "line": 3
+  }
+ ],
+ "topCommentPct": [
+  {
+   "file": "src/shared/api.ts",
+   "lines": 685,
+   "commentPct": 44,
+   "commentWords": 3489
+  },
+  {
+   "file": "src/main/agent/host.ts",
+   "lines": 113,
+   "commentPct": 40,
+   "commentWords": 476
+  },
+  {
+   "file": "src/shared/types.ts",
+   "lines": 2105,
+   "commentPct": 38,
+   "commentWords": 8899
+  },
+  {
+   "file": "src/main/forensics/searchablePdf.ts",
+   "lines": 108,
+   "commentPct": 36,
+   "commentWords": 539
+  },
+  {
+   "file": "src/renderer/src/paneLayout.ts",
+   "lines": 187,
+   "commentPct": 35,
+   "commentWords": 756
+  },
+  {
+   "file": "src/main/forensics/readpage.ts",
+   "lines": 157,
+   "commentPct": 33,
+   "commentWords": 711
+  },
+  {
+   "file": "src/main/forensics/textCopies.ts",
+   "lines": 140,
+   "commentPct": 33,
+   "commentWords": 542
+  },
+  {
+   "file": "src/shared/context.ts",
+   "lines": 111,
+   "commentPct": 32,
+   "commentWords": 418
+  },
+  {
+   "file": "src/main/connectors/types.ts",
+   "lines": 237,
+   "commentPct": 31,
+   "commentWords": 720
+  },
+  {
+   "file": "src/main/forensics/messageThread.ts",
+   "lines": 181,
+   "commentPct": 30,
+   "commentWords": 785
+  },
+  {
+   "file": "src/main/forensics/overlays.ts",
+   "lines": 142,
+   "commentPct": 28,
+   "commentWords": 483
+  },
+  {
+   "file": "src/main/agent/tools/define.ts",
+   "lines": 206,
+   "commentPct": 25,
+   "commentWords": 546
+  },
+  {
+   "file": "src/main/forensics/pdfpage.ts",
+   "lines": 118,
+   "commentPct": 25,
+   "commentWords": 320
+  },
+  {
+   "file": "src/main/offcrypto.ts",
+   "lines": 646,
+   "commentPct": 25,
+   "commentWords": 1890
+  },
+  {
+   "file": "src/main/extract.ts",
+   "lines": 758,
+   "commentPct": 24,
+   "commentWords": 2273
+  },
+  {
+   "file": "src/main/forensics/ocr.ts",
+   "lines": 226,
+   "commentPct": 24,
+   "commentWords": 674
+  },
+  {
+   "file": "src/main/forensics/tables.ts",
+   "lines": 636,
+   "commentPct": 24,
+   "commentWords": 2121
+  },
+  {
+   "file": "src/main/api.ts",
+   "lines": 180,
+   "commentPct": 23,
+   "commentWords": 550
+  },
+  {
+   "file": "src/main/forensics/speech.ts",
+   "lines": 201,
+   "commentPct": 23,
+   "commentWords": 491
+  },
+  {
+   "file": "src/shared/citations.ts",
+   "lines": 142,
+   "commentPct": 23,
+   "commentWords": 359
+  },
+  {
+   "file": "src/shared/pageRegions.ts",
+   "lines": 300,
+   "commentPct": 23,
+   "commentWords": 983
+  },
+  {
+   "file": "src/shared/whatsapp.ts",
+   "lines": 415,
+   "commentPct": 23,
+   "commentWords": 1251
+  },
+  {
+   "file": "server/src/app.ts",
+   "lines": 329,
+   "commentPct": 23,
+   "commentWords": 800
+  },
+  {
+   "file": "src/main/forensics/zip.ts",
+   "lines": 407,
+   "commentPct": 22,
+   "commentWords": 1003
+  },
+  {
+   "file": "server/protocol/wire.ts",
+   "lines": 411,
+   "commentPct": 22,
+   "commentWords": 743
+  },
+  {
+   "file": "src/main/evidence.ts",
+   "lines": 2681,
+   "commentPct": 21,
+   "commentWords": 7217
+  },
+  {
+   "file": "src/renderer/src/reviewParts.ts",
+   "lines": 333,
+   "commentPct": 21,
+   "commentWords": 869
+  },
+  {
+   "file": "src/main/agent/withhold.ts",
+   "lines": 122,
+   "commentPct": 20,
+   "commentWords": 332
+  },
+  {
+   "file": "src/main/forensics/parts.ts",
+   "lines": 530,
+   "commentPct": 20,
+   "commentWords": 1243
+  },
+  {
+   "file": "src/main/audit.ts",
+   "lines": 289,
+   "commentPct": 19,
+   "commentWords": 609
+  }
+ ],
+ "dupClusters": [
+  {
+   "files": [
+    "tests/automatedChecks.test.ts",
+    "tests/chronology.test.ts",
+    "tests/chronologyLeads.test.ts",
+    "tests/claimCheck.test.ts",
+    "tests/email.test.ts",
+    "tests/files.test.ts",
+    "tests/partsApi.test.ts",
+    "tests/passages.test.ts",
+    "tests/people.test.ts",
+    "tests/reviewTable.test.ts",
+    "tests/saveDocument.test.ts",
+    "tests/searchableLeaves.test.ts",
+    "tests/tableDismissals.test.ts",
+    "tests/whatsappProject.test.ts",
+    "tests/zip.test.ts"
+   ],
+   "hits": 15,
+   "windows": 1,
+   "snippet": "const dir = tempDir(); ⏎ const store = new Store(dir); ⏎ const audit = new AuditLog(path.join(dir, 'audit.jsonl')); ⏎ const evidence = new EvidenceStore(dir, store, audit); ⏎ const fx = fixture();",
+   "at": [
+    {
+     "file": "tests/automatedChecks.test.ts",
+     "line": 12
+    },
+    {
+     "file": "tests/chronology.test.ts",
+     "line": 131
+    },
+    {
+     "file": "tests/chronologyLeads.test.ts",
+     "line": 157
+    },
+    {
+     "file": "tests/claimCheck.test.ts",
+     "line": 30
+    },
+    {
+     "file": "tests/email.test.ts",
+     "line": 374
+    },
+    {
+     "file": "tests/files.test.ts",
+     "line": 509
+    }
+   ]
+  },
+  {
+   "files": [
+    "tests/automatedChecks.test.ts",
+    "tests/claimCheck.test.ts",
+    "tests/email.test.ts",
+    "tests/files.test.ts",
+    "tests/partsApi.test.ts",
+    "tests/passages.test.ts",
+    "tests/people.test.ts",
+    "tests/relocate.test.ts",
+    "tests/whatsappProject.test.ts",
+    "tests/zip.test.ts"
+   ],
+   "hits": 12,
+   "windows": 2,
+   "snippet": "const api = createApi({ ⏎ secrets: new MemorySecretStore(), ⏎ openUrl: async () => {}, ⏎ chooseSavePath: async () => null, ⏎ connectorFor: () => fx.drive,",
+   "at": [
+    {
+     "file": "tests/automatedChecks.test.ts",
+     "line": 20
+    },
+    {
+     "file": "tests/claimCheck.test.ts",
+     "line": 41
+    },
+    {
+     "file": "tests/email.test.ts",
+     "line": 384
+    },
+    {
+     "file": "tests/files.test.ts",
+     "line": 1585
+    },
+    {
+     "file": "tests/files.test.ts",
+     "line": 1799
+    },
+    {
+     "file": "tests/files.test.ts",
+     "line": 1857
+    }
+   ]
+  },
+  {
+   "files": [
+    "tests/automatedChecks.test.ts",
+    "tests/chronology.test.ts",
+    "tests/email.test.ts",
+    "tests/files.test.ts",
+    "tests/passages.test.ts",
+    "tests/people.test.ts",
+    "tests/pst.test.ts",
+    "tests/reviewTable.test.ts",
+    "tests/searchableLeaves.test.ts",
+    "tests/tableDismissals.test.ts",
+    "tests/whatsappProject.test.ts",
+    "tests/zip.test.ts"
+   ],
+   "hits": 12,
+   "windows": 1,
+   "snippet": "const setup = async () => { ⏎ const dir = tempDir(); ⏎ const store = new Store(dir); ⏎ const audit = new AuditLog(path.join(dir, 'audit.jsonl')); ⏎ const evidence = new EvidenceStore(dir, store, audit",
+   "at": [
+    {
+     "file": "tests/automatedChecks.test.ts",
+     "line": 11
+    },
+    {
+     "file": "tests/chronology.test.ts",
+     "line": 130
+    },
+    {
+     "file": "tests/email.test.ts",
+     "line": 373
+    },
+    {
+     "file": "tests/files.test.ts",
+     "line": 508
+    },
+    {
+     "file": "tests/passages.test.ts",
+     "line": 13
+    },
+    {
+     "file": "tests/people.test.ts",
+     "line": 80
+    }
+   ]
+  },
+  {
+   "files": [
+    "tests/automatedChecks.test.ts",
+    "tests/files.test.ts",
+    "tests/partsApi.test.ts",
+    "tests/passages.test.ts",
+    "tests/people.test.ts",
+    "tests/relocate.test.ts",
+    "tests/unlock.test.ts",
+    "tests/whatsappProject.test.ts",
+    "tests/zip.test.ts"
+   ],
+   "hits": 9,
+   "windows": 1,
+   "snippet": "openUrl: async () => {}, ⏎ chooseSavePath: async () => null, ⏎ connectorFor: () => fx.drive, ⏎ publicIp: async () => null, ⏎ clientInfo: () => ({ ip: ['10.0.0.9'], host: 'laptop' }),",
+   "at": [
+    {
+     "file": "tests/automatedChecks.test.ts",
+     "line": 25
+    },
+    {
+     "file": "tests/files.test.ts",
+     "line": 1590
+    },
+    {
+     "file": "tests/partsApi.test.ts",
+     "line": 47
+    },
+    {
+     "file": "tests/passages.test.ts",
+     "line": 26
+    },
+    {
+     "file": "tests/people.test.ts",
+     "line": 92
+    },
+    {
+     "file": "tests/relocate.test.ts",
+     "line": 22
+    }
+   ]
+  },
+  {
+   "files": [
+    "tests/files.test.ts",
+    "tests/forensics.test.ts",
+    "tests/heic.test.ts",
+    "tests/textCopies.test.ts"
+   ],
+   "hits": 8,
+   "windows": 1,
+   "snippet": "const tools = createTools({ ⏎ project: fx.project, ⏎ modelLabel: 'test / model', ⏎ evidence: fx.evidence, ⏎ connectorFor: () => fx.drive,",
+   "at": [
+    {
+     "file": "tests/files.test.ts",
+     "line": 174
+    },
+    {
+     "file": "tests/forensics.test.ts",
+     "line": 242
+    },
+    {
+     "file": "tests/forensics.test.ts",
+     "line": 463
+    },
+    {
+     "file": "tests/forensics.test.ts",
+     "line": 523
+    },
+    {
+     "file": "tests/forensics.test.ts",
+     "line": 545
+    },
+    {
+     "file": "tests/forensics.test.ts",
+     "line": 570
+    }
+   ]
+  },
+  {
+   "files": [
+    "tests/automatedChecks.test.ts",
+    "tests/passages.test.ts",
+    "tests/people.test.ts",
+    "tests/reviewTable.test.ts",
+    "tests/whatsappProject.test.ts",
+    "tests/zip.test.ts"
+   ],
+   "hits": 6,
+   "windows": 2,
+   "snippet": "connectorFor: () => fx.drive, ⏎ publicIp: async () => null, ⏎ clientInfo: () => ({ ip: ['10.0.0.9'], host: 'laptop' }), ⏎ store.db.connections.push({ id: 'conn_1', provider: 'box', label: 'x', addedBy",
+   "at": [
+    {
+     "file": "tests/automatedChecks.test.ts",
+     "line": 28
+    },
+    {
+     "file": "tests/passages.test.ts",
+     "line": 29
+    },
+    {
+     "file": "tests/people.test.ts",
+     "line": 95
+    },
+    {
+     "file": "tests/reviewTable.test.ts",
+     "line": 75
+    },
+    {
+     "file": "tests/whatsappProject.test.ts",
+     "line": 156
+    },
+    {
+     "file": "tests/zip.test.ts",
+     "line": 205
+    }
+   ]
+  },
+  {
+   "files": [
+    "tests/automatedChecks.test.ts",
+    "tests/passages.test.ts",
+    "tests/people.test.ts",
+    "tests/whatsappProject.test.ts",
+    "tests/zip.test.ts"
+   ],
+   "hits": 5,
+   "windows": 1,
+   "snippet": "chooseSavePath: async () => null, ⏎ connectorFor: () => fx.drive, ⏎ publicIp: async () => null, ⏎ clientInfo: () => ({ ip: ['10.0.0.9'], host: 'laptop' }), ⏎ store.db.connections.push({ id: 'conn_1', ",
+   "at": [
+    {
+     "file": "tests/automatedChecks.test.ts",
+     "line": 27
+    },
+    {
+     "file": "tests/passages.test.ts",
+     "line": 28
+    },
+    {
+     "file": "tests/people.test.ts",
+     "line": 94
+    },
+    {
+     "file": "tests/whatsappProject.test.ts",
+     "line": 155
+    },
+    {
+     "file": "tests/zip.test.ts",
+     "line": 204
+    }
+   ]
+  },
+  {
+   "files": [
+    "tests/files.test.ts",
+    "tests/personas.test.ts",
+    "tests/sessionNames.test.ts",
+    "tests/textCopies.test.ts"
+   ],
+   "hits": 5,
+   "windows": 1,
+   "snippet": "const api = createApi({ ⏎ secrets: new MemorySecretStore(), ⏎ evidence: new EvidenceStore(dir, store, audit), ⏎ openUrl: async () => {}, ⏎ chooseSavePath: async () => null,",
+   "at": [
+    {
+     "file": "tests/files.test.ts",
+     "line": 330
+    },
+    {
+     "file": "tests/files.test.ts",
+     "line": 429
+    },
+    {
+     "file": "tests/personas.test.ts",
+     "line": 71
+    },
+    {
+     "file": "tests/sessionNames.test.ts",
+     "line": 16
+    },
+    {
+     "file": "tests/textCopies.test.ts",
+     "line": 262
+    }
+   ]
+  },
+  {
+   "files": [
+    "tests/files.test.ts"
+   ],
+   "hits": 5,
+   "windows": 1,
+   "snippet": "projectId: project.id, ⏎ source: store.db.projects[0].sources[0], ⏎ connector: fx.drive, ⏎ fileRef: '/Case/invoice.png', ⏎ actor: store.db.workspace.currentMemberId,",
+   "at": [
+    {
+     "file": "tests/files.test.ts",
+     "line": 1614
+    },
+    {
+     "file": "tests/files.test.ts",
+     "line": 1683
+    },
+    {
+     "file": "tests/files.test.ts",
+     "line": 1814
+    },
+    {
+     "file": "tests/files.test.ts",
+     "line": 1872
+    },
+    {
+     "file": "tests/files.test.ts",
+     "line": 2022
+    }
+   ]
+  },
+  {
+   "files": [
+    "tests/files.test.ts",
+    "tests/tableDismissals.test.ts"
+   ],
+   "hits": 5,
+   "windows": 1,
+   "snippet": "connectorFor: () => fx.drive, ⏎ publicIp: async () => null, ⏎ store.db.connections.push({ id: 'conn_1', provider: 'box', label: 'x', addedBy: 'x', addedAt: '' }); ⏎ const project = await api.createPro",
+   "at": [
+    {
+     "file": "tests/files.test.ts",
+     "line": 1807
+    },
+    {
+     "file": "tests/files.test.ts",
+     "line": 1865
+    },
+    {
+     "file": "tests/files.test.ts",
+     "line": 1943
+    },
+    {
+     "file": "tests/files.test.ts",
+     "line": 2015
+    },
+    {
+     "file": "tests/tableDismissals.test.ts",
+     "line": 119
+    }
+   ]
+  },
+  {
+   "files": [
+    "tests/team.test.ts"
+   ],
+   "hits": 5,
+   "windows": 1,
+   "snippet": "const w = await world(); ⏎ const olive = w.desktop(); ⏎ const rev = w.desktop(); ⏎ await olive.api.syncJoin(w.link(w.ownerToken), ''); ⏎ const project = await olive.api.createProject({ name: 'Acme', d",
+   "at": [
+    {
+     "file": "tests/team.test.ts",
+     "line": 433
+    },
+    {
+     "file": "tests/team.test.ts",
+     "line": 482
+    },
+    {
+     "file": "tests/team.test.ts",
+     "line": 758
+    },
+    {
+     "file": "tests/team.test.ts",
+     "line": 811
+    },
+    {
+     "file": "tests/team.test.ts",
+     "line": 869
+    }
+   ]
+  },
+  {
+   "files": [
+    "tests/team.test.ts"
+   ],
+   "hits": 4,
+   "windows": 2,
+   "snippet": "const olive = w.desktop(); ⏎ const rev = w.desktop(); ⏎ await olive.api.syncJoin(w.link(w.ownerToken), ''); ⏎ const project = await olive.api.createProject({ name: 'Acme', description: '' }); ⏎ await ",
+   "at": [
+    {
+     "file": "tests/team.test.ts",
+     "line": 483
+    },
+    {
+     "file": "tests/team.test.ts",
+     "line": 759
+    },
+    {
+     "file": "tests/team.test.ts",
+     "line": 812
+    },
+    {
+     "file": "tests/team.test.ts",
+     "line": 870
+    }
+   ]
+  },
+  {
+   "files": [
+    "tests/email.test.ts",
+    "tests/pst.test.ts",
+    "tests/whatsappProject.test.ts",
+    "tests/zip.test.ts"
+   ],
+   "hits": 4,
+   "windows": 1,
+   "snippet": "const source = store.db.projects[0].sources[0]; ⏎ const tools = createTools({ ⏎ project: store.db.projects[0], ⏎ memberId: store.db.projects[0].memberIds[0], ⏎ modelLabel: 'Scripted / test-model',",
+   "at": [
+    {
+     "file": "tests/email.test.ts",
+     "line": 398
+    },
+    {
+     "file": "tests/pst.test.ts",
+     "line": 208
+    },
+    {
+     "file": "tests/whatsappProject.test.ts",
+     "line": 163
+    },
+    {
+     "file": "tests/zip.test.ts",
+     "line": 212
+    }
+   ]
+  },
+  {
+   "files": [
+    "tests/email.test.ts",
+    "tests/partsApi.test.ts",
+    "tests/whatsappProject.test.ts",
+    "tests/zip.test.ts"
+   ],
+   "hits": 4,
+   "windows": 1,
+   "snippet": "const tools = createTools({ ⏎ project: store.db.projects[0], ⏎ memberId: store.db.projects[0].memberIds[0], ⏎ modelLabel: 'Scripted / test-model', ⏎ connectorFor: () => fx.drive,",
+   "at": [
+    {
+     "file": "tests/email.test.ts",
+     "line": 399
+    },
+    {
+     "file": "tests/partsApi.test.ts",
+     "line": 77
+    },
+    {
+     "file": "tests/whatsappProject.test.ts",
+     "line": 164
+    },
+    {
+     "file": "tests/zip.test.ts",
+     "line": 213
+    }
+   ]
+  },
+  {
+   "files": [
+    "tests/files.test.ts"
+   ],
+   "hits": 4,
+   "windows": 1,
+   "snippet": "const original = await evidence.acquire({ ⏎ projectId: project.id, ⏎ source: store.db.projects[0].sources[0], ⏎ connector: fx.drive, ⏎ fileRef: '/Case/invoice.png',",
+   "at": [
+    {
+     "file": "tests/files.test.ts",
+     "line": 1613
+    },
+    {
+     "file": "tests/files.test.ts",
+     "line": 1682
+    },
+    {
+     "file": "tests/files.test.ts",
+     "line": 1813
+    },
+    {
+     "file": "tests/files.test.ts",
+     "line": 1871
+    }
+   ]
+  },
+  {
+   "files": [
+    "tests/team.test.ts"
+   ],
+   "hits": 3,
+   "windows": 5,
+   "snippet": "await olive.api.syncJoin(w.link(w.ownerToken), ''); ⏎ const project = await olive.api.createProject({ name: 'Acme', description: '' }); ⏎ await olive.api.addSource(project.id, 'conn_box', { ref: '/Cas",
+   "at": [
+    {
+     "file": "tests/team.test.ts",
+     "line": 761
+    },
+    {
+     "file": "tests/team.test.ts",
+     "line": 814
+    },
+    {
+     "file": "tests/team.test.ts",
+     "line": 872
+    }
+   ]
+  },
+  {
+   "files": [
+    "server/conformance/relay.ts",
+    "server/conformance/shared-chats.ts"
+   ],
+   "hits": 3,
+   "windows": 4,
+   "snippet": "const reader = res.body!.getReader(); ⏎ const decoder = new TextDecoder(); ⏎ const until = async (text: string) => { ⏎ while (!seen.includes(text)) { ⏎ const { value, done } = await reader.read();",
+   "at": [
+    {
+     "file": "server/conformance/relay.ts",
+     "line": 485
+    },
+    {
+     "file": "server/conformance/relay.ts",
+     "line": 560
+    },
+    {
+     "file": "server/conformance/shared-chats.ts",
+     "line": 419
+    }
+   ]
+  },
+  {
+   "files": [
+    "server/conformance/relay.ts"
+   ],
+   "hits": 3,
+   "windows": 3,
+   "snippet": "const h = await host.harness(); ⏎ const rev = await h.member('Rev', 'reviewer'); ⏎ const outsider = await h.member('Out', 'reviewer'); ⏎ await h.owner.call('POST', '/projects', { id: PROJECT, keys: [h",
+   "at": [
+    {
+     "file": "server/conformance/relay.ts",
+     "line": 250
+    },
+    {
+     "file": "server/conformance/relay.ts",
+     "line": 461
+    },
+    {
+     "file": "server/conformance/relay.ts",
+     "line": 546
+    }
+   ]
+  },
+  {
+   "files": [
+    "tests/email.test.ts",
+    "tests/whatsappProject.test.ts",
+    "tests/zip.test.ts"
+   ],
+   "hits": 3,
+   "windows": 3,
+   "snippet": "store.db.connections.push({ id: 'conn_1', provider: 'box', label: 'x', addedBy: 'x', addedAt: '' }); ⏎ const project = await api.createProject({ name: 'Acme', description: '' }); ⏎ await api.addSource",
+   "at": [
+    {
+     "file": "tests/email.test.ts",
+     "line": 395
+    },
+    {
+     "file": "tests/whatsappProject.test.ts",
+     "line": 160
+    },
+    {
+     "file": "tests/zip.test.ts",
+     "line": 209
+    }
+   ]
+  },
+  {
+   "files": [
+    "tests/team.test.ts"
+   ],
+   "hits": 3,
+   "windows": 3,
+   "snippet": "const invite = await olive.api.inviteMember({ name: 'Rev Reviewer', email: '', role: 'reviewer' }); ⏎ await rev.api.syncJoin(invite, ''); ⏎ const oliveId = (await olive.api.getState()).workspace.curre",
+   "at": [
+    {
+     "file": "tests/team.test.ts",
+     "line": 1533
+    },
+    {
+     "file": "tests/team.test.ts",
+     "line": 1587
+    },
+    {
+     "file": "tests/team.test.ts",
+     "line": 1652
+    }
+   ]
+  },
+  {
+   "files": [
+    "src/renderer/src/ViewerChat.tsx",
+    "src/renderer/src/ViewerEmail.tsx",
+    "src/renderer/src/ViewerPages.tsx"
+   ],
+   "hits": 3,
+   "windows": 2,
+   "snippet": "const body = useRef<HTMLDivElement>(null); ⏎ const { rects, onMouseUp, markAt } = useTextMarks(body, props.marks, props.text, props.n, props.onSelect); ⏎ const onClick = (e: React.MouseEvent) => { ⏎ i",
+   "at": [
+    {
+     "file": "src/renderer/src/ViewerChat.tsx",
+     "line": 112
+    },
+    {
+     "file": "src/renderer/src/ViewerEmail.tsx",
+     "line": 132
+    },
+    {
+     "file": "src/renderer/src/ViewerPages.tsx",
+     "line": 589
+    }
+   ]
+  },
+  {
+   "files": [
+    "tests/forensics.test.ts",
+    "tests/heic.test.ts"
+   ],
+   "hits": 3,
+   "windows": 2,
+   "snippet": "project: fx.project, ⏎ modelLabel: 'test / model', ⏎ evidence: fx.evidence, ⏎ connectorFor: () => fx.drive, ⏎ loadImage: (ref) => evidenceImage(fx.evidence, fx.evidence.get(ref.evidenceId, fx.project.",
+   "at": [
+    {
+     "file": "tests/forensics.test.ts",
+     "line": 243
+    },
+    {
+     "file": "tests/forensics.test.ts",
+     "line": 464
+    },
+    {
+     "file": "tests/heic.test.ts",
+     "line": 45
+    }
+   ]
+  },
+  {
+   "files": [
+    "src/renderer/src/ProjectChronology.tsx",
+    "src/renderer/src/ProjectFindings.tsx",
+    "src/renderer/src/ProjectPeople.tsx"
+   ],
+   "hits": 3,
+   "windows": 1,
+   "snippet": "<div className=\"row between\"> ⏎ {docs.length > 0 ? ( ⏎ <button onClick={() => setQuotes([...quotes, { evidenceId: docs[0].id, page: '1', quote: '' }])}> ⏎ <Icon name=\"plus\" size={14} /> Add a quote ⏎ ",
+   "at": [
+    {
+     "file": "src/renderer/src/ProjectChronology.tsx",
+     "line": 761
+    },
+    {
+     "file": "src/renderer/src/ProjectFindings.tsx",
+     "line": 496
+    },
+    {
+     "file": "src/renderer/src/ProjectPeople.tsx",
+     "line": 777
+    }
+   ]
+  },
+  {
+   "files": [
+    "src/renderer/src/besideView.test.tsx"
+   ],
+   "hits": 3,
+   "windows": 1,
+   "snippet": "await screen.findByText('scan.pdf first page'); ⏎ fireEvent.click(screen.getByRole('button', { name: 'Side by side…' })); ⏎ const box = await screen.findByRole('combobox', { name: 'Another document' }",
+   "at": [
+    {
+     "file": "src/renderer/src/besideView.test.tsx",
+     "line": 387
+    },
+    {
+     "file": "src/renderer/src/besideView.test.tsx",
+     "line": 451
+    },
+    {
+     "file": "src/renderer/src/besideView.test.tsx",
+     "line": 467
+    }
+   ]
+  },
+  {
+   "files": [
+    "src/renderer/src/ocrTray.test.tsx",
+    "src/renderer/src/useOcrJob.test.tsx"
+   ],
+   "hits": 3,
+   "windows": 1,
+   "snippet": "let send: (ev: AgentEvent) => void = () => {}; ⏎ invoke: async () => ({ ok: true, value: null }), ⏎ onAgentEvent: (handler: (ev: AgentEvent) => void) => { ⏎ onStateChanged: () => () => {}, ⏎ } as unkn",
+   "at": [
+    {
+     "file": "src/renderer/src/ocrTray.test.tsx",
+     "line": 24
+    },
+    {
+     "file": "src/renderer/src/ocrTray.test.tsx",
+     "line": 70
+    },
+    {
+     "file": "src/renderer/src/useOcrJob.test.tsx",
+     "line": 25
+    }
+   ]
+  },
+  {
+   "files": [
+    "scripts/screens/capture.mjs"
+   ],
+   "hits": 3,
+   "windows": 1,
+   "snippet": "await openProject(); ⏎ await projectSettings('Audit log'); ⏎ await w.locator('.audit-table').waitFor({ timeout: 30_000 }); ⏎ await w.getByRole('button', { name: 'Verify the audit log' }).click(); ⏎ aw",
+   "at": [
+    {
+     "file": "scripts/screens/capture.mjs",
+     "line": 341
+    },
+    {
+     "file": "scripts/screens/capture.mjs",
+     "line": 366
+    },
+    {
+     "file": "scripts/screens/capture.mjs",
+     "line": 639
+    }
+   ]
+  },
+  {
+   "files": [
+    "tests/chronology.test.ts",
+    "tests/people.test.ts",
+    "tests/reviewTable.test.ts"
+   ],
+   "hits": 3,
+   "windows": 1,
+   "snippet": "const tools = createTools({ ⏎ project: store.db.projects[0], ⏎ memberId: store.db.workspace.currentMemberId, ⏎ modelLabel: 'Claude / claude-opus-5-5', ⏎ connectorFor: () => fx.drive,",
+   "at": [
+    {
+     "file": "tests/chronology.test.ts",
+     "line": 169
+    },
+    {
+     "file": "tests/people.test.ts",
+     "line": 109
+    },
+    {
+     "file": "tests/reviewTable.test.ts",
+     "line": 97
+    }
+   ]
+  },
+  {
+   "files": [
+    "tests/email.test.ts",
+    "tests/files.test.ts"
+   ],
+   "hits": 3,
+   "windows": 1,
+   "snippet": "openUrl: async () => {}, ⏎ chooseSavePath: async () => null, ⏎ connectorFor: () => fx.drive, ⏎ publicIp: async () => null, ⏎ store.db.connections.push({ id: 'conn_1', provider: 'box', label: 'x', adde",
+   "at": [
+    {
+     "file": "tests/email.test.ts",
+     "line": 389
+    },
+    {
+     "file": "tests/files.test.ts",
+     "line": 1804
+    },
+    {
+     "file": "tests/files.test.ts",
+     "line": 1862
+    }
+   ]
+  },
+  {
+   "files": [
+    "tests/email.test.ts",
+    "tests/whatsappProject.test.ts",
+    "tests/zip.test.ts"
+   ],
+   "hits": 3,
+   "windows": 1,
+   "snippet": "project: store.db.projects[0], ⏎ memberId: store.db.projects[0].memberIds[0], ⏎ modelLabel: 'Scripted / test-model', ⏎ connectorFor: () => fx.drive, ⏎ const tool = (name: string) => tools.find((t) => ",
+   "at": [
+    {
+     "file": "tests/email.test.ts",
+     "line": 400
+    },
+    {
+     "file": "tests/whatsappProject.test.ts",
+     "line": 165
+    },
+    {
+     "file": "tests/zip.test.ts",
+     "line": 214
+    }
+   ]
+  },
+  {
+   "files": [
+    "tests/files.test.ts"
+   ],
+   "hits": 3,
+   "windows": 1,
+   "snippet": "const fx = fixture(); ⏎ fx.drive.put('/Case/invoice.png', fs.readFileSync(path.join(__dirname, 'fixtures', 'scan.png'))); ⏎ const api = createApi({ ⏎ secrets: new MemorySecretStore(), ⏎ openUrl: async",
+   "at": [
+    {
+     "file": "tests/files.test.ts",
+     "line": 1653
+    },
+    {
+     "file": "tests/files.test.ts",
+     "line": 1797
+    },
+    {
+     "file": "tests/files.test.ts",
+     "line": 1855
+    }
+   ]
+  },
+  {
+   "files": [
+    "tests/files.test.ts"
+   ],
+   "hits": 3,
+   "windows": 1,
+   "snippet": "chooseSavePath: async () => null, ⏎ connectorFor: () => fx.drive, ⏎ publicIp: async () => null, ⏎ store.db.connections.push({ id: 'conn_1', provider: 'box', label: 'x', addedBy: 'x', addedAt: '' }); ⏎",
+   "at": [
+    {
+     "file": "tests/files.test.ts",
+     "line": 1806
+    },
+    {
+     "file": "tests/files.test.ts",
+     "line": 1864
+    },
+    {
+     "file": "tests/files.test.ts",
+     "line": 2014
+    }
+   ]
+  },
+  {
+   "files": [
+    "tests/team.test.ts"
+   ],
+   "hits": 3,
+   "windows": 1,
+   "snippet": "const revId = me.members.find((m) => m.name === 'Rev')!.id; ⏎ await olive.api.setComputerVerified( ⏎ (await olive.api.listComputers()).find((c) => c.memberId === revId)!.deviceId, ⏎ await olive.api.up",
+   "at": [
+    {
+     "file": "tests/team.test.ts",
+     "line": 766
+    },
+    {
+     "file": "tests/team.test.ts",
+     "line": 819
+    },
+    {
+     "file": "tests/team.test.ts",
+     "line": 877
+    }
+   ]
+  },
+  {
+   "files": [
+    "tests/team.test.ts"
+   ],
+   "hits": 3,
+   "windows": 1,
+   "snippet": "await rev.api.syncJoin(await olive.api.inviteMember({ name: 'Rev Reviewer', email: '', role: 'reviewer' }), ''); ⏎ const revMember = (await olive.api.getState()).workspace.members.find((m) => m.name =",
+   "at": [
+    {
+     "file": "tests/team.test.ts",
+     "line": 1034
+    },
+    {
+     "file": "tests/team.test.ts",
+     "line": 1084
+    },
+    {
+     "file": "tests/team.test.ts",
+     "line": 1142
+    }
+   ]
+  },
+  {
+   "files": [
+    "src/main/meaningEmbed.ts",
+    "src/main/speech.ts"
+   ],
+   "hits": 2,
+   "windows": 5,
+   "snippet": "const LIBRARY: Record<string, { file: string; type: string }> = { ⏎ '/lib/transformers.js': { file: '@huggingface/transformers/dist/transformers.web.min.js', type: 'text/javascript' }, ⏎ '/ort/ort.web",
+   "at": [
+    {
+     "file": "src/main/meaningEmbed.ts",
+     "line": 64
+    },
+    {
+     "file": "src/main/speech.ts",
+     "line": 107
+    }
+   ]
+  },
+  {
+   "files": [
+    "src/main/agent/tools/reviewTable.ts",
+    "src/main/search.ts"
+   ],
+   "hits": 2,
+   "windows": 4,
+   "snippet": "while (pending.length > 0) { ⏎ const folder = pending.shift()!; ⏎ let cursor: string | undefined; ⏎ const page = await connector.list(folder, cursor); ⏎ for (const e of page.entries) {",
+   "at": [
+    {
+     "file": "src/main/agent/tools/reviewTable.ts",
+     "line": 113
+    },
+    {
+     "file": "src/main/search.ts",
+     "line": 118
+    }
+   ]
+  },
+  {
+   "files": [
+    "src/renderer/src/Chat.tsx"
+   ],
+   "hits": 2,
+   "windows": 4,
+   "snippet": "onProfile={(id, model) => void changeModel(id, model)} ⏎ onAttach={() => void attach()} ⏎ onDetach={(n) => setAttached((a) => a.filter((x) => x !== n))} ⏎ openSettings={openSettings} ⏎ onThinking={cha",
+   "at": [
+    {
+     "file": "src/renderer/src/Chat.tsx",
+     "line": 524
+    },
+    {
+     "file": "src/renderer/src/Chat.tsx",
+     "line": 801
+    }
+   ]
+  },
+  {
+   "files": [
+    "src/renderer/src/ViewerPages.tsx"
+   ],
+   "hits": 2,
+   "windows": 4,
+   "snippet": "{props.drawing === 'area' && ( ⏎ className=\"area-draw\" ⏎ onPointerDown={onDown} ⏎ onPointerMove={onMove} ⏎ onPointerCancel={cancel}",
+   "at": [
+    {
+     "file": "src/renderer/src/ViewerPages.tsx",
+     "line": 416
+    },
+    {
+     "file": "src/renderer/src/ViewerPages.tsx",
+     "line": 697
+    }
+   ]
+  },
+  {
+   "files": [
+    "tests/files.test.ts"
+   ],
+   "hits": 2,
+   "windows": 4,
+   "snippet": "store.db.connections.push({ id: 'conn_1', provider: 'box', label: 'x', addedBy: 'x', addedAt: '' }); ⏎ const project = await api.createProject({ name: 'P', description: '' }); ⏎ await api.addSource(pr",
+   "at": [
+    {
+     "file": "tests/files.test.ts",
+     "line": 1603
+    },
+    {
+     "file": "tests/files.test.ts",
+     "line": 1672
+    }
+   ]
+  },
+  {
+   "files": [
+    "tests/files.test.ts"
+   ],
+   "hits": 2,
+   "windows": 4,
+   "snippet": "publicIp: async () => null, ⏎ store.db.connections.push({ id: 'conn_1', provider: 'box', label: 'x', addedBy: 'x', addedAt: '' }); ⏎ const project = await api.createProject({ name: 'P', description: '",
+   "at": [
+    {
+     "file": "tests/files.test.ts",
+     "line": 1808
+    },
+    {
+     "file": "tests/files.test.ts",
+     "line": 1866
+    }
+   ]
+  },
+  {
+   "files": [
+    "tests/files.test.ts"
+   ],
+   "hits": 2,
+   "windows": 4,
+   "snippet": "publicIp: async () => null, ⏎ store.db.connections.push({ id: 'conn_1', provider: 'box', label: 'x', addedBy: 'x', addedAt: '' }); ⏎ const project = await api.createProject({ name: 'P', description: '",
+   "at": [
+    {
+     "file": "tests/files.test.ts",
+     "line": 1944
+    },
+    {
+     "file": "tests/files.test.ts",
+     "line": 2016
+    }
+   ]
+  }
+ ]
+}
