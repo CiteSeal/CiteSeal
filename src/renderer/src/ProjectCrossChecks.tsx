@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { type EvidenceRecord, type Project, type TriageReport } from '../../shared/types';
 import { api, onAgentEvent, onProjectChanged } from './api';
-import { useLoader } from './useLoader';
+import { useLiveEffect, useLoader } from './useLoader';
 import type { Ctx } from './App';
 import { Busy, count, Empty, errorText, fmtDate, Icon, type IconName, SealCheck, warnFailed } from './ui';
 
@@ -66,23 +66,22 @@ export function CrossChecksTab({
   const [progress, setProgress] = useState<{ done: number; total: number; step: string } | null>(null);
   const [records] = useLoader<EvidenceRecord[]>(project.id, () => api.listEvidence(project.id), ctx.notify);
   // The last check is kept with the project, so it is shown again when the tab or the app is reopened.
-  useEffect(() => {
-    let live = true;
-    const load = (fresh: boolean) =>
-      api
-        .lastCrossCheck(project.id)
-        .then((r) => {
-          if (live) setReport((now) => (fresh ? (r ?? now) : (now ?? r)));
-        })
-        .catch(warnFailed('lastCrossCheck'));
-    void load(false);
-    // A teammate's newer check arrives with the project's shared log.
-    const off = onProjectChanged(project.id, ['project'], () => void load(true));
-    return () => {
-      live = false;
-      off();
-    };
-  }, [project.id]);
+  useLiveEffect(
+    (live) => {
+      const load = (fresh: boolean) =>
+        api
+          .lastCrossCheck(project.id)
+          .then((r) => {
+            if (live()) setReport((now) => (fresh ? (r ?? now) : (now ?? r)));
+          })
+          .catch(warnFailed('lastCrossCheck'));
+      void load(false);
+      // A teammate's newer check arrives with the project's shared log.
+      const off = onProjectChanged(project.id, ['project'], () => void load(true));
+      return off;
+    },
+    [project.id],
+  );
   useEffect(
     () =>
       onAgentEvent((ev) => {

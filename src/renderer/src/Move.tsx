@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { currentMember } from './derived';
 import { CLOUD_LABEL, type MovableProject, type MovePlan, type MoveTarget, type Source } from '../../shared/types';
 import { api } from './api';
@@ -6,6 +6,7 @@ import type { Ctx } from './App';
 import { describeChoice, type FolderChoice, FolderPickerModal } from './Folders';
 import { describeSource } from './Setup';
 import { Busy, count, errorText, fmtDate, Icon, Modal } from './ui';
+import { useLiveEffect } from './useLoader';
 
 const labelOf = (s: Source) =>
   s.uploads ? 'Files added to this project' : `${CLOUD_LABEL.local} › ${s.localPath ?? 'folder'}`;
@@ -23,19 +24,18 @@ export function MoveOffer({ ctx, openProject }: { ctx: Ctx; openProject(id: stri
   const can = sync.signedIn && (me?.role === 'owner' || me?.role === 'reviewer');
   const projectIds = ctx.state.projects.map((p) => p.id).join(',');
 
-  useEffect(() => {
-    if (!can) return;
-    let live = true;
-    void api.listMovableProjects().then(
-      (list) => {
-        if (live) setMovable(list.filter((p) => !p.movedTo));
-      },
-      () => {},
-    );
-    return () => {
-      live = false;
-    };
-  }, [can, projectIds]);
+  useLiveEffect(
+    (live) => {
+      if (!can) return;
+      void api.listMovableProjects().then(
+        (list) => {
+          if (live()) setMovable(list.filter((p) => !p.movedTo));
+        },
+        () => {},
+      );
+    },
+    [can, projectIds],
+  );
 
   if (!can || movable.length === 0) return null;
   return (

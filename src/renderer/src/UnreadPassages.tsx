@@ -3,6 +3,7 @@ import type { ModelPick, ModelProfile, Project, UnreadPassage } from '../../shar
 import { api } from './api';
 import type { Ctx } from './App';
 import { count, errorText, Icon } from './ui';
+import { useLiveEffect } from './useLoader';
 import { recall, remember } from './remembered';
 import { ModelSelect, useProviderModels } from './ModelChoice';
 
@@ -53,20 +54,19 @@ export function UnreadPassages({
   const dismissKey = `citeseal:unread-dismissed:${project.id}`;
   const [dismissed, setDismissed] = useState(() => recall(dismissKey));
   useEffect(() => setDismissed(recall(dismissKey)), [dismissKey]);
-  useEffect(() => {
-    let live = true;
-    Promise.all([api.unreadPassages(project.id), api.backupReader(project.id)]).then(
-      ([g, b]) => {
-        if (!live) return;
-        setGaps(g);
-        setBackup(b);
-      },
-      () => {},
-    );
-    return () => {
-      live = false;
-    };
-  }, [project.id, changed]);
+  useLiveEffect(
+    (live) => {
+      Promise.all([api.unreadPassages(project.id), api.backupReader(project.id)]).then(
+        ([g, b]) => {
+          if (!live()) return;
+          setGaps(g);
+          setBackup(b);
+        },
+        () => {},
+      );
+    },
+    [project.id, changed],
+  );
 
   const profiles = ctx.state.settings.modelProfiles;
   const pending = useMemo(() => (gaps ?? []).filter((g) => !g.readLater), [gaps]);

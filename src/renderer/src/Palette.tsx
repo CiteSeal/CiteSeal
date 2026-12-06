@@ -8,6 +8,7 @@ import type { ProjectTab } from './Project';
 import type { Section } from './Settings';
 import { around, markWords } from './snippet';
 import { count, Icon, type IconName } from './ui';
+import { useLiveEffect } from './useLoader';
 
 /** Where a search result takes the app. */
 export type Destination =
@@ -111,50 +112,48 @@ export function Palette({
   }, []);
 
   const projectIds = projects.map((p) => p.id).join(',');
-  useEffect(() => {
-    let live = true;
-    const each = <T,>(load: (id: string) => Promise<T[]>) =>
-      Promise.all(
-        projectIds
-          .split(',')
-          .filter(Boolean)
-          .map((id) => load(id).catch(() => [] as T[])),
-      ).then((lists) => lists.flat());
-    void Promise.all([
-      each(api.listChats),
-      each(api.listFindings),
-      each(api.listFacts),
-      each(api.listPeople),
-      each(api.listEvidence),
-    ]).then(([chats, findings, facts, people, evidence]) => {
-      if (live) setLoaded({ chats, findings, facts, people, evidence });
-    });
-    return () => {
-      live = false;
-    };
-  }, [projectIds]);
+  useLiveEffect(
+    (live) => {
+      const each = <T,>(load: (id: string) => Promise<T[]>) =>
+        Promise.all(
+          projectIds
+            .split(',')
+            .filter(Boolean)
+            .map((id) => load(id).catch(() => [] as T[])),
+        ).then((lists) => lists.flat());
+      void Promise.all([
+        each(api.listChats),
+        each(api.listFindings),
+        each(api.listFacts),
+        each(api.listPeople),
+        each(api.listEvidence),
+      ]).then(([chats, findings, facts, people, evidence]) => {
+        if (live()) setLoaded({ chats, findings, facts, people, evidence });
+      });
+    },
+    [projectIds],
+  );
 
   const chatList = loaded?.chats;
-  useEffect(() => {
-    if (!chatList) return;
-    let live = true;
-    const newest = [...chatList].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, MAX_CHATS_READ);
-    void Promise.all(
-      newest.map(async (c): Promise<[string, string[]]> => {
-        try {
-          const chat = await api.getChat(c.id);
-          return [c.id, chat.turns.flatMap((t) => (t.role === 'tool' || !t.text ? [] : [t.text]))];
-        } catch {
-          return [c.id, []]; // a teammate's review that cannot be fetched right now is left out
-        }
-      }),
-    ).then((pairs) => {
-      if (live) setSaid(new Map(pairs));
-    });
-    return () => {
-      live = false;
-    };
-  }, [chatList]);
+  useLiveEffect(
+    (live) => {
+      if (!chatList) return;
+      const newest = [...chatList].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, MAX_CHATS_READ);
+      void Promise.all(
+        newest.map(async (c): Promise<[string, string[]]> => {
+          try {
+            const chat = await api.getChat(c.id);
+            return [c.id, chat.turns.flatMap((t) => (t.role === 'tool' || !t.text ? [] : [t.text]))];
+          } catch {
+            return [c.id, []]; // a teammate's review that cannot be fetched right now is left out
+          }
+        }),
+      ).then((pairs) => {
+        if (live()) setSaid(new Map(pairs));
+      });
+    },
+    [chatList],
+  );
 
   const rows = useMemo<Row[]>(() => {
     const projectName = (id: string) => projects.find((p) => p.id === id)?.name ?? '';

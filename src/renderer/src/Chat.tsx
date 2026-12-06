@@ -22,6 +22,7 @@ import type { Ctx } from './App';
 import type { Section } from './Settings';
 import { ExportChoices } from './ProjectMenu';
 import { Empty, errorText, fmtDate, Icon, type IconName, Markdown, warnFailed } from './ui';
+import { useLiveEffect } from './useLoader';
 import { Overflow } from './Overflow';
 
 // The Review tab: the project's sessions on the left, and the open one's conversation and message box.
@@ -107,86 +108,82 @@ export function ReviewTab({
   );
   const [offered, setOffered] = useState<ProviderModels[]>([]);
   const profileKey = profiles.map((p) => `${p.id}:${p.model}:${p.hasKey}`).join(',');
-  useEffect(() => {
-    let live = true;
-    void api
-      .listProviderModels()
-      .then((list) => {
-        if (live) setOffered(list);
-      })
-      .catch(warnFailed('listProviderModels'));
-    return () => {
-      live = false;
-    };
-  }, [profileKey]);
+  useLiveEffect(
+    (live) => {
+      void api
+        .listProviderModels()
+        .then((list) => {
+          if (live()) setOffered(list);
+        })
+        .catch(warnFailed('listProviderModels'));
+    },
+    [profileKey],
+  );
   // What the message box offers after @: the project's documents and the people in its who's who, read again when an
   // answer ends, since the assistant may have read documents or added people.
   const [mentionDocs, setMentionDocs] = useState<MentionDoc[]>([]);
   const [mentionPeople, setMentionPeople] = useState<MentionPerson[]>([]);
-  useEffect(() => {
-    if (isRunning) return;
-    let live = true;
-    void Promise.all([api.listEvidence(project.id), api.listPeople(project.id)])
-      .then(([docs, people]) => {
-        if (!live) return;
-        // A .txt beside a file of the same name is most likely its text copy: offered after the original.
-        const originals = docs.filter((d) => !d.derivedFrom);
-        const stem = (n: string) => n.replace(/\.[^.]+$/, '').toLowerCase();
-        const named = new Set(originals.filter((d) => !/\.txt$/i.test(d.name)).map((d) => stem(d.name)));
-        const copy = (n: string) => /\.txt$/i.test(n) && named.has(stem(n));
-        setMentionDocs(
-          [...originals.filter((d) => !copy(d.name)), ...originals.filter((d) => copy(d.name))].map((d) => ({
-            id: d.id,
-            name: d.name,
-          })),
-        );
-        setMentionPeople(
-          people
-            .filter((p) => p.status !== 'rejected')
-            .map((p) => ({ id: p.id, name: p.name, ...(p.role ? { title: p.role } : {}) })),
-        );
-      })
-      .catch(warnFailed('mentions'));
-    return () => {
-      live = false;
-    };
-  }, [project.id, isRunning]);
+  useLiveEffect(
+    (live) => {
+      if (isRunning) return;
+      void Promise.all([api.listEvidence(project.id), api.listPeople(project.id)])
+        .then(([docs, people]) => {
+          if (!live()) return;
+          // A .txt beside a file of the same name is most likely its text copy: offered after the original.
+          const originals = docs.filter((d) => !d.derivedFrom);
+          const stem = (n: string) => n.replace(/\.[^.]+$/, '').toLowerCase();
+          const named = new Set(originals.filter((d) => !/\.txt$/i.test(d.name)).map((d) => stem(d.name)));
+          const copy = (n: string) => /\.txt$/i.test(n) && named.has(stem(n));
+          setMentionDocs(
+            [...originals.filter((d) => !copy(d.name)), ...originals.filter((d) => copy(d.name))].map((d) => ({
+              id: d.id,
+              name: d.name,
+            })),
+          );
+          setMentionPeople(
+            people
+              .filter((p) => p.status !== 'rejected')
+              .map((p) => ({ id: p.id, name: p.name, ...(p.role ? { title: p.role } : {}) })),
+          );
+        })
+        .catch(warnFailed('mentions'));
+    },
+    [project.id, isRunning],
+  );
   // How often each model's provider refused text in this project, read again when an answer ends.
   const [refusals, setRefusals] = useState<Record<string, number>>({});
   /** The choice of what to export the session as is open. */
   const [exporting, setExporting] = useState(false);
   // The project's backup reader on this computer: the model that reads what a session's model is refused.
   const [backup, setBackup] = useState<string | null>(null);
-  useEffect(() => {
-    let live = true;
-    void api
-      .backupReader(project.id)
-      .then((id) => {
-        if (live) setBackup(id);
-      })
-      .catch(warnFailed('backupReader'));
-    return () => {
-      live = false;
-    };
-  }, [project.id]);
+  useLiveEffect(
+    (live) => {
+      void api
+        .backupReader(project.id)
+        .then((id) => {
+          if (live()) setBackup(id);
+        })
+        .catch(warnFailed('backupReader'));
+    },
+    [project.id],
+  );
   const chooseBackup = (id: string | null) =>
     void api
       .setBackupReader(project.id, id)
       .then(() => setBackup(id))
       .catch(warnFailed('setBackupReader'));
-  useEffect(() => {
-    if (isRunning) return;
-    let live = true;
-    void api
-      .refusalsByProfile(project.id)
-      .then((counts) => {
-        if (live) setRefusals(counts);
-      })
-      .catch(warnFailed('refusalsByProfile'));
-    return () => {
-      live = false;
-    };
-  }, [project.id, isRunning, profileKey]);
+  useLiveEffect(
+    (live) => {
+      if (isRunning) return;
+      void api
+        .refusalsByProfile(project.id)
+        .then((counts) => {
+          if (live()) setRefusals(counts);
+        })
+        .catch(warnFailed('refusalsByProfile'));
+    },
+    [project.id, isRunning, profileKey],
+  );
   const lastTypingSent = useRef(0);
   const reportTyping = (id: string | null) => {
     if (!id || !ctx.state.sync.signedIn || Date.now() - lastTypingSent.current < 2500) return;

@@ -1,12 +1,13 @@
 // Choosing the AI model that is sent page pictures or page text, and saying where they go: shared by every dialog that
 // sends a page to a model, so each says the same thing in the same words.
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { lettersIn, Picker, type PickOption } from './Picker';
 import type { AppState, ModelPick, ModelProfile, ProviderModels } from '../../shared/types';
 import { accessOf, modelLabel, usableModel } from '../../shared/providers';
 import { seesPictures } from '../../shared/vision';
 import { api } from './api';
 import { AccessMark, Field, warnFailed } from './ui';
+import { useLiveEffect } from './useLoader';
 
 type Settings = AppState['settings'];
 
@@ -24,18 +25,17 @@ export function modelsFor(settings: Settings, from: 'ocr' | 'pictures') {
 export function useProviderModels(settings: Settings): ProviderModels[] {
   const [offered, setOffered] = useState<ProviderModels[]>([]);
   const key = settings.modelProfiles.map((p) => `${p.id}:${p.model}:${p.hasKey}`).join(',');
-  useEffect(() => {
-    let live = true;
-    void api
-      .listProviderModels()
-      .then((list) => {
-        if (live) setOffered(Array.isArray(list) ? list : []);
-      })
-      .catch(warnFailed('listProviderModels'));
-    return () => {
-      live = false;
-    };
-  }, [key]);
+  useLiveEffect(
+    (live) => {
+      void api
+        .listProviderModels()
+        .then((list) => {
+          if (live()) setOffered(Array.isArray(list) ? list : []);
+        })
+        .catch(warnFailed('listProviderModels'));
+    },
+    [key],
+  );
   return offered;
 }
 

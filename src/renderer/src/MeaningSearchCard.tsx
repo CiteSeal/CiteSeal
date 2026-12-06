@@ -1,19 +1,19 @@
 // Settings › This computer: search by meaning, turned on and off here, with how far the documents have got.
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { MeaningSearchState } from '../../shared/types';
 import { api, onAgentEvent } from './api';
 import type { Ctx } from './App';
 import { errorText, fmtSize, warnFailed } from './ui';
+import { useLiveEffect } from './useLoader';
 
 export function MeaningSearchCard({ ctx }: { ctx: Ctx }) {
   const [state, setState] = useState<MeaningSearchState | null>(null);
   const [download, setDownload] = useState<{ done: number; total: number } | null>(null);
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    let live = true;
+  useLiveEffect((live) => {
     void api
       .meaningSearch()
-      .then((s) => live && setState(s))
+      .then((s) => live() && setState(s))
       .catch(warnFailed('meaningSearch'));
     const stop = onAgentEvent((ev) => {
       if (ev.type !== 'progress') return;
@@ -21,10 +21,7 @@ export function MeaningSearchCard({ ctx }: { ctx: Ctx }) {
       if (ev.chatId === 'meaning-index')
         setState((s) => s && { ...s, documents: ev.done, total: ev.total, working: ev.step.startsWith('Making') });
     });
-    return () => {
-      live = false;
-      stop();
-    };
+    return stop;
   }, []);
   if (!state?.available) return null;
   const turn = async (on: boolean) => {

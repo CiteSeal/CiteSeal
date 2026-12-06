@@ -9,6 +9,7 @@ import { CloudSetup, ModelSetup } from './Connect';
 import { describeChoice, FolderBrowser, type FolderChoice } from './Folders';
 import { MoveOffer } from './Move';
 import { count as countOf, errorText, Field, fmtDate, Icon, Loading, type IconName, SealCheck } from './ui';
+import { useLiveEffect } from './useLoader';
 
 /** One place a project's documents live, as shown in lists. */
 export function describeSource(s: Source): string {
@@ -348,25 +349,24 @@ export function Home(props: {
   }, [loaded, onLoaded]);
 
   const projectIds = projects.map((p) => p.id).join(',');
-  useEffect(() => {
-    let live = true;
-    void Promise.all(
-      projects.map(async (p) => {
-        const [chats, findings, evidence] = await Promise.all([
-          api.listChats(p.id).catch(() => []),
-          api.listFindings(p.id).catch(() => []),
-          api.listEvidence(p.id).catch(() => []),
-        ]);
-        return [p.id, { chats, findings, evidence: evidence.length }] as const;
-      }),
-    ).then((rows) => {
-      if (live) setStats(Object.fromEntries(rows));
-    });
-    return () => {
-      live = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- reads the counts when the set of projects changes, not each time the project objects do
-  }, [projectIds]);
+  useLiveEffect(
+    (live) => {
+      void Promise.all(
+        projects.map(async (p) => {
+          const [chats, findings, evidence] = await Promise.all([
+            api.listChats(p.id).catch(() => []),
+            api.listFindings(p.id).catch(() => []),
+            api.listEvidence(p.id).catch(() => []),
+          ]);
+          return [p.id, { chats, findings, evidence: evidence.length }] as const;
+        }),
+      ).then((rows) => {
+        if (live()) setStats(Object.fromEntries(rows));
+      });
+    },
+
+    [projectIds],
+  );
 
   const ready: Project | undefined = projects.find((p) => p.sources.length > 0);
   const done: Record<StepId, boolean> = {
