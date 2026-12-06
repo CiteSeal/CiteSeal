@@ -286,6 +286,9 @@ documents at once.
 
 ## Later
 
+- **Phone and tablet companions** (iPhone and iPad first, then Android): deciding what the assistant proposed, threads,
+  reading and marking documents, and on the tablet the board beside the document with the Pencil. Set-up and admin
+  stay on the desktop. The plan is in [design/mobile-companion.md](design/mobile-companion.md).
 - **A map** of the GPS positions in photographs. The app already reads them. Cellebrite, Belkasoft, Oxygen, Intella
   and i2 all show maps.
 - **Speech:** tell speakers apart (Cellebrite has speaker attribution), offer a larger local Whisper model, and
@@ -319,8 +322,8 @@ documents at once.
 - **Replacing a document with a newer version and keeping its notes** (LiquidText's Document Replace). It goes against
   the fingerprint of each document; a recorded link to the newer version ("is a later version of") fits the evidence
   record better.
-- **Bookmarks, Zotero and Mendeley, a second device as a second screen, and iPad, iPhone and Vision Pro apps**
-  (LiquidText).
+- **Bookmarks, Zotero and Mendeley, and a second device as a second screen** (LiquidText). Phone and tablet apps are
+  planned as companions to the desktop instead (under **Later**).
 - **Making each document or board private within a shared project** (LiquidText Unlimited+). A project's members see
   what it holds; who sees what is decided by who is on the project.
 
