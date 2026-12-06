@@ -326,150 +326,155 @@ export function CrossChecksTab({
   const shared = allShared ? report.shared : report.shared.slice(0, SHARED_SHOWN);
   const flags = allFlags ? report.flags : report.flags.slice(0, FLAGS_SHOWN);
   return (
-    <div className={`scroll pad-lg stack${justRan ? ' xc-fresh' : ''}`}>
-      {head}
-      {checking}
-      {unread}
-      {nothing && (
-        <Empty icon="check" title="Nothing stood out">
-          No copies, versions, shared numbers or sums, and nothing unusual about a single file, across{' '}
-          {count(report.documents, 'document', 'documents')}.
-        </Empty>
-      )}
-      {!nothing && !busy && (
-        <nav className={`xc-piles${justRan ? ' fresh' : ''}`} aria-label="What the check found">
-          {piles.map((p, i) => (
-            <button
-              key={p.id}
-              className={`xc-pile ${p.id}${p.n ? '' : ' empty'}`}
-              disabled={!p.n}
-              style={{ ['--i' as string]: i }}
-              onClick={() => go(p.id)}
-            >
-              <span className="xc-pile-n">{p.n}</span>
-              <span className="xc-pile-label">{p.label}</span>
-            </button>
-          ))}
-        </nav>
-      )}
-      {copies > 0 && (
-        <section id="xc-copies" className="card stack tight">
-          <h2 className="h3">
-            Copies <span className="muted small">{count(copies, 'group', 'groups')}</span>
-          </h2>
-          {report.exactCopies.map((g) => (
-            <div key={g.sha256} className="check-row">
-              <span className="muted small">Same bytes</span>
-              {g.files.map((f) => doc(f, undefined, f.path))}
-            </div>
-          ))}
-          {report.sameText.map((g, i) => (
-            <div key={i} className="check-row">
-              <span className="muted small">Same words</span>
-              {g.files.map((f) => doc(f))}
-            </div>
-          ))}
-        </section>
-      )}
-      {report.versions.length > 0 && (
-        <section id="xc-versions" className="card stack tight">
-          <h2 className="h3">
-            Versions of one another{' '}
-            <span className="muted small">
-              {count(report.versions.length, 'group', 'groups')}, oldest first where dated
-            </span>
-          </h2>
-          {report.versions.map((g, i) => (
-            <div key={i} className="check-row">
-              {g.files.map((f) =>
-                doc(f, undefined, `${f.date ?? 'no date'} · ${Math.round(f.similarity * 100)}% alike`),
-              )}
-            </div>
-          ))}
-        </section>
-      )}
-      {report.shared.length > 0 && (
-        <section id="xc-shared" className="card stack tight">
-          <h2 className="h3">
-            In more than one file <span className="muted small">{count(report.shared.length, 'value', 'values')}</span>
-          </h2>
-          {shared.map((s) => (
-            <details key={`${s.kind}:${s.value}`} className="check-shared">
-              <summary>
-                <span className="muted small">
-                  {KIND_LABEL[s.kind]}
-                  {s.label ? ` (${s.label})` : ''}
-                </span>{' '}
-                <strong>{s.value}</strong>{' '}
-                <span className="muted small">in {count(s.files.length, 'file', 'files')}</span>
-              </summary>
-              {s.files.map((f) => (
-                <div key={f.evidenceId} className="check-row">
-                  {doc(f, f.page)}
-                  <span className="muted small">…{f.context}…</span>
-                </div>
-              ))}
-            </details>
-          ))}
-          {report.shared.length > SHARED_SHOWN && (
-            <button className="xc-more" onClick={() => setAllShared((a) => !a)}>
-              {allShared ? 'Show fewer' : `Show all ${report.shared.length}`}
-            </button>
-          )}
-        </section>
-      )}
-      {report.flags.length > 0 && (
-        <section id="xc-flags" className="card stack tight">
-          <h2 className="h3">
-            Worth a second look <span className="muted small">{count(report.flags.length, 'file', 'files')}</span>
-          </h2>
-          {flags.map((f) => (
-            <div key={f.evidenceId} className="check-row xc-flag">
-              <div className="xc-flag-head">
-                {doc(f)}
-                <span className="xc-kinds" aria-hidden="true">
-                  {[...new Map(f.notes.map((n) => [noteKind(n).icon, noteKind(n)])).values()].map((k) => (
-                    <span key={k.icon} className={`xc-kind k-${k.icon}`} title={k.label}>
-                      <Icon name={k.icon} size={12} />
-                    </span>
-                  ))}
-                </span>
+    <div className="tab-frame">
+      <div className="tab-bar">
+        {head}
+        {!nothing && !busy && (
+          <nav className={`xc-piles${justRan ? ' fresh' : ''}`} aria-label="What the check found">
+            {piles.map((p, i) => (
+              <button
+                key={p.id}
+                className={`xc-pile ${p.id}${p.n ? '' : ' empty'}`}
+                disabled={!p.n}
+                style={{ ['--i' as string]: i }}
+                onClick={() => go(p.id)}
+              >
+                <span className="xc-pile-n">{p.n}</span>
+                <span className="xc-pile-label">{p.label}</span>
+              </button>
+            ))}
+          </nav>
+        )}
+      </div>
+      <div className={`scroll tab-scroll stack${justRan ? ' xc-fresh' : ''}`}>
+        {checking}
+        {unread}
+        {nothing && (
+          <Empty icon="check" title="Nothing stood out">
+            No copies, versions, shared numbers or sums, and nothing unusual about a single file, across{' '}
+            {count(report.documents, 'document', 'documents')}.
+          </Empty>
+        )}
+        {copies > 0 && (
+          <section id="xc-copies" className="card stack tight">
+            <h2 className="h3">
+              Copies <span className="muted small">{count(copies, 'group', 'groups')}</span>
+            </h2>
+            {report.exactCopies.map((g) => (
+              <div key={g.sha256} className="check-row">
+                <span className="muted small">Same bytes</span>
+                {g.files.map((f) => doc(f, undefined, f.path))}
               </div>
-              <ul className="xc-notes">
-                {f.notes.map((n, i) => {
-                  const k = noteKind(n);
-                  return (
-                    <li key={i} className={`k-${k.icon}`}>
-                      <span className="xc-note-icon" title={k.label}>
-                        <Icon name={k.icon} size={13} />
+            ))}
+            {report.sameText.map((g, i) => (
+              <div key={i} className="check-row">
+                <span className="muted small">Same words</span>
+                {g.files.map((f) => doc(f))}
+              </div>
+            ))}
+          </section>
+        )}
+        {report.versions.length > 0 && (
+          <section id="xc-versions" className="card stack tight">
+            <h2 className="h3">
+              Versions of one another{' '}
+              <span className="muted small">
+                {count(report.versions.length, 'group', 'groups')}, oldest first where dated
+              </span>
+            </h2>
+            {report.versions.map((g, i) => (
+              <div key={i} className="check-row">
+                {g.files.map((f) =>
+                  doc(f, undefined, `${f.date ?? 'no date'} · ${Math.round(f.similarity * 100)}% alike`),
+                )}
+              </div>
+            ))}
+          </section>
+        )}
+        {report.shared.length > 0 && (
+          <section id="xc-shared" className="card stack tight">
+            <h2 className="h3">
+              In more than one file{' '}
+              <span className="muted small">{count(report.shared.length, 'value', 'values')}</span>
+            </h2>
+            {shared.map((s) => (
+              <details key={`${s.kind}:${s.value}`} className="check-shared">
+                <summary>
+                  <span className="muted small">
+                    {KIND_LABEL[s.kind]}
+                    {s.label ? ` (${s.label})` : ''}
+                  </span>{' '}
+                  <strong>{s.value}</strong>{' '}
+                  <span className="muted small">in {count(s.files.length, 'file', 'files')}</span>
+                </summary>
+                {s.files.map((f) => (
+                  <div key={f.evidenceId} className="check-row">
+                    {doc(f, f.page)}
+                    <span className="muted small">…{f.context}…</span>
+                  </div>
+                ))}
+              </details>
+            ))}
+            {report.shared.length > SHARED_SHOWN && (
+              <button className="xc-more" onClick={() => setAllShared((a) => !a)}>
+                {allShared ? 'Show fewer' : `Show all ${report.shared.length}`}
+              </button>
+            )}
+          </section>
+        )}
+        {report.flags.length > 0 && (
+          <section id="xc-flags" className="card stack tight">
+            <h2 className="h3">
+              Worth a second look <span className="muted small">{count(report.flags.length, 'file', 'files')}</span>
+            </h2>
+            {flags.map((f) => (
+              <div key={f.evidenceId} className="check-row xc-flag">
+                <div className="xc-flag-head">
+                  {doc(f)}
+                  <span className="xc-kinds" aria-hidden="true">
+                    {[...new Map(f.notes.map((n) => [noteKind(n).icon, noteKind(n)])).values()].map((k) => (
+                      <span key={k.icon} className={`xc-kind k-${k.icon}`} title={k.label}>
+                        <Icon name={k.icon} size={12} />
                       </span>
-                      <span>
-                        <NoteText text={n} />
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
-          {report.flags.length > FLAGS_SHOWN && (
-            <button className="xc-more" onClick={() => setAllFlags((a) => !a)}>
-              {allFlags ? 'Show fewer' : `Show all ${report.flags.length}`}
-            </button>
-          )}
-        </section>
-      )}
-      {report.skipped.length > 0 && (
-        <section className="card stack tight">
-          <h2 className="h3">Could not be read</h2>
-          {report.skipped.map((s) => (
-            <div key={s.evidenceId} className="check-row">
-              {doc(s)}
-              <span className="muted small">{s.reason}</span>
-            </div>
-          ))}
-        </section>
-      )}
+                    ))}
+                  </span>
+                </div>
+                <ul className="xc-notes">
+                  {f.notes.map((n, i) => {
+                    const k = noteKind(n);
+                    return (
+                      <li key={i} className={`k-${k.icon}`}>
+                        <span className="xc-note-icon" title={k.label}>
+                          <Icon name={k.icon} size={13} />
+                        </span>
+                        <span>
+                          <NoteText text={n} />
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+            {report.flags.length > FLAGS_SHOWN && (
+              <button className="xc-more" onClick={() => setAllFlags((a) => !a)}>
+                {allFlags ? 'Show fewer' : `Show all ${report.flags.length}`}
+              </button>
+            )}
+          </section>
+        )}
+        {report.skipped.length > 0 && (
+          <section className="card stack tight">
+            <h2 className="h3">Could not be read</h2>
+            {report.skipped.map((s) => (
+              <div key={s.evidenceId} className="check-row">
+                {doc(s)}
+                <span className="muted small">{s.reason}</span>
+              </div>
+            ))}
+          </section>
+        )}
+      </div>
     </div>
   );
 }

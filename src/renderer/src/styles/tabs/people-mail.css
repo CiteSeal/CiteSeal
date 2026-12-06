@@ -1,18 +1,4 @@
 /* tabs/people-mail.css: People views: who is who, or who wrote to whom, and mail. */
-.people-views {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-}
-.people-views-switch {
-  flex: none;
-  padding: 16px var(--gutter) 0;
-}
-.people-views > .scroll {
-  flex: 1;
-  min-height: 0;
-  height: auto;
-}
 /* The people and addresses not in the who's who: a folded line above the pairs, opening onto a row for each. */
 .mail-unmatched {
   /* The screen is a column that shrinks what it may: this is never one of those, or it folds to nothing. */

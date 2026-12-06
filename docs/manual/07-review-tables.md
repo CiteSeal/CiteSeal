@@ -95,8 +95,10 @@ not touched.
 ## Finding your way
 
 Type in the box to show only the documents whose name or folder contains the words. Tick **Only
-rows not yet confirmed** to hide rows whose every answer is confirmed. Click a document's name to open it. A long table
-is drawn as you scroll: the first 100 documents at once, more as you near the end of them.
+rows not yet confirmed** to hide rows whose every answer is confirmed. Click a document's name to open it. The table
+scrolls in a box of its own, down and sideways: the table's name, the filters and the count above it stay where they
+are, the questions stay at the top of the box and the **Document** column at its left. A long table is drawn as you
+scroll: the first 100 documents at once, more as you near the end of them.
 
 ## Choosing the documents
 

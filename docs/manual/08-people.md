@@ -10,8 +10,11 @@ things are done here:
 
 - **Matching names by hand.** A name the chronology or the email uses that no entry has can be made another name of
   someone already listed (see [Matching names by hand](#matching-names-by-hand)).
-- **[Who wrote to whom](#who-wrote-to-whom)**, at the top of the tab, counts who wrote to whom in the project's email
-  and WhatsApp chats.
+- **[Who wrote to whom](#who-wrote-to-whom)**, chosen at the left of the row of filters at the top of the tab, counts
+  who wrote to whom in the project's email and WhatsApp chats.
+
+That row, with **Who's who** and **Who wrote to whom**, the filter and **Add someone**, stays at the top while the list
+scrolls.
 
 ![Who's who: each person with their role, other names and quote, and beside them the facts of the chronology that name them](../screens/people.png)
 
@@ -53,7 +56,8 @@ make it another name of that person. This is done in two places, each with its o
 Either way the name becomes one of that person's other names, and you can take it off again by editing the entry.
 
 **Names the chronology uses that are not listed yet** are gathered at the end of the tab, each with how many facts use
-it; the line under the filters links there. For each one, you say who it is:
+it; the line under the filters links there. The words typed in the filter narrow these names too, and the heading then
+says how many of them match ("4 of 401"). For each one, you say who it is:
 
 - **Add** starts a new entry with that name.
 - **Same as…** matches the name to someone already listed, which is how "T. Becker" and "Tom Becker" become one
@@ -90,7 +94,7 @@ confirmed, rejected or changed. See [chapter 6](06-chronology.md#when-the-assist
 
 ## Who wrote to whom
 
-**Who wrote to whom**, at the top of the People tab, shows who wrote to whom, how often and when, in the email and
+**Who wrote to whom**, at the left of the row of filters on the People tab, shows who wrote to whom, how often and when, in the email and
 the WhatsApp chats the project has read. You can read it by people or by conversation, open any pair or conversation
 to list its messages, and match the people it names to the who's who by hand.
 

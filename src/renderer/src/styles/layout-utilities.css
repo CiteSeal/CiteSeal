@@ -33,12 +33,64 @@
 }
 /* While stuck, a band above it covers the seam pixel rounding can leave at the top, through which rows would show.
    Only then: at rest it would hide the table's top border. */
+/* The table's top border scrolls away with its first rows, so a stuck header draws its own top line too. */
 @container scroll-state(stuck: top) {
   .table-scroll thead th {
     box-shadow:
       inset 0 -1px 0 var(--line),
+      inset 0 1px 0 var(--line),
       0 -2px 0 var(--panel);
   }
+}
+/* A tab whose top (its filters, its count, its actions) stays in place while what is under it scrolls: the bar is
+   outside the box that scrolls, so nothing has to stick to stay in view, and what does stick in the list (a table's
+   header, a year) sticks flush under the bar. Once the list has moved, a line under the bar marks where it goes. */
+.tab-frame {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  timeline-scope: --tab-list;
+}
+.tab-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: none;
+  padding: 20px 24px 12px;
+  animation: tab-bar-edge linear both;
+  animation-timeline: --tab-list;
+  animation-range: 0 16px;
+}
+@keyframes tab-bar-edge {
+  from {
+    box-shadow: 0 1px 0 transparent;
+  }
+  to {
+    box-shadow: 0 1px 0 var(--line);
+  }
+}
+.tab-frame > .tab-scroll {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+  padding: 0 24px 20px;
+  scroll-timeline: --tab-list block;
+}
+/* With no bar above it (a tab with nothing to put there yet), the list keeps the tab's usual top padding. */
+.tab-frame > .tab-scroll:first-child {
+  padding-top: 20px;
+}
+/* A line that says nothing matches sits in the bar as a line of it, not as the empty list's own block. */
+.tab-bar .filter-none {
+  margin: 0;
+  padding: 0;
+  text-align: left;
+}
+/* This scroller has no padding at its top, so what sticks there sticks at 0, not up into a padding. */
+.tab-scroll .chron-year-row,
+.tab-scroll .chron-year {
+  top: 0;
 }
 .small {
   font-size: 12px;

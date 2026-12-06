@@ -20,10 +20,6 @@
 .files-body .chron-year-row {
   top: 0;
 }
-/* The table's header goes a pixel up under the bar: flush, rounding can leave a hairline of a row showing above it. */
-.files-body .table-scroll thead {
-  top: -1px;
-}
 .files-bar-slot {
   display: flex;
   align-items: center;

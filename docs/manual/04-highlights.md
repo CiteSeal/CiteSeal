@@ -166,7 +166,8 @@ document's arrow at the left folds or opens its highlights. Point at a document,
 its up and down arrows, which move it one place among the documents shown; documents a filter is hiding stay where
 they were. Moving a document sets **Order** to **My order**, which stays on the menu when you choose another order.
 The order is kept for each project on this computer. The filters and what is folded are not kept when you leave the
-tab. A project with a great many highlights draws them as you scroll.
+tab. The filters and the line under them stay at the top while the list scrolls. A project with a great many
+highlights draws them as you scroll.
 
 Point at a quoted highlight, or move to it with the keyboard, for the copy button at the end of its first line: it
 copies the passage with where it is from, as "“the words” (File.pdf, page 4)", and says **Copied with its citation**.

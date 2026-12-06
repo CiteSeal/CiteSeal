@@ -448,281 +448,289 @@ export function HighlightsTab({
     .filter(Boolean)
     .join(' ');
   return (
-    <div className="scroll pad-lg stack" ref={scroller}>
-      <div className="filter-bar hl-bar">
-        <div className="filter-search">
-          <Icon name="search" />
-          <input
-            ref={wordsBox}
-            type="search"
-            aria-label="Filter the highlights by their words"
-            placeholder="Filter by words in a quote, comment or tag"
-            value={words}
-            onChange={(e) => narrow({ words: e.target.value })}
+    <div className="tab-frame">
+      <div className="tab-bar">
+        <div className="filter-bar hl-bar">
+          <div className="filter-search">
+            <Icon name="search" />
+            <input
+              ref={wordsBox}
+              type="search"
+              aria-label="Filter the highlights by their words"
+              placeholder="Filter by words in a quote, comment or tag"
+              value={words}
+              onChange={(e) => narrow({ words: e.target.value })}
+            />
+          </div>
+          <FileFilter
+            files={fileChoices}
+            value={file}
+            onChange={(id) => narrow({ file: id })}
+            unit={['highlight', 'highlights']}
+            listLabel="Files with highlights"
+            noMatch="No file with highlights has that in its name."
           />
-        </div>
-        <FileFilter
-          files={fileChoices}
-          value={file}
-          onChange={(id) => narrow({ file: id })}
-          unit={['highlight', 'highlights']}
-          listLabel="Files with highlights"
-          noMatch="No file with highlights has that in its name."
-        />
-        {(anyByAi || markers.length > 1) && (
-          <Picker
-            className={`fit${who ? ' set' : ''}`}
-            aria-label="Marked by"
-            value={who}
-            onChange={(v) => narrow({ who: v })}
-            options={[
-              { value: '', label: 'Marked by anyone', quiet: true },
-              ...(anyByAi
-                ? [
-                    { value: 'people', label: 'People' },
-                    { value: 'ai', label: 'The AI assistant' },
-                  ]
-                : []),
-              ...(markers.length > 1 ? markers.map((m) => ({ value: m.id, label: m.name })) : []),
-            ]}
-          />
-        )}
-        {tagChoices.length > 0 && (
-          <Picker
-            className={`fit${tag ? ' set' : ''}`}
-            aria-label="Tag"
-            value={tag}
-            onChange={(v) => narrow({ tag: v })}
-            options={[
-              { value: '', label: 'Any tag', quiet: true },
-              ...tagChoices.map(([t, n]) => ({ value: t, label: `${t} (${n})` })),
-            ]}
-          />
-        )}
-        <div className="row hl-colors" role="group" aria-label="Show highlights of one color">
-          <button
-            className={color === null ? 'on' : ''}
-            aria-pressed={color === null}
-            onClick={() => narrow({ color: null })}
-          >
-            All <span className="hl-n">{scoped.length}</span>
-          </button>
-          {HIGHLIGHT_COLORS.filter((c) => colorsUsed.has(c)).map((c) => (
-            <button
-              key={c}
-              className={`hl-color${color === c ? ' on' : ''}`}
-              aria-pressed={color === c}
-              disabled={!colorCounts.has(c) && color !== c}
-              aria-label={`${c}, ${count(colorCounts.get(c) ?? 0, 'highlight', 'highlights')}`}
-              title={`${c[0].toUpperCase()}${c.slice(1)}`}
-              onClick={() => narrow({ color: color === c ? null : c })}
-            >
-              <span className={`swatch mark-${c}`} aria-hidden="true" />
-              <span className="hl-n" aria-hidden="true">
-                {colorCounts.get(c) ?? 0}
-              </span>
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="hl-arrange">
-        <span className="filter-tally muted small" aria-live="polite">
-          {narrowed
-            ? `${shown} of ${count(all.length, 'highlight', 'highlights')}${shown ? ` in ${count(groups.length, 'file', 'files')}` : ''}`
-            : `${count(all.length, 'highlight', 'highlights')} in ${count(fileCount, 'file', 'files')}`}
-          {narrowed && (
-            <>
-              {' '}
-              ·{' '}
-              <button className="link" onClick={clear}>
-                Clear filters
-              </button>
-            </>
+          {(anyByAi || markers.length > 1) && (
+            <Picker
+              className={`fit${who ? ' set' : ''}`}
+              aria-label="Marked by"
+              value={who}
+              onChange={(v) => narrow({ who: v })}
+              options={[
+                { value: '', label: 'Marked by anyone', quiet: true },
+                ...(anyByAi
+                  ? [
+                      { value: 'people', label: 'People' },
+                      { value: 'ai', label: 'The AI assistant' },
+                    ]
+                  : []),
+                ...(markers.length > 1 ? markers.map((m) => ({ value: m.id, label: m.name })) : []),
+              ]}
+            />
           )}
-        </span>
-        <label className="row small hl-pick">
-          <span className="muted">Order</span>
-          <Picker aria-label="Order" value={order} onChange={(v) => setOrder(v as Order)}>
-            <option value="found">Newest highlight</option>
-            <option value="name">File name</option>
-            <option value="most">Most highlights</option>
-            {manual && <option value="manual">My order</option>}
-          </Picker>
-        </label>
-        <button
-          className="hl-fold-all"
-          disabled={ids.length === 0}
-          onClick={() => setFolded(allFolded ? new Set() : new Set([...folded, ...ids]))}
-        >
-          {allFolded ? 'Expand all' : 'Collapse all'}
-        </button>
-      </div>
-      {nothing && (
-        <div className="hl-none" role="status">
-          <p>
-            No {color ? `${color} ` : ''}highlights{askedFor && ` ${askedFor}`}
-            {terms.length > 0 && (
+          {tagChoices.length > 0 && (
+            <Picker
+              className={`fit${tag ? ' set' : ''}`}
+              aria-label="Tag"
+              value={tag}
+              onChange={(v) => narrow({ tag: v })}
+              options={[
+                { value: '', label: 'Any tag', quiet: true },
+                ...tagChoices.map(([t, n]) => ({ value: t, label: `${t} (${n})` })),
+              ]}
+            />
+          )}
+          <div className="row hl-colors" role="group" aria-label="Show highlights of one color">
+            <button
+              className={color === null ? 'on' : ''}
+              aria-pressed={color === null}
+              onClick={() => narrow({ color: null })}
+            >
+              All <span className="hl-n">{scoped.length}</span>
+            </button>
+            {HIGHLIGHT_COLORS.filter((c) => colorsUsed.has(c)).map((c) => (
+              <button
+                key={c}
+                className={`hl-color${color === c ? ' on' : ''}`}
+                aria-pressed={color === c}
+                disabled={!colorCounts.has(c) && color !== c}
+                aria-label={`${c}, ${count(colorCounts.get(c) ?? 0, 'highlight', 'highlights')}`}
+                title={`${c[0].toUpperCase()}${c.slice(1)}`}
+                onClick={() => narrow({ color: color === c ? null : c })}
+              >
+                <span className={`swatch mark-${c}`} aria-hidden="true" />
+                <span className="hl-n" aria-hidden="true">
+                  {colorCounts.get(c) ?? 0}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="hl-arrange">
+          <span className="filter-tally muted small" aria-live="polite">
+            {narrowed
+              ? `${shown} of ${count(all.length, 'highlight', 'highlights')}${shown ? ` in ${count(groups.length, 'file', 'files')}` : ''}`
+              : `${count(all.length, 'highlight', 'highlights')} in ${count(fileCount, 'file', 'files')}`}
+            {narrowed && (
               <>
                 {' '}
-                with <q className="hl-sought">{typed.trim()}</q>
+                ·{' '}
+                <button className="link" onClick={clear}>
+                  Clear filters
+                </button>
               </>
             )}
-            .
-          </p>
-          {ways.length > 0 && (
-            <div className="row hl-ways">
-              <span className="muted small">There {ways[0].n === 1 ? 'is' : 'are'}</span>
-              {ways.map((w) => (
-                <button key={w.label} className="small" onClick={w.go}>
-                  {w.n} {w.label}
-                </button>
-              ))}
-            </div>
-          )}
+          </span>
+          <label className="row small hl-pick">
+            <span className="muted">Order</span>
+            <Picker aria-label="Order" value={order} onChange={(v) => setOrder(v as Order)}>
+              <option value="found">Newest highlight</option>
+              <option value="name">File name</option>
+              <option value="most">Most highlights</option>
+              {manual && <option value="manual">My order</option>}
+            </Picker>
+          </label>
+          <button
+            className="hl-fold-all"
+            disabled={ids.length === 0}
+            onClick={() => setFolded(allFolded ? new Set() : new Set([...folded, ...ids]))}
+          >
+            {allFolded ? 'Expand all' : 'Collapse all'}
+          </button>
         </div>
-      )}
-      <div
-        key={color ?? 'all'}
-        className={`stack hl-list${refiltered ? ' refiltered' : ''}`}
-        // Up and down go from one highlight to the next, across documents, once the keyboard is on one.
-        onKeyDown={(e) => {
-          if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-          if (!(e.target instanceof HTMLElement) || !e.target.classList.contains('highlight-row')) return;
-          const all = [...e.currentTarget.querySelectorAll<HTMLElement>('.highlight-row')];
-          const next = all[all.indexOf(e.target) + (e.key === 'ArrowDown' ? 1 : -1)];
-          if (!next) return;
-          e.preventDefault();
-          next.focus();
-        }}
-      >
-        {drawn.map(({ list, rows }, i) => {
-          const id = list[0].evidenceId;
-          const shut = folded.has(id);
-          return (
-            <section key={id} className={`card stack tight hl-doc${shut ? ' shut' : ''}`} aria-label={list[0].fileName}>
-              <h2 className="h3 hl-doc-head">
-                <button
-                  className="icon-btn ghost"
-                  aria-expanded={!shut}
-                  aria-controls={`hl-${id}`}
-                  aria-label={`Highlights in ${list[0].fileName}`}
-                  onClick={() => toggleFold(id)}
-                >
-                  <FoldMark open={!shut} />
-                </button>
-                <button
-                  className="doc-link hl-doc-name"
-                  title={`Open ${list[0].fileName}`}
-                  onClick={() => openDocument(id)}
-                >
-                  {list[0].fileName}
-                </button>
-                <span className="muted small hl-doc-count">{count(list.length, 'highlight', 'highlights')}</span>
-                {shut && (
-                  // Folded, a document still shows which colors are in it.
-                  <span
-                    className="hl-ticks"
-                    title={HIGHLIGHT_COLORS.filter((c) => list.some((h) => h.color === c))
-                      .map((c) => `${list.filter((h) => h.color === c).length} ${c}`)
-                      .join(', ')}
-                  >
-                    {HIGHLIGHT_COLORS.filter((c) => list.some((h) => h.color === c)).map((c) => (
-                      <span key={c} className={`swatch small-swatch mark-${c}`} aria-hidden="true" />
-                    ))}
-                  </span>
-                )}
-                <span className="hl-doc-move" role="group" aria-label={`Move ${list[0].fileName}`}>
-                  <button
-                    className="icon-btn ghost"
-                    disabled={i === 0}
-                    aria-label={`Move ${list[0].fileName} up`}
-                    title="Move up"
-                    onClick={() => move(i, -1)}
-                  >
-                    <Icon name="arrowUp" size={14} />
+      </div>
+      <div className="scroll tab-scroll stack" ref={scroller}>
+        {nothing && (
+          <div className="hl-none" role="status">
+            <p>
+              No {color ? `${color} ` : ''}highlights{askedFor && ` ${askedFor}`}
+              {terms.length > 0 && (
+                <>
+                  {' '}
+                  with <q className="hl-sought">{typed.trim()}</q>
+                </>
+              )}
+              .
+            </p>
+            {ways.length > 0 && (
+              <div className="row hl-ways">
+                <span className="muted small">There {ways[0].n === 1 ? 'is' : 'are'}</span>
+                {ways.map((w) => (
+                  <button key={w.label} className="small" onClick={w.go}>
+                    {w.n} {w.label}
                   </button>
-                  <button
-                    className="icon-btn ghost"
-                    disabled={i === drawn.length - 1}
-                    aria-label={`Move ${list[0].fileName} down`}
-                    title="Move down"
-                    onClick={() => move(i, 1)}
-                  >
-                    <Icon name="arrowDown" size={14} />
-                  </button>
-                </span>
-              </h2>
-              <div id={`hl-${id}`} className="stack tight" hidden={shut}>
-                {rows.map((h) => (
-                  <div key={h.id} className={`hl-row${fresh.has(h.id) ? ' fresh' : ''}`}>
-                    <button
-                      className="highlight-row"
-                      title={`Open ${h.fileName} at ${h.unit} ${h.page}`}
-                      onClick={() => openDocument(h.evidenceId, h.page, h.quote || undefined)}
-                    >
-                      <span className={`highlight-quote${terms.length ? '' : ' clamped'}`}>
-                        {h.quote ? (
-                          <mark className={`hl-ink mark-${h.color}`}>
-                            “<Marked text={h.quote} terms={terms} />”
-                          </mark>
-                        ) : h.point ? (
-                          <em>
-                            Point {h.point.n} on the {h.unit}
-                          </em>
-                        ) : (
-                          <em>An area of the {h.unit}</em>
-                        )}
-                      </span>
-                      {h.comment && (
-                        <span className="highlight-comment">
-                          <Marked text={h.comment} terms={terms} />
-                        </span>
-                      )}
-                      {(h.tags ?? []).length > 0 && (
-                        <span className="tag-cell hl-tags" aria-label="Tags">
-                          {h.tags!.map((t) => (
-                            <span key={t} className={`chip${t === tag ? ' on' : ''}`}>
-                              <Marked text={t} terms={terms} />
-                            </span>
-                          ))}
-                        </span>
-                      )}
-                      <span className="muted small">
-                        {h.by.startsWith('agent:') && (
-                          <>
-                            <span className="hl-ai">
-                              <Icon name="ai" size={12} /> AI assistant
-                            </span>{' '}
-                            ·{' '}
-                          </>
-                        )}
-                        <span className="highlight-color">
-                          <span className={`swatch small-swatch mark-${h.color}`} aria-hidden="true" />
-                          {h.color}
-                        </span>{' '}
-                        · {h.unit} {h.page} · {by(h.by)} · {fmtDate(h.updatedAt ?? h.at)}
-                        {h.origin && <> · on a copy of {h.origin.name}</>}
-                        {h.replies > 0 && <> · {count(h.replies, 'reply', 'replies')}</>}
-                        {(linkCounts.get(h.id) ?? 0) > 0 && (
-                          <> · linked to {count(linkCounts.get(h.id)!, 'passage', 'passages')}</>
-                        )}
-                        {h.resolved && <> · resolved</>}
-                      </span>
-                    </button>
-                    {h.quote && <CopyQuote h={h} />}
-                    {links && (
-                      <CopyHighlightLink
-                        href={openLink(project.id, { kind: 'highlight', id: h.id })}
-                        where={`${h.fileName}, ${h.unit} ${h.page}`}
-                      />
-                    )}
-                  </div>
                 ))}
               </div>
-            </section>
-          );
-        })}
-        <div ref={more} aria-hidden="true" />
+            )}
+          </div>
+        )}
+        <div
+          key={color ?? 'all'}
+          className={`stack hl-list${refiltered ? ' refiltered' : ''}`}
+          // Up and down go from one highlight to the next, across documents, once the keyboard is on one.
+          onKeyDown={(e) => {
+            if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+            if (!(e.target instanceof HTMLElement) || !e.target.classList.contains('highlight-row')) return;
+            const all = [...e.currentTarget.querySelectorAll<HTMLElement>('.highlight-row')];
+            const next = all[all.indexOf(e.target) + (e.key === 'ArrowDown' ? 1 : -1)];
+            if (!next) return;
+            e.preventDefault();
+            next.focus();
+          }}
+        >
+          {drawn.map(({ list, rows }, i) => {
+            const id = list[0].evidenceId;
+            const shut = folded.has(id);
+            return (
+              <section
+                key={id}
+                className={`card stack tight hl-doc${shut ? ' shut' : ''}`}
+                aria-label={list[0].fileName}
+              >
+                <h2 className="h3 hl-doc-head">
+                  <button
+                    className="icon-btn ghost"
+                    aria-expanded={!shut}
+                    aria-controls={`hl-${id}`}
+                    aria-label={`Highlights in ${list[0].fileName}`}
+                    onClick={() => toggleFold(id)}
+                  >
+                    <FoldMark open={!shut} />
+                  </button>
+                  <button
+                    className="doc-link hl-doc-name"
+                    title={`Open ${list[0].fileName}`}
+                    onClick={() => openDocument(id)}
+                  >
+                    {list[0].fileName}
+                  </button>
+                  <span className="muted small hl-doc-count">{count(list.length, 'highlight', 'highlights')}</span>
+                  {shut && (
+                    // Folded, a document still shows which colors are in it.
+                    <span
+                      className="hl-ticks"
+                      title={HIGHLIGHT_COLORS.filter((c) => list.some((h) => h.color === c))
+                        .map((c) => `${list.filter((h) => h.color === c).length} ${c}`)
+                        .join(', ')}
+                    >
+                      {HIGHLIGHT_COLORS.filter((c) => list.some((h) => h.color === c)).map((c) => (
+                        <span key={c} className={`swatch small-swatch mark-${c}`} aria-hidden="true" />
+                      ))}
+                    </span>
+                  )}
+                  <span className="hl-doc-move" role="group" aria-label={`Move ${list[0].fileName}`}>
+                    <button
+                      className="icon-btn ghost"
+                      disabled={i === 0}
+                      aria-label={`Move ${list[0].fileName} up`}
+                      title="Move up"
+                      onClick={() => move(i, -1)}
+                    >
+                      <Icon name="arrowUp" size={14} />
+                    </button>
+                    <button
+                      className="icon-btn ghost"
+                      disabled={i === drawn.length - 1}
+                      aria-label={`Move ${list[0].fileName} down`}
+                      title="Move down"
+                      onClick={() => move(i, 1)}
+                    >
+                      <Icon name="arrowDown" size={14} />
+                    </button>
+                  </span>
+                </h2>
+                <div id={`hl-${id}`} className="stack tight" hidden={shut}>
+                  {rows.map((h) => (
+                    <div key={h.id} className={`hl-row${fresh.has(h.id) ? ' fresh' : ''}`}>
+                      <button
+                        className="highlight-row"
+                        title={`Open ${h.fileName} at ${h.unit} ${h.page}`}
+                        onClick={() => openDocument(h.evidenceId, h.page, h.quote || undefined)}
+                      >
+                        <span className={`highlight-quote${terms.length ? '' : ' clamped'}`}>
+                          {h.quote ? (
+                            <mark className={`hl-ink mark-${h.color}`}>
+                              “<Marked text={h.quote} terms={terms} />”
+                            </mark>
+                          ) : h.point ? (
+                            <em>
+                              Point {h.point.n} on the {h.unit}
+                            </em>
+                          ) : (
+                            <em>An area of the {h.unit}</em>
+                          )}
+                        </span>
+                        {h.comment && (
+                          <span className="highlight-comment">
+                            <Marked text={h.comment} terms={terms} />
+                          </span>
+                        )}
+                        {(h.tags ?? []).length > 0 && (
+                          <span className="tag-cell hl-tags" aria-label="Tags">
+                            {h.tags!.map((t) => (
+                              <span key={t} className={`chip${t === tag ? ' on' : ''}`}>
+                                <Marked text={t} terms={terms} />
+                              </span>
+                            ))}
+                          </span>
+                        )}
+                        <span className="muted small">
+                          {h.by.startsWith('agent:') && (
+                            <>
+                              <span className="hl-ai">
+                                <Icon name="ai" size={12} /> AI assistant
+                              </span>{' '}
+                              ·{' '}
+                            </>
+                          )}
+                          <span className="highlight-color">
+                            <span className={`swatch small-swatch mark-${h.color}`} aria-hidden="true" />
+                            {h.color}
+                          </span>{' '}
+                          · {h.unit} {h.page} · {by(h.by)} · {fmtDate(h.updatedAt ?? h.at)}
+                          {h.origin && <> · on a copy of {h.origin.name}</>}
+                          {h.replies > 0 && <> · {count(h.replies, 'reply', 'replies')}</>}
+                          {(linkCounts.get(h.id) ?? 0) > 0 && (
+                            <> · linked to {count(linkCounts.get(h.id)!, 'passage', 'passages')}</>
+                          )}
+                          {h.resolved && <> · resolved</>}
+                        </span>
+                      </button>
+                      {h.quote && <CopyQuote h={h} />}
+                      {links && (
+                        <CopyHighlightLink
+                          href={openLink(project.id, { kind: 'highlight', id: h.id })}
+                          where={`${h.fileName}, ${h.unit} ${h.page}`}
+                        />
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </section>
+            );
+          })}
+          <div ref={more} aria-hidden="true" />
+        </div>
       </div>
     </div>
   );

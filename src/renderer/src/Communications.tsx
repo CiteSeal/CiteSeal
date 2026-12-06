@@ -1,8 +1,8 @@
-import { type ComponentProps, useMemo, useRef, useState } from 'react';
+import { type ComponentProps, type ReactNode, useMemo, useRef, useState } from 'react';
 import type { Communications, MailMessage, MailParty, Person, Project } from '../../shared/types';
 import { api } from './api';
 import type { Ctx } from './App';
-import { PeopleTab } from './ProjectPeople';
+import { Led, PeopleTab } from './ProjectPeople';
 import { Picker } from './Picker';
 import { FoldMark, count, Empty, Icon, Loading, Segmented } from './ui';
 import { useLoader } from './useLoader';
@@ -14,30 +14,28 @@ import { initials } from './ViewerEmail';
  */
 export function PeopleViews(props: ComponentProps<typeof PeopleTab>) {
   const [view, setView] = useState<'who' | 'mail'>('who');
-  return (
-    <div className="people-views">
-      <div className="people-views-switch">
-        <Segmented
-          label="Show"
-          options={[
-            ['who', 'Who’s who'],
-            ['mail', 'Who wrote to whom'],
-          ]}
-          value={view}
-          onChange={setView}
-        />
-      </div>
-      {view === 'who' ? (
-        <PeopleTab {...props} />
-      ) : (
-        <CommunicationsView
-          ctx={props.ctx}
-          project={props.project}
-          readOnly={props.readOnly}
-          openDocument={props.openDocument}
-        />
-      )}
-    </div>
+  // The choice of view leads the row of filters of whichever view is shown, so the two share one line at the top.
+  const lead = (
+    <Segmented
+      label="Show"
+      options={[
+        ['who', 'Who’s who'],
+        ['mail', 'Who wrote to whom'],
+      ]}
+      value={view}
+      onChange={setView}
+    />
+  );
+  return view === 'who' ? (
+    <PeopleTab {...props} lead={lead} />
+  ) : (
+    <CommunicationsView
+      ctx={props.ctx}
+      project={props.project}
+      readOnly={props.readOnly}
+      openDocument={props.openDocument}
+      lead={lead}
+    />
   );
 }
 
@@ -252,11 +250,14 @@ export function CommunicationsView({
   project,
   readOnly,
   openDocument,
+  lead,
 }: {
   ctx: Ctx;
   project: Project;
   readOnly: boolean;
   openDocument(evidenceId: string, page?: number): void;
+  /** Drawn first in the row of filters: the People tab's choice of view. */
+  lead?: ReactNode;
 }) {
   const [data, reload] = useLoader<Communications>(project.id, () => api.listCommunications(project.id), ctx.notify);
   const [people, reloadPeople] = useLoader<Person[]>(project.id, () => api.listPeople(project.id), ctx.notify);
@@ -292,15 +293,20 @@ export function CommunicationsView({
     };
   }, [data]);
 
-  if (!data) return <Loading label="Reading who wrote to whom…" />;
+  if (!data)
+    return (
+      <Led lead={lead}>
+        <Loading label="Reading who wrote to whom…" />
+      </Led>
+    );
   if (data.messages.length === 0)
     return (
-      <div className="scroll pad-lg">
+      <Led lead={lead}>
         <Empty icon="chat" title="No emails or chats read yet">
           Emails (.eml, .msg, mailboxes), PDFs of printed email threads and WhatsApp chat exports appear here once the
           project has read them: open them, have the assistant read them, or run Check on the Automated checks tab.
         </Empty>
-      </div>
+      </Led>
     );
 
   const q = words.trim().toLowerCase();
@@ -373,203 +379,207 @@ export function CommunicationsView({
   };
 
   return (
-    <div className="scroll pad-lg stack mail-view">
-      <p className="muted small">
-        {count(data.messages.length, 'message', 'messages')} in {count(data.documents, 'document', 'documents')},
-        between {data.parties.length} people and addresses, in{' '}
-        {count(data.conversations.length, 'conversation', 'conversations')}
-        {repeated > 0 && `; ${repeated} found in more than one place, counted once`}. A message quoted or forwarded in
-        another is counted as that email gives it.
-      </p>
-      <div className="filter-bar">
-        <Segmented
-          label="Group by"
-          options={[
-            ['people', 'By people'],
-            ['conversations', 'By conversation'],
-          ]}
-          value={by}
-          onChange={setBy}
-        />
-        <div className="filter-search">
-          <Icon name="search" />
-          <input
-            type="search"
-            aria-label={by === 'people' ? 'Filter the people' : 'Filter the conversations'}
-            placeholder={by === 'people' ? 'Filter by name or address' : 'Filter by subject, name or address'}
-            value={words}
-            onChange={(e) => setWords(e.target.value)}
+    <div className="tab-frame mail-view">
+      <div className="tab-bar">
+        <div className="filter-bar">
+          {lead}
+          <Segmented
+            label="Group by"
+            options={[
+              ['people', 'By people'],
+              ['conversations', 'By conversation'],
+            ]}
+            value={by}
+            onChange={setBy}
           />
+          <div className="filter-search">
+            <Icon name="search" />
+            <input
+              type="search"
+              aria-label={by === 'people' ? 'Filter the people' : 'Filter the conversations'}
+              placeholder={by === 'people' ? 'Filter by name or address' : 'Filter by subject, name or address'}
+              value={words}
+              onChange={(e) => setWords(e.target.value)}
+            />
+          </div>
         </div>
+        <p className="muted small">
+          {count(data.messages.length, 'message', 'messages')} in {count(data.documents, 'document', 'documents')},
+          between {data.parties.length} people and addresses, in{' '}
+          {count(data.conversations.length, 'conversation', 'conversations')}
+          {repeated > 0 && `; ${repeated} found in more than one place, counted once`}. A message quoted or forwarded in
+          another is counted as that email gives it.
+        </p>
       </div>
-
-      {by === 'people' && (unmatched.length > 0 || matched) && (
-        <section className="card mail-unmatched" aria-label="Not in the who's who">
-          <button
-            ref={headRef}
-            className="mail-unmatched-head"
-            aria-expanded={listing}
-            onClick={() => setListing(!listing)}
-          >
-            <FoldMark open={listing} />
-            <span>
-              <strong>{unmatched.length}</strong>{' '}
-              {unmatched.length === 1 ? 'person or address is' : 'people and addresses are'} not in the who’s who
-            </span>
-            <span className="muted small">
-              {readOnly ? 'Listed by how many messages each is in' : 'Say who each one is, or add them'}
-            </span>
-          </button>
-          {matched && (
-            <div
-              key={`${matched.into}:${matched.as}`}
-              className="unlisted-row merged"
-              role="status"
-              tabIndex={-1}
-              ref={(el) => el?.focus({ preventScroll: true })}
+      <div className="scroll tab-scroll stack">
+        {by === 'people' && (unmatched.length > 0 || matched) && (
+          <section className="card mail-unmatched" aria-label="Not in the who's who">
+            <button
+              ref={headRef}
+              className="mail-unmatched-head"
+              aria-expanded={listing}
+              onClick={() => setListing(!listing)}
             >
-              <Icon name="check" size={14} />
+              <FoldMark open={listing} />
               <span>
-                <strong>{matched.as}</strong> is now another name for <strong>{matched.intoName}</strong>.
+                <strong>{unmatched.length}</strong>{' '}
+                {unmatched.length === 1 ? 'person or address is' : 'people and addresses are'} not in the who’s who
               </span>
-              <span className="grow" />
-              <button className="small" onClick={() => void undoMatch()}>
-                Undo
-              </button>
-            </div>
-          )}
-          {listing && (
-            <ol ref={listRef} className="mail-unmatched-list">
-              {unmatched.slice(0, UNMATCHED_SHOWN).map((p, at) => (
-                <UnmatchedRow
-                  key={p.key}
-                  p={p}
-                  messages={messagesOf.get(p.key) ?? 0}
-                  standing={standing}
-                  readOnly={readOnly}
-                  me={ctx.state.workspace.currentMemberId}
-                  onMatch={(into) => match(p, into)}
-                  onAdd={() => add(p, at)}
-                />
-              ))}
-              {unmatched.length > UNMATCHED_SHOWN && (
-                <li className="unlisted-row muted small">
-                  {unmatched.length - UNMATCHED_SHOWN} more, in fewer messages. Filter by a name or an address to find
-                  one.
-                </li>
-              )}
-            </ol>
-          )}
-        </section>
-      )}
-
-      {by === 'people' && (
-        <ul className="mail-list">
-          {links.map((l) => {
-            const id = `${l.from}>${l.to}`;
-            const expanded = open === id;
-            return (
-              <li key={id} className={`card mail-link${expanded ? ' open' : ''}`}>
-                <button
-                  className="mail-link-head"
-                  aria-expanded={expanded}
-                  onClick={() => setOpen(expanded ? null : id)}
-                >
-                  <FoldMark open={expanded} />
-                  <Party p={index.party(l.from)} />
-                  <span className="mail-arrow" aria-label="wrote to">
-                    →
-                  </span>
-                  <Party p={index.party(l.to)} />
-                  <span className="mail-count">
-                    <strong>{l.messages.length}</strong> {l.messages.length === 1 ? 'message' : 'messages'}
-                    <span className="muted small">
-                      {l.copied > 0 && (l.direct > 0 ? ` · ${l.copied} as Cc` : ' · as Cc')} · {span(l.first, l.last)}
-                    </span>
-                  </span>
-                  <Timeline
-                    dates={l.messages.map((k) => index.message(k).date).filter((d): d is string => !!d)}
-                    from={index.from}
-                    to={index.to}
+              <span className="muted small">
+                {readOnly ? 'Listed by how many messages each is in' : 'Say who each one is, or add them'}
+              </span>
+            </button>
+            {matched && (
+              <div
+                key={`${matched.into}:${matched.as}`}
+                className="unlisted-row merged"
+                role="status"
+                tabIndex={-1}
+                ref={(el) => el?.focus({ preventScroll: true })}
+              >
+                <Icon name="check" size={14} />
+                <span>
+                  <strong>{matched.as}</strong> is now another name for <strong>{matched.intoName}</strong>.
+                </span>
+                <span className="grow" />
+                <button className="small" onClick={() => void undoMatch()}>
+                  Undo
+                </button>
+              </div>
+            )}
+            {listing && (
+              <ol ref={listRef} className="mail-unmatched-list">
+                {unmatched.slice(0, UNMATCHED_SHOWN).map((p, at) => (
+                  <UnmatchedRow
+                    key={p.key}
+                    p={p}
+                    messages={messagesOf.get(p.key) ?? 0}
+                    standing={standing}
+                    readOnly={readOnly}
+                    me={ctx.state.workspace.currentMemberId}
+                    onMatch={(into) => match(p, into)}
+                    onAdd={() => add(p, at)}
                   />
-                </button>
-                {expanded && (
-                  <ol className="mail-messages">
-                    {l.messages.map((k) => (
-                      <MessageRow key={k} m={index.message(k)} party={index.party} openDocument={openDocument} />
-                    ))}
-                  </ol>
+                ))}
+                {unmatched.length > UNMATCHED_SHOWN && (
+                  <li className="unlisted-row muted small">
+                    {unmatched.length - UNMATCHED_SHOWN} more, in fewer messages. Filter by a name or an address to find
+                    one.
+                  </li>
                 )}
-              </li>
-            );
-          })}
-          {links.length === 0 && (
-            <li className="filter-none">
-              No one matches this filter.{' '}
-              <button className="link" onClick={() => setWords('')}>
-                Clear filter
-              </button>
-            </li>
-          )}
-        </ul>
-      )}
+              </ol>
+            )}
+          </section>
+        )}
 
-      {by === 'conversations' && (
-        <ul className="mail-list">
-          {conversations.map((c) => {
-            const expanded = open === c.id;
-            return (
-              <li key={c.id} className={`card mail-link${expanded ? ' open' : ''}`}>
-                <button
-                  className="mail-conv-head"
-                  aria-expanded={expanded}
-                  onClick={() => setOpen(expanded ? null : c.id)}
-                >
-                  <FoldMark open={expanded} />
-                  <span className="mail-conv-subject">{c.subject}</span>
-                  <span className="mail-faces" aria-hidden>
-                    {c.parties.slice(0, 6).map((k) => {
-                      const p = index.party(k);
-                      return (
-                        <span
-                          key={k}
-                          className="mail-avatar"
-                          style={{ '--av': hueOf(k) } as React.CSSProperties}
-                          title={p?.personName ?? p?.label}
-                        >
-                          {initials(p?.personName ?? p?.label)}
-                        </span>
-                      );
-                    })}
-                  </span>
-                  <span className="mail-count">
-                    <strong>{c.messages.length}</strong> {c.messages.length === 1 ? 'message' : 'messages'}
-                    <span className="muted small">
-                      {' '}
-                      · {c.parties.length} people · {span(c.first, c.last)}
+        {by === 'people' && (
+          <ul className="mail-list">
+            {links.map((l) => {
+              const id = `${l.from}>${l.to}`;
+              const expanded = open === id;
+              return (
+                <li key={id} className={`card mail-link${expanded ? ' open' : ''}`}>
+                  <button
+                    className="mail-link-head"
+                    aria-expanded={expanded}
+                    onClick={() => setOpen(expanded ? null : id)}
+                  >
+                    <FoldMark open={expanded} />
+                    <Party p={index.party(l.from)} />
+                    <span className="mail-arrow" aria-label="wrote to">
+                      →
                     </span>
-                  </span>
+                    <Party p={index.party(l.to)} />
+                    <span className="mail-count">
+                      <strong>{l.messages.length}</strong> {l.messages.length === 1 ? 'message' : 'messages'}
+                      <span className="muted small">
+                        {l.copied > 0 && (l.direct > 0 ? ` · ${l.copied} as Cc` : ' · as Cc')} · {span(l.first, l.last)}
+                      </span>
+                    </span>
+                    <Timeline
+                      dates={l.messages.map((k) => index.message(k).date).filter((d): d is string => !!d)}
+                      from={index.from}
+                      to={index.to}
+                    />
+                  </button>
+                  {expanded && (
+                    <ol className="mail-messages">
+                      {l.messages.map((k) => (
+                        <MessageRow key={k} m={index.message(k)} party={index.party} openDocument={openDocument} />
+                      ))}
+                    </ol>
+                  )}
+                </li>
+              );
+            })}
+            {links.length === 0 && (
+              <li className="filter-none">
+                No one matches this filter.{' '}
+                <button className="link" onClick={() => setWords('')}>
+                  Clear filter
                 </button>
-                {expanded && (
-                  <ol className="mail-messages">
-                    {c.messages.map((k) => (
-                      <MessageRow key={k} m={index.message(k)} party={index.party} openDocument={openDocument} />
-                    ))}
-                  </ol>
-                )}
               </li>
-            );
-          })}
-          {conversations.length === 0 && (
-            <li className="filter-none">
-              No conversation matches this filter.{' '}
-              <button className="link" onClick={() => setWords('')}>
-                Clear filter
-              </button>
-            </li>
-          )}
-        </ul>
-      )}
+            )}
+          </ul>
+        )}
+
+        {by === 'conversations' && (
+          <ul className="mail-list">
+            {conversations.map((c) => {
+              const expanded = open === c.id;
+              return (
+                <li key={c.id} className={`card mail-link${expanded ? ' open' : ''}`}>
+                  <button
+                    className="mail-conv-head"
+                    aria-expanded={expanded}
+                    onClick={() => setOpen(expanded ? null : c.id)}
+                  >
+                    <FoldMark open={expanded} />
+                    <span className="mail-conv-subject">{c.subject}</span>
+                    <span className="mail-faces" aria-hidden>
+                      {c.parties.slice(0, 6).map((k) => {
+                        const p = index.party(k);
+                        return (
+                          <span
+                            key={k}
+                            className="mail-avatar"
+                            style={{ '--av': hueOf(k) } as React.CSSProperties}
+                            title={p?.personName ?? p?.label}
+                          >
+                            {initials(p?.personName ?? p?.label)}
+                          </span>
+                        );
+                      })}
+                    </span>
+                    <span className="mail-count">
+                      <strong>{c.messages.length}</strong> {c.messages.length === 1 ? 'message' : 'messages'}
+                      <span className="muted small">
+                        {' '}
+                        · {c.parties.length} people · {span(c.first, c.last)}
+                      </span>
+                    </span>
+                  </button>
+                  {expanded && (
+                    <ol className="mail-messages">
+                      {c.messages.map((k) => (
+                        <MessageRow key={k} m={index.message(k)} party={index.party} openDocument={openDocument} />
+                      ))}
+                    </ol>
+                  )}
+                </li>
+              );
+            })}
+            {conversations.length === 0 && (
+              <li className="filter-none">
+                No conversation matches this filter.{' '}
+                <button className="link" onClick={() => setWords('')}>
+                  Clear filter
+                </button>
+              </li>
+            )}
+          </ul>
+        )}
+      </div>
     </div>
   );
 }

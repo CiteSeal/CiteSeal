@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { type Citation, type EvidenceRecord, type Finding, type Project } from '../../shared/types';
 import { openLink, openLinks } from '../../shared/brand';
+import { termPattern } from '../../shared/searchTerms';
 import { clock } from '../../shared/time';
 import { api } from './api';
 import { UnreadPassages } from './UnreadPassages';
@@ -84,7 +85,34 @@ export function FindingsTab({
     };
   }
   const arrived = seen.current.arrived;
-  if (!findings) return <Loading label="Loading findings…" />;
+  // The words typed narrow the list: every word must be in the finding's title, summary, the passages it quotes or
+  // the names of their documents.
+  const [words, setWords] = useState('');
+  const typed = useDeferredValue(words);
+  const tests = useMemo(
+    () =>
+      typed
+        .split(/\s+/)
+        .filter((t) => t.replace(/\*/g, ''))
+        .map((t) => new RegExp(termPattern(t), 'iu')),
+    [typed],
+  );
+  const shown = useMemo(
+    () =>
+      !findings || tests.length === 0
+        ? findings
+        : findings.filter((f) => {
+            const text = [
+              f.title,
+              f.summary,
+              f.about?.fileName ?? '',
+              ...f.citations.flatMap((c) => [c.quote, c.fileName]),
+            ].join('\n');
+            return tests.every((re) => re.test(text));
+          }),
+    [findings, tests],
+  );
+  if (!findings || !shown) return <Loading label="Loading findings…" />;
   const addButton = !readOnly && (
     <button onClick={() => setAdding(true)}>
       <Icon name="plus" size={14} /> Add a finding or note
@@ -109,177 +137,215 @@ export function FindingsTab({
     }
   };
   return (
-    <div className="scroll pad-lg stack">
-      {openSession && (
-        <UnreadPassages
-          ctx={ctx}
-          project={project}
-          readOnly={readOnly}
-          openDocument={openDocument}
-          openSession={openSession}
-          changed={changed}
-        />
-      )}
-      {checking && (
-        <SecondCheckDialog ctx={ctx} finding={checking} onClose={() => setChecking(null)} onDone={() => reload()} />
-      )}
-      {deleting && (
-        <Modal title="Delete this finding?" onClose={() => setDeleting(null)}>
-          <div className="confirm-text">
-            <p>
-              “{deleting.title}” goes from the project: from Findings, from the documents it quotes and from the
-              reports.
-            </p>
-            <p className="muted small">
-              The audit log keeps it whole, with who deleted it. This cannot be undone. To set it aside instead, leave
-              it rejected.
-            </p>
+    <div className="tab-frame">
+      {!adding && (
+        <div className="tab-bar">
+          <div className="filter-bar findings-bar">
+            <div className="filter-search">
+              <Icon name="search" />
+              <input
+                type="search"
+                aria-label="Filter the findings by their words"
+                placeholder="Filter by words in a finding or its quotes"
+                value={words}
+                onChange={(e) => setWords(e.target.value)}
+              />
+            </div>
+            <span className="grow" />
+            {addButton}
           </div>
-          <div className="row end">
-            <button autoFocus onClick={() => setDeleting(null)}>
-              Cancel
-            </button>
-            <button
-              className="danger"
-              onClick={() => {
-                const id = deleting.id;
-                setDeleting(null);
-                void ctx
-                  .act(() => api.deleteFinding(id))
-                  .then((ok) => {
-                    if (ok) reload();
-                  });
-              }}
-            >
-              Delete finding
-            </button>
-          </div>
-        </Modal>
-      )}
-      {adding ? (
-        <FindingForm
-          ctx={ctx}
-          project={project}
-          onClose={() => setAdding(false)}
-          onSaved={() => {
-            setAdding(false);
-            reload();
-          }}
-        />
-      ) : (
-        <div className="row findings-head">
-          <FindingsLedger findings={findings} justSealed={sealed !== null} />
-          {addButton}
+          {tests.length > 0 ? (
+            <p className="filter-tally muted small findings-tally" aria-live="polite">
+              {shown.length} of {count(findings.length, 'finding', 'findings')} ·{' '}
+              <button className="link" onClick={() => setWords('')}>
+                Clear filter
+              </button>
+            </p>
+          ) : (
+            <FindingsLedger findings={findings} justSealed={sealed !== null} />
+          )}
         </div>
       )}
-      {findings.map((f) => (
-        <article
-          key={f.id}
-          id={`finding-${f.id}`}
-          className={`card finding is-${f.status}${focus?.findingId === f.id ? ' found' : ''}${sealed === f.id ? ' just-sealed' : ''}${arrived.has(f.id) ? ' arrived' : ''}`}
-        >
-          <div className="row between">
-            <h2 className="h3">{f.title}</h2>
-            <div className="row">
-              {f.author && f.citations.length === 0 && (
-                <span
-                  className="badge kind-note"
-                  title="Written by a person. No document passage is attached."
-                  data-note="Written by a person. No document passage is attached."
-                  tabIndex={0}
+      <div className="scroll tab-scroll stack">
+        {openSession && (
+          <UnreadPassages
+            ctx={ctx}
+            project={project}
+            readOnly={readOnly}
+            openDocument={openDocument}
+            openSession={openSession}
+            changed={changed}
+          />
+        )}
+        {checking && (
+          <SecondCheckDialog ctx={ctx} finding={checking} onClose={() => setChecking(null)} onDone={() => reload()} />
+        )}
+        {deleting && (
+          <Modal title="Delete this finding?" onClose={() => setDeleting(null)}>
+            <div className="confirm-text">
+              <p>
+                “{deleting.title}” goes from the project: from Findings, from the documents it quotes and from the
+                reports.
+              </p>
+              <p className="muted small">
+                The audit log keeps it whole, with who deleted it. This cannot be undone. To set it aside instead, leave
+                it rejected.
+              </p>
+            </div>
+            <div className="row end">
+              <button autoFocus onClick={() => setDeleting(null)}>
+                Cancel
+              </button>
+              <button
+                className="danger"
+                onClick={() => {
+                  const id = deleting.id;
+                  setDeleting(null);
+                  void ctx
+                    .act(() => api.deleteFinding(id))
+                    .then((ok) => {
+                      if (ok) reload();
+                    });
+                }}
+              >
+                Delete finding
+              </button>
+            </div>
+          </Modal>
+        )}
+        {adding ? (
+          <FindingForm
+            ctx={ctx}
+            project={project}
+            onClose={() => setAdding(false)}
+            onSaved={() => {
+              setAdding(false);
+              reload();
+            }}
+          />
+        ) : (
+          shown.length === 0 && (
+            <div className="filter-none">
+              No finding has all of those words.{' '}
+              <button className="link" onClick={() => setWords('')}>
+                Clear filter
+              </button>
+            </div>
+          )
+        )}
+        {shown.map((f) => (
+          <article
+            key={f.id}
+            id={`finding-${f.id}`}
+            className={`card finding is-${f.status}${focus?.findingId === f.id ? ' found' : ''}${sealed === f.id ? ' just-sealed' : ''}${arrived.has(f.id) ? ' arrived' : ''}`}
+          >
+            <div className="row between">
+              <h2 className="h3">{f.title}</h2>
+              <div className="row">
+                {f.author && f.citations.length === 0 && (
+                  <span
+                    className="badge kind-note"
+                    title="Written by a person. No document passage is attached."
+                    data-note="Written by a person. No document passage is attached."
+                    tabIndex={0}
+                  >
+                    note
+                  </span>
+                )}
+                <span className={`badge sev-${f.severity}`}>{f.severity}</span>
+                <StatusBadge status={f.status} pressed={sealed === f.id} />
+              </div>
+            </div>
+            {changing === f.id ? (
+              <EditFinding
+                ctx={ctx}
+                project={project}
+                finding={f}
+                onClose={() => setChanging(null)}
+                onSaved={() => {
+                  setChanging(null);
+                  reload();
+                }}
+              />
+            ) : (
+              <p className="pre-wrap">
+                <Mentions text={f.summary} onOpen={openDocument} />
+              </p>
+            )}
+            {f.about && (
+              <div className="cite-meta">
+                About{' '}
+                <button
+                  className="doc-link"
+                  title="Open the document"
+                  onClick={() => openDocument(f.about!.evidenceId)}
                 >
-                  note
-                </span>
-              )}
-              <span className={`badge sev-${f.severity}`}>{f.severity}</span>
-              <StatusBadge status={f.status} pressed={sealed === f.id} />
+                  {f.about.fileName}
+                </button>{' '}
+                as a whole
+              </div>
+            )}
+            {f.citations.map((c, i) => (
+              <CitationQuote key={i} c={c} openDocument={openDocument} />
+            ))}
+            {f.secondCheck && <SecondCheckResult check={f.secondCheck} finding={f} name={name} />}
+            <div className="row between">
+              <span className="muted small">
+                {f.author ? `Written by ${name(f.author)}` : `Proposed by ${f.proposedBy}`} · {fmtDate(f.createdAt)}
+                {f.reviewedBy && !(f.reviewedBy === f.author && f.status === 'confirmed') && (
+                  <>
+                    {' '}
+                    · {f.status} by {name(f.reviewedBy)} {fmtDate(f.reviewedAt)}
+                  </>
+                )}
+              </span>
+              <div className="row">
+                {links && <CopyLink href={openLink(project.id, { kind: 'finding', id: f.id })} />}
+                {!readOnly && (
+                  <div className="row">
+                    {f.citations.length > 0 && (
+                      <button
+                        className="ghost small"
+                        title="Ask an AI model whether the quotations support this finding, and for the reading against it"
+                        onClick={() => setChecking(f)}
+                      >
+                        {f.secondCheck ? 'Check again' : 'Second check'}
+                      </button>
+                    )}
+                    {f.status !== 'proposed' && (
+                      <button className="small" onClick={() => void setStatus(f.id, 'proposed')}>
+                        Reopen
+                      </button>
+                    )}
+                    {f.status !== 'rejected' && (
+                      <button className="small" onClick={() => void setStatus(f.id, 'rejected')}>
+                        Reject
+                      </button>
+                    )}
+                    {f.status !== 'confirmed' && (
+                      <button
+                        className={`small${f.status === 'proposed' ? ' primary' : ''}`}
+                        onClick={() => void setStatus(f.id, 'confirmed')}
+                      >
+                        Confirm
+                      </button>
+                    )}
+                    {f.status !== 'proposed' && changing !== f.id && (
+                      <Overflow
+                        label={`More for “${f.title}”`}
+                        items={[
+                          { label: 'Edit', icon: 'pencil', onSelect: () => setChanging(f.id) },
+                          { label: 'Delete…', icon: 'trash', danger: true, onSelect: () => setDeleting(f) },
+                        ]}
+                      />
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
-          {changing === f.id ? (
-            <EditFinding
-              ctx={ctx}
-              project={project}
-              finding={f}
-              onClose={() => setChanging(null)}
-              onSaved={() => {
-                setChanging(null);
-                reload();
-              }}
-            />
-          ) : (
-            <p className="pre-wrap">
-              <Mentions text={f.summary} onOpen={openDocument} />
-            </p>
-          )}
-          {f.about && (
-            <div className="cite-meta">
-              About{' '}
-              <button className="doc-link" title="Open the document" onClick={() => openDocument(f.about!.evidenceId)}>
-                {f.about.fileName}
-              </button>{' '}
-              as a whole
-            </div>
-          )}
-          {f.citations.map((c, i) => (
-            <CitationQuote key={i} c={c} openDocument={openDocument} />
-          ))}
-          {f.secondCheck && <SecondCheckResult check={f.secondCheck} finding={f} name={name} />}
-          <div className="row between">
-            <span className="muted small">
-              {f.author ? `Written by ${name(f.author)}` : `Proposed by ${f.proposedBy}`} · {fmtDate(f.createdAt)}
-              {f.reviewedBy && !(f.reviewedBy === f.author && f.status === 'confirmed') && (
-                <>
-                  {' '}
-                  · {f.status} by {name(f.reviewedBy)} {fmtDate(f.reviewedAt)}
-                </>
-              )}
-            </span>
-            <div className="row">
-              {links && <CopyLink href={openLink(project.id, { kind: 'finding', id: f.id })} />}
-              {!readOnly && (
-                <div className="row">
-                  {f.citations.length > 0 && (
-                    <button
-                      className="ghost small"
-                      title="Ask an AI model whether the quotations support this finding, and for the reading against it"
-                      onClick={() => setChecking(f)}
-                    >
-                      {f.secondCheck ? 'Check again' : 'Second check'}
-                    </button>
-                  )}
-                  {f.status !== 'proposed' && (
-                    <button className="small" onClick={() => void setStatus(f.id, 'proposed')}>
-                      Reopen
-                    </button>
-                  )}
-                  {f.status !== 'rejected' && (
-                    <button className="small" onClick={() => void setStatus(f.id, 'rejected')}>
-                      Reject
-                    </button>
-                  )}
-                  {f.status !== 'confirmed' && (
-                    <button
-                      className={`small${f.status === 'proposed' ? ' primary' : ''}`}
-                      onClick={() => void setStatus(f.id, 'confirmed')}
-                    >
-                      Confirm
-                    </button>
-                  )}
-                  {f.status !== 'proposed' && changing !== f.id && (
-                    <Overflow
-                      label={`More for “${f.title}”`}
-                      items={[
-                        { label: 'Edit', icon: 'pencil', onSelect: () => setChanging(f.id) },
-                        { label: 'Delete…', icon: 'trash', danger: true, onSelect: () => setDeleting(f) },
-                      ]}
-                    />
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-        </article>
-      ))}
+          </article>
+        ))}
+      </div>
     </div>
   );
 }

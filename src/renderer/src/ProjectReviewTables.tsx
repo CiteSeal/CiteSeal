@@ -406,7 +406,7 @@ export function ReviewTablesTab({
     <div className={`rt${open ? ' with-panel' : ''}`}>
       {form}
       {exporting && <ExportTable ctx={ctx} table={table} onClose={() => setExporting(false)} />}
-      <div ref={scroller} className="scroll pad-lg stack rt-main">
+      <div className="pad-lg stack rt-main">
         <div className="rt-head">
           <div className="rt-title">
             {tables.length > 1 ? (
@@ -641,7 +641,7 @@ export function ReviewTablesTab({
             </button>
           </div>
         ) : (
-          <div className="table-scroll rt-scroll">
+          <div ref={scroller} className="table-scroll rt-scroll">
             <table className="rt-grid">
               <thead>
                 <tr>

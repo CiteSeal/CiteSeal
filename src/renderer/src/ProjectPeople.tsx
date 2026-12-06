@@ -1,5 +1,5 @@
 import { openLink, openLinks } from '../../shared/brand';
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { factDateLabel, factWhen, splitList } from '../../shared/chronology';
 import { type Appearance, appearances, nameKey, unlistedNames } from '../../shared/people';
 import type { EvidenceRecord, Fact, Person, PersonInput, Project } from '../../shared/types';
@@ -30,7 +30,10 @@ export function PeopleTab({
   ask,
   changed = 0,
   working,
+  lead,
 }: {
+  /** Drawn first in the row of filters: the People tab's choice of view. */
+  lead?: ReactNode;
   ctx: Ctx;
   project: Project;
   readOnly: boolean;
@@ -78,6 +81,11 @@ export function PeopleTab({
   const unlisted = useMemo(() => (people && facts ? unlistedNames(people, facts) : []), [people, facts]);
   // Typing stays quick in a long list: the entries catch up with the filter a moment later.
   const needle = useDeferredValue(words.trim().toLowerCase());
+  // The words typed narrow the names not listed yet too.
+  const unlistedShown = useMemo(
+    () => (needle ? unlisted.filter((u) => u.name.toLowerCase().includes(needle)) : unlisted),
+    [unlisted, needle],
+  );
   // Each entry's words in one string, worked out once per load.
   const haystack = useMemo(
     () =>
@@ -129,7 +137,12 @@ export function PeopleTab({
       ?.scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' });
   }, [target, people]);
 
-  if (!people || !facts) return <Loading label="Loading who's who…" />;
+  if (!people || !facts)
+    return (
+      <Led lead={lead}>
+        <Loading label="Loading who's who…" />
+      </Led>
+    );
   const refresh = () => {
     reload();
     reloadFacts();
@@ -213,42 +226,49 @@ export function PeopleTab({
 
   if (people.length === 0 && unlisted.length === 0) {
     return adding ? (
-      <div className="scroll pad-lg stack">{form}</div>
+      <Led lead={lead}>
+        <div className="stack">{form}</div>
+      </Led>
     ) : (
-      <Empty
-        icon="user"
-        title="No one listed yet"
-        action={
-          <div className="row">
-            {working ? (
-              <button className="primary" onClick={working.open}>
-                Go to the session
-              </button>
-            ) : (
-              ask && (
-                <button
-                  className="primary"
-                  onClick={() =>
-                    ask(
-                      "Build a who's who of these documents: add each person and organization they name, with what the documents say they are and the other names they use for them.",
-                    )
-                  }
-                >
-                  Ask the assistant to build one
+      <Led lead={lead}>
+        <Empty
+          icon="user"
+          title="No one listed yet"
+          action={
+            <div className="row">
+              {working ? (
+                <button className="primary" onClick={working.open}>
+                  Go to the session
                 </button>
-              )
-            )}
-            {addButton}
-          </div>
-        }
-      >
-        {working && (
-          <>The assistant is working in the session “{working.title}”. Anyone it adds appears here as it saves them. </>
-        )}
-        Who's who lists the people and organizations in the documents: what the documents say each one is, the other
-        names they go by, and the facts in the chronology that name them. The assistant proposes entries for you to
-        confirm, and you can add your own.
-      </Empty>
+              ) : (
+                ask && (
+                  <button
+                    className="primary"
+                    onClick={() =>
+                      ask(
+                        "Build a who's who of these documents: add each person and organization they name, with what the documents say they are and the other names they use for them.",
+                      )
+                    }
+                  >
+                    Ask the assistant to build one
+                  </button>
+                )
+              )}
+              {addButton}
+            </div>
+          }
+        >
+          {working && (
+            <>
+              The assistant is working in the session “{working.title}”. Anyone it adds appears here as it saves
+              them.{' '}
+            </>
+          )}
+          Who's who lists the people and organizations in the documents: what the documents say each one is, the other
+          names they go by, and the facts in the chronology that name them. The assistant proposes entries for you to
+          confirm, and you can add your own.
+        </Empty>
+      </Led>
     );
   }
 
@@ -275,148 +295,181 @@ export function PeopleTab({
   const orgs = shown.length - persons;
 
   return (
-    <div ref={scroller} className="scroll pad-lg stack people">
-      <div className="filter-bar">
-        <div className="filter-search">
-          <Icon name="search" />
-          <input
-            type="search"
-            aria-label="Filter who's who"
-            placeholder="Filter by name, role or other names"
-            value={words}
-            onChange={(e) => setWords(e.target.value)}
-          />
-        </div>
-        <button
-          className={`filter-toggle${advanced ? ' open' : ''}${narrowed ? ' set' : ''}`}
-          aria-expanded={advanced}
-          aria-controls="people-filters"
-          onClick={() => setAdvanced((a) => !a)}
-        >
-          <Icon name="sliders" /> Filters{narrowed > 0 && <span className="filter-count">{narrowed}</span>}
-        </button>
-        <span className="grow" />
-        <div className="row-actions">{!adding && addButton}</div>
-      </div>
-      {advanced && (
-        <div className="filter-panel two" id="people-filters" role="group" aria-label="More filters">
-          <fieldset>
-            <legend>Kind</legend>
-            <Picker className="fit" aria-label="Kind" value={kind} onChange={(v) => setKind(v as typeof kind)}>
-              <option value="">People and organizations</option>
-              <option value="person">Only people</option>
-              <option value="organization">Only organizations</option>
-            </Picker>
-          </fieldset>
-          <fieldset>
-            <legend>Status</legend>
-            <Picker className="fit" aria-label="Status" value={status} onChange={(v) => setStatus(v as typeof status)}>
-              <option value="open">Proposed and confirmed</option>
-              <option value="proposed">Only proposed ({proposed})</option>
-              <option value="confirmed">Only confirmed</option>
-              <option value="rejected">Only rejected ({rejected})</option>
-              <option value="all">Everyone</option>
-            </Picker>
-          </fieldset>
-        </div>
-      )}
-      {form}
-      <p className={shown.length === 0 ? 'filter-none' : 'chron-span'} aria-live="polite">
-        {shown.length === 0
-          ? 'No one matches these filters. '
-          : `${filtered ? `${shown.length} of ${people.length}: ` : ''}${count(persons, 'person', 'people')} and ${count(orgs, 'organization', 'organizations')}${waiting > 0 && status === 'open' ? `, ${waiting} of them proposed` : ''}. `}
-        {filtered ? (
-          <button className="link" onClick={clearFilters}>
-            Clear filters
+    <div className="tab-frame people">
+      <div className="tab-bar">
+        <div className="filter-bar">
+          {lead}
+          <div className="filter-search">
+            <Icon name="search" />
+            <input
+              type="search"
+              aria-label="Filter who's who"
+              placeholder="Filter by name, role or other names"
+              value={words}
+              onChange={(e) => setWords(e.target.value)}
+            />
+          </div>
+          <button
+            className={`filter-toggle${advanced ? ' open' : ''}${narrowed ? ' set' : ''}`}
+            aria-expanded={advanced}
+            aria-controls="people-filters"
+            onClick={() => setAdvanced((a) => !a)}
+          >
+            <Icon name="sliders" /> Filters{narrowed > 0 && <span className="filter-count">{narrowed}</span>}
           </button>
-        ) : (
-          unlisted.length > 0 && (
-            <button
-              className="link"
-              onClick={() => {
-                setLimit(Infinity);
-                setToUnlisted((n) => n + 1);
-              }}
-            >
-              {count(unlisted.length, 'name', 'names')} in the chronology {unlisted.length === 1 ? 'is' : 'are'} not
-              listed yet
-            </button>
-          )
-        )}
-      </p>
-      {groups.map((g) => (
-        <section key={g.kind} className="chron-section" aria-label={g.kind === 'person' ? 'People' : 'Organizations'}>
-          <h2 className="chron-year">
-            {g.kind === 'person' ? 'People' : 'Organizations'} <span className="chron-year-count">{g.total}</span>
-          </h2>
-          <ol className="chron-list card">
-            {g.rows.map((p) =>
-              editing === p.id ? (
-                <li key={p.id} id={`person-${p.id}`} className="person-row editing">
-                  <EditPerson
-                    ctx={ctx}
-                    person={p}
-                    own={p.author === ctx.state.workspace.currentMemberId}
-                    onClose={() => setEditing(null)}
-                    onSaved={() => {
-                      setEditing(null);
-                      setLanded(p.id);
-                      refresh();
-                    }}
-                  />
-                </li>
-              ) : (
-                <PersonRow
-                  key={p.id}
-                  link={links ? openLink(project.id, { kind: 'person', id: p.id }) : undefined}
-                  p={p}
-                  seen={seen.get(p.id)}
-                  joined={landed === p.id ? joined : undefined}
-                  className={`${focus?.personId === p.id ? ' found' : ''}${sealed === p.id ? ' just-sealed' : ''}${landed === p.id ? ' landed' : ''}`}
-                  pressed={sealed === p.id}
-                  readOnly={readOnly}
-                  name={name}
-                  onEdit={() => setEditing(p.id)}
-                  onStatus={(to) => void decide(p.id, to)}
-                  openDocument={openDocument}
-                  goChronology={goChronology}
-                />
-              ),
-            )}
-          </ol>
-        </section>
-      ))}
-      {hasMore && (
-        <div ref={more} className="muted small chron-more">
-          {count(shown.length - drawn, 'more entry', 'more entries')} below
+          <span className="grow" />
+          <div className="row-actions">{!adding && addButton}</div>
         </div>
-      )}
-      {!hasMore && (unlisted.length > 0 || merged) && (
-        <section ref={unlistedRef} className="chron-section" aria-label="Named in the chronology, not listed yet">
-          <h2 className="chron-year">
-            Named in the chronology, not listed yet <span className="chron-year-count">{unlisted.length}</span>
-          </h2>
-          <ol className="chron-list card">
-            {unlisted.flatMap((u, i) => [
-              ...(merged && !isUnlisted(unlisted, merged.alias) && i === Math.min(merged.at, unlisted.length - 1)
-                ? [receipt(merged)]
-                : []),
-              <UnlistedRow
-                key={nameKey(u.name)}
-                name={u.name}
-                facts={u.facts}
-                standing={standing}
-                readOnly={readOnly}
-                me={ctx.state.workspace.currentMemberId}
-                onFacts={() => goChronology({ person: u.name })}
-                onAdd={() => setAdding({ name: u.name })}
-                onMerge={(into) => merge(into, u.name, i)}
-              />,
-            ])}
-            {merged && !isUnlisted(unlisted, merged.alias) && merged.at >= unlisted.length && receipt(merged)}
-          </ol>
-        </section>
-      )}
+        {advanced && (
+          <div className="filter-panel two" id="people-filters" role="group" aria-label="More filters">
+            <fieldset>
+              <legend>Kind</legend>
+              <Picker className="fit" aria-label="Kind" value={kind} onChange={(v) => setKind(v as typeof kind)}>
+                <option value="">People and organizations</option>
+                <option value="person">Only people</option>
+                <option value="organization">Only organizations</option>
+              </Picker>
+            </fieldset>
+            <fieldset>
+              <legend>Status</legend>
+              <Picker
+                className="fit"
+                aria-label="Status"
+                value={status}
+                onChange={(v) => setStatus(v as typeof status)}
+              >
+                <option value="open">Proposed and confirmed</option>
+                <option value="proposed">Only proposed ({proposed})</option>
+                <option value="confirmed">Only confirmed</option>
+                <option value="rejected">Only rejected ({rejected})</option>
+                <option value="all">Everyone</option>
+              </Picker>
+            </fieldset>
+          </div>
+        )}
+        <p className={shown.length === 0 ? 'filter-none' : 'chron-span'} aria-live="polite">
+          {shown.length === 0
+            ? !filtered
+              ? 'No one is listed yet. '
+              : unlistedShown.length > 0
+                ? `No one listed matches these filters; ${count(unlistedShown.length, 'name', 'names')} not listed yet ${unlistedShown.length === 1 ? 'does' : 'do'}. `
+                : 'No one matches these filters. '
+            : `${filtered ? `${shown.length} of ${people.length}: ` : ''}${count(persons, 'person', 'people')} and ${count(orgs, 'organization', 'organizations')}${waiting > 0 && status === 'open' ? `, ${waiting} of them proposed` : ''}. `}
+          {filtered ? (
+            <button className="link" onClick={clearFilters}>
+              Clear filters
+            </button>
+          ) : (
+            unlisted.length > 0 && (
+              <button
+                className="link"
+                onClick={() => {
+                  setLimit(Infinity);
+                  setToUnlisted((n) => n + 1);
+                }}
+              >
+                {count(unlisted.length, 'name', 'names')} in the chronology {unlisted.length === 1 ? 'is' : 'are'} not
+                listed yet
+              </button>
+            )
+          )}
+        </p>
+      </div>
+      <div ref={scroller} className="scroll tab-scroll stack">
+        {form}
+        {groups.map((g) => (
+          <section key={g.kind} className="chron-section" aria-label={g.kind === 'person' ? 'People' : 'Organizations'}>
+            <h2 className="chron-year">
+              {g.kind === 'person' ? 'People' : 'Organizations'} <span className="chron-year-count">{g.total}</span>
+            </h2>
+            <ol className="chron-list card">
+              {g.rows.map((p) =>
+                editing === p.id ? (
+                  <li key={p.id} id={`person-${p.id}`} className="person-row editing">
+                    <EditPerson
+                      ctx={ctx}
+                      person={p}
+                      own={p.author === ctx.state.workspace.currentMemberId}
+                      onClose={() => setEditing(null)}
+                      onSaved={() => {
+                        setEditing(null);
+                        setLanded(p.id);
+                        refresh();
+                      }}
+                    />
+                  </li>
+                ) : (
+                  <PersonRow
+                    key={p.id}
+                    link={links ? openLink(project.id, { kind: 'person', id: p.id }) : undefined}
+                    p={p}
+                    seen={seen.get(p.id)}
+                    joined={landed === p.id ? joined : undefined}
+                    className={`${focus?.personId === p.id ? ' found' : ''}${sealed === p.id ? ' just-sealed' : ''}${landed === p.id ? ' landed' : ''}`}
+                    pressed={sealed === p.id}
+                    readOnly={readOnly}
+                    name={name}
+                    onEdit={() => setEditing(p.id)}
+                    onStatus={(to) => void decide(p.id, to)}
+                    openDocument={openDocument}
+                    goChronology={goChronology}
+                  />
+                ),
+              )}
+            </ol>
+          </section>
+        ))}
+        {hasMore && (
+          <div ref={more} className="muted small chron-more">
+            {count(shown.length - drawn, 'more entry', 'more entries')} below
+          </div>
+        )}
+        {!hasMore && (unlistedShown.length > 0 || merged) && (
+          <section ref={unlistedRef} className="chron-section" aria-label="Named in the chronology, not listed yet">
+            <h2 className="chron-year">
+              Named in the chronology, not listed yet{' '}
+              <span className="chron-year-count">
+                {needle ? `${unlistedShown.length} of ${unlisted.length}` : unlisted.length}
+              </span>
+            </h2>
+            <ol className="chron-list card">
+              {unlistedShown.flatMap((u, i) => [
+                ...(merged && !isUnlisted(unlisted, merged.alias) && i === Math.min(merged.at, unlistedShown.length - 1)
+                  ? [receipt(merged)]
+                  : []),
+                <UnlistedRow
+                  key={nameKey(u.name)}
+                  name={u.name}
+                  facts={u.facts}
+                  standing={standing}
+                  readOnly={readOnly}
+                  me={ctx.state.workspace.currentMemberId}
+                  onFacts={() => goChronology({ person: u.name })}
+                  onAdd={() => setAdding({ name: u.name })}
+                  onMerge={(into) => merge(into, u.name, i)}
+                />,
+              ])}
+              {merged && !isUnlisted(unlisted, merged.alias) && merged.at >= unlistedShown.length && receipt(merged)}
+            </ol>
+          </section>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A People view before its list is ready (loading, empty, or the first entry being written): the choice of view
+ * still heads it, where the list's own filters will be.
+ */
+export function Led({ lead, children }: { lead?: ReactNode; children: ReactNode }) {
+  if (!lead) return <>{children}</>;
+  return (
+    <div className="tab-frame">
+      <div className="tab-bar">
+        <div className="filter-bar">{lead}</div>
+      </div>
+      <div className="scroll tab-scroll">{children}</div>
     </div>
   );
 }

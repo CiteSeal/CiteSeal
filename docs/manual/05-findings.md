@@ -1,7 +1,10 @@
 # 5. Findings
 
 A finding is a conclusion drawn from the documents, with the passages that show it. The assistant proposes findings
-and you confirm or reject each one; you can also write your own. The **Findings** tab lists them all.
+and you confirm or reject each one; you can also write your own. The **Findings** tab lists them all. Type in **Filter
+by words in a finding or its quotes**, at the top, to show only the findings that have every word you type in their
+title, summary, quotes or the names of the documents they quote; the line under it says how many of them that is.
+The box and that line stay at the top while the list scrolls.
 
 On a finding you can:
 

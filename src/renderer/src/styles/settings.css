@@ -316,8 +316,32 @@
 .rt.with-panel {
   grid-template-columns: minmax(0, 1fr) minmax(320px, 400px);
 }
+/* The table scrolls in a box of its own, both ways: the title, filters and count above it stay where they are, the
+   questions' header stays at the top of the box and the document column at its left. A box only as tall as its rows
+   when they are few; in a window too short for the box, the whole tab scrolls instead. */
 .rt-main {
   min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+.rt-main > * {
+  flex: none;
+}
+.rt-main > .rt-scroll {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: auto;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  overscroll-behavior: contain;
+}
+/* A table of more than a few rows keeps room for some of them however much is above it. */
+.rt-main > .rt-scroll:has(tbody > tr:nth-child(4)) {
+  min-height: min(260px, 50vh);
+}
+.rt-scroll .rt-grid {
+  border: none;
+  border-radius: 0;
 }
 .rt-name {
   margin: 0;

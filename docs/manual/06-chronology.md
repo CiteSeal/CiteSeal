@@ -9,7 +9,8 @@ The assistant builds the chronology from the documents and you confirm or reject
 [add and change facts yourself](#adding-and-changing-a-fact-yourself), filter the list by person, issue, date or
 status, and [export it](#exporting-the-chronology) as a PDF, a Word document or a CSV.
 
-The facts sit in one panel; each year's heading stays at the top while you scroll through that year.
+The facts sit in one panel; each year's heading stays at the top while you scroll through that year. The filters,
+the buttons beside them and the count under them stay above the list as it scrolls.
 A day is said once: the first fact of a day gives its date ("November 5, 2005", or "November 5, 2005 at 08:00"
 when it has a time), and the facts after it on the same day give only their time ("10:29"), or nothing when they have
 none. Point at a time to see its date. A fact over a period, or one the documents only date roughly ("About November 5,

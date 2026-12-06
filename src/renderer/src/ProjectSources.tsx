@@ -49,164 +49,168 @@ export function SourcesTab({
     records?.find((r) => r.id === evidenceId)?.name ?? 'a document no longer on record';
   const conn = (id: string) => ctx.state.connections.find((c) => c.id === id);
   return (
-    <div className="scroll pad-lg stack">
+    <div className="tab-frame">
       {!readOnly && project.sources.length > 0 && (
-        <div className="row end">
-          <button className="primary" onClick={() => setAdding(true)}>
-            Add a folder
-          </button>
+        <div className="tab-bar">
+          <div className="row end">
+            <button className="primary" onClick={() => setAdding(true)}>
+              Add a folder
+            </button>
+          </div>
         </div>
       )}
-      {project.sources.length === 0 && (
-        <Empty icon="folder" title="Where are the documents?">
-          {readOnly
-            ? 'No folder has been added to this project yet.'
-            : 'Choose a folder on this computer or in cloud storage for this project to review.'}
-        </Empty>
-      )}
-      {project.sources.length === 0 && !readOnly && <AddDocuments ctx={ctx} project={project} />}
-      {relocating && (
-        <RelocateDialog ctx={ctx} project={project} source={relocating} onClose={() => setRelocating(null)} />
-      )}
-      {project.sources.map((s) => (
-        <div key={s.id} className="item">
-          <div className="item-icon">
-            <Icon name="folder" />
-          </div>
-          <div className="item-main">
-            <h2 className="item-heading">
-              {s.uploads
-                ? 'Files added to this project'
-                : s.provider === 'local'
-                  ? s.localPath
-                  : s.root
-                    ? s.root.path
-                    : 'Entire drive'}
-            </h2>
-            <div className="muted">
-              {s.uploads
-                ? 'Kept on this computer only. Added with + in a session.'
-                : `${CLOUD_LABEL[s.provider]}${s.provider === 'local' ? ' · nothing is uploaded' : ` · ${conn(s.connectionId)?.label ?? 'connection removed'}`}`}
-              {s.provider !== 'local' && (
-                <>
-                  {' '}
-                  ·{' '}
-                  <button className="link" onClick={() => void ctx.act(() => api.openSourceFolder(project.id, s.id))}>
-                    Open in {CLOUD_LABEL[s.provider]} <Icon name="external" size={12} />
-                  </button>
-                </>
-              )}
+      <div className="scroll tab-scroll stack">
+        {project.sources.length === 0 && (
+          <Empty icon="folder" title="Where are the documents?">
+            {readOnly
+              ? 'No folder has been added to this project yet.'
+              : 'Choose a folder on this computer or in cloud storage for this project to review.'}
+          </Empty>
+        )}
+        {project.sources.length === 0 && !readOnly && <AddDocuments ctx={ctx} project={project} />}
+        {relocating && (
+          <RelocateDialog ctx={ctx} project={project} source={relocating} onClose={() => setRelocating(null)} />
+        )}
+        {project.sources.map((s) => (
+          <div key={s.id} className="item">
+            <div className="item-icon">
+              <Icon name="folder" />
             </div>
-            <div className="muted small">
-              {s.uploads
-                ? 'Read only: the app never changes these files'
-                : 'Read only: the app never changes a file in this folder'}{' '}
-              · added {fmtDate(s.addedAt)}
-            </div>
-            {sourceConnected(ctx, s) && s.unreachable && (
-              <div className="banner small">Its documents cannot be opened on this computer. {s.unreachable}</div>
-            )}
-            {!sourceConnected(ctx, s) && (
-              <div className="banner small">
-                The {CLOUD_LABEL[s.provider]} account this folder is opened with is not connected on this computer, so
-                its documents cannot be opened.{' '}
-                {!readOnly && (
-                  <button className="link" onClick={() => setRelocating(s)}>
-                    Reconnect {CLOUD_LABEL[s.provider]} and find the folder…
-                  </button>
+            <div className="item-main">
+              <h2 className="item-heading">
+                {s.uploads
+                  ? 'Files added to this project'
+                  : s.provider === 'local'
+                    ? s.localPath
+                    : s.root
+                      ? s.root.path
+                      : 'Entire drive'}
+              </h2>
+              <div className="muted">
+                {s.uploads
+                  ? 'Kept on this computer only. Added with + in a session.'
+                  : `${CLOUD_LABEL[s.provider]}${s.provider === 'local' ? ' · nothing is uploaded' : ` · ${conn(s.connectionId)?.label ?? 'connection removed'}`}`}
+                {s.provider !== 'local' && (
+                  <>
+                    {' '}
+                    ·{' '}
+                    <button className="link" onClick={() => void ctx.act(() => api.openSourceFolder(project.id, s.id))}>
+                      Open in {CLOUD_LABEL[s.provider]} <Icon name="external" size={12} />
+                    </button>
+                  </>
                 )}
               </div>
-            )}
-          </div>
-          <div className="row-actions">
-            {!readOnly && s.provider !== 'local' && !s.uploads && (
-              <button onClick={() => setRelocating(s)} title="The folder was moved, or is now in another account">
-                Folder moved…
-              </button>
-            )}
-            {!readOnly && !s.uploads && (
-              <ConfirmButton
-                label="Remove folder…"
-                title="Remove this folder from the project?"
-                confirm="Remove folder"
-                onConfirm={() => ctx.act(() => api.removeSource(project.id, s.id))}
-              >
-                <p className="mono">{s.provider === 'local' ? s.localPath : s.root ? s.root.path : 'Entire drive'}</p>
-                <p>
-                  The assistant can no longer reach it. Documents already acquired stay in Evidence, and findings that
-                  cite them are kept.
-                </p>
-                <p>Nothing in the folder is changed. You can add it again later.</p>
-              </ConfirmButton>
-            )}
-          </div>
-          {(() => {
-            const made = (records ?? []).filter((r) => r.derivedFrom && !isTextVersion(r) && r.sourceId === s.id);
-            if (made.length === 0) return null;
-            return (
-              <div className="source-derived">
-                <h3>{count(made.length, 'file', 'files')} the app made from this folder</h3>
-                <p className="muted small">
-                  {s.provider === 'local' || s.uploads
-                    ? "Kept in the app's own storage on this computer. Nothing is added to the folder."
-                    : 'Saved in the folder named _CiteSeal inside this one, beside the originals.'}
-                </p>
-                <div className="table-scroll">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Document</th>
-                        <th>Made from</th>
-                        <th>SHA-256</th>
-                        <th>Made</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {made.map((r) => (
-                        <tr key={r.id}>
-                          <td className="derived">
-                            <div className="derived-link">
-                              <span aria-hidden="true">↳</span>
-                              <button className="doc-link" title="Open" onClick={() => openDocument(r.id)}>
-                                {r.name}
-                              </button>
-                            </div>
-                            <div className="muted small">
-                              {derivedKind(r)} · {fmtSize(r.size)}
-                            </div>
-                          </td>
-                          <td>
-                            {hasParent(r) ? (
-                              <button
-                                className="doc-link"
-                                title="Open the original"
-                                onClick={() => openDocument(r.derivedFrom!.evidenceId)}
-                              >
-                                {nameOf(r.derivedFrom!.evidenceId)}
-                              </button>
-                            ) : (
-                              <span className="muted small">{basedOnText(r, nameOf)}</span>
-                            )}
-                          </td>
-                          <td className="mono" title={r.sha256}>
-                            {shortHash(r.sha256)}
-                          </td>
-                          <td className="small nowrap">{fmtDate(r.acquiredAt)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+              <div className="muted small">
+                {s.uploads
+                  ? 'Read only: the app never changes these files'
+                  : 'Read only: the app never changes a file in this folder'}{' '}
+                · added {fmtDate(s.addedAt)}
               </div>
-            );
-          })()}
-        </div>
-      ))}
-      {adding && (
-        <Modal title="Add a folder" onClose={() => setAdding(false)} wide>
-          <AddDocuments ctx={ctx} project={project} onAdded={() => setAdding(false)} />
-        </Modal>
-      )}
+              {sourceConnected(ctx, s) && s.unreachable && (
+                <div className="banner small">Its documents cannot be opened on this computer. {s.unreachable}</div>
+              )}
+              {!sourceConnected(ctx, s) && (
+                <div className="banner small">
+                  The {CLOUD_LABEL[s.provider]} account this folder is opened with is not connected on this computer, so
+                  its documents cannot be opened.{' '}
+                  {!readOnly && (
+                    <button className="link" onClick={() => setRelocating(s)}>
+                      Reconnect {CLOUD_LABEL[s.provider]} and find the folder…
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+            <div className="row-actions">
+              {!readOnly && s.provider !== 'local' && !s.uploads && (
+                <button onClick={() => setRelocating(s)} title="The folder was moved, or is now in another account">
+                  Folder moved…
+                </button>
+              )}
+              {!readOnly && !s.uploads && (
+                <ConfirmButton
+                  label="Remove folder…"
+                  title="Remove this folder from the project?"
+                  confirm="Remove folder"
+                  onConfirm={() => ctx.act(() => api.removeSource(project.id, s.id))}
+                >
+                  <p className="mono">{s.provider === 'local' ? s.localPath : s.root ? s.root.path : 'Entire drive'}</p>
+                  <p>
+                    The assistant can no longer reach it. Documents already acquired stay in Evidence, and findings that
+                    cite them are kept.
+                  </p>
+                  <p>Nothing in the folder is changed. You can add it again later.</p>
+                </ConfirmButton>
+              )}
+            </div>
+            {(() => {
+              const made = (records ?? []).filter((r) => r.derivedFrom && !isTextVersion(r) && r.sourceId === s.id);
+              if (made.length === 0) return null;
+              return (
+                <div className="source-derived">
+                  <h3>{count(made.length, 'file', 'files')} the app made from this folder</h3>
+                  <p className="muted small">
+                    {s.provider === 'local' || s.uploads
+                      ? "Kept in the app's own storage on this computer. Nothing is added to the folder."
+                      : 'Saved in the folder named _CiteSeal inside this one, beside the originals.'}
+                  </p>
+                  <div className="table-scroll">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Document</th>
+                          <th>Made from</th>
+                          <th>SHA-256</th>
+                          <th>Made</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {made.map((r) => (
+                          <tr key={r.id}>
+                            <td className="derived">
+                              <div className="derived-link">
+                                <span aria-hidden="true">↳</span>
+                                <button className="doc-link" title="Open" onClick={() => openDocument(r.id)}>
+                                  {r.name}
+                                </button>
+                              </div>
+                              <div className="muted small">
+                                {derivedKind(r)} · {fmtSize(r.size)}
+                              </div>
+                            </td>
+                            <td>
+                              {hasParent(r) ? (
+                                <button
+                                  className="doc-link"
+                                  title="Open the original"
+                                  onClick={() => openDocument(r.derivedFrom!.evidenceId)}
+                                >
+                                  {nameOf(r.derivedFrom!.evidenceId)}
+                                </button>
+                              ) : (
+                                <span className="muted small">{basedOnText(r, nameOf)}</span>
+                              )}
+                            </td>
+                            <td className="mono" title={r.sha256}>
+                              {shortHash(r.sha256)}
+                            </td>
+                            <td className="small nowrap">{fmtDate(r.acquiredAt)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+        ))}
+        {adding && (
+          <Modal title="Add a folder" onClose={() => setAdding(false)} wide>
+            <AddDocuments ctx={ctx} project={project} onAdded={() => setAdding(false)} />
+          </Modal>
+        )}
+      </div>
     </div>
   );
 }
