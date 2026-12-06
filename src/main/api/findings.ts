@@ -10,11 +10,11 @@ import { annotationsFor } from '../annotations';
 import { checkTypedQuotes, originalOf } from '../quoteCheck';
 import { runTriage } from '../triage';
 import { changedFields, newId, now, sha256Hex, stampReview } from '../util';
-import { missingKey, modelOf } from '../../shared/providers';
-import { createModelProvider, modelKeyName } from '../models';
+import { modelOf } from '../../shared/providers';
+import { createModelProvider } from '../models';
 import { countRefusals } from '../models/refusal';
 import { CLAIM_CHECK_SYSTEM, claimCheckMessage, inContext, parseClaimCheck } from '../claimCheck';
-import { clientInfo, type ApiContext } from './context';
+import { clientAccess, memberAccess, clientInfo, requireModelKey, type ApiContext } from './context';
 import { releaseIfIdle } from './idle';
 
 /** Findings, cross-checks, highlights, the evidence list and the audit log. */
@@ -75,13 +75,7 @@ export function findingMethods(
       const job = `crosscheck:${projectId}`;
       entry.promise = (async () => {
         // The app reads and compares the files, for this person: the log says so, not that they opened each one.
-        const access = {
-          actor: member.id,
-          byApp: true,
-          via: 'cross_check',
-          user: { id: member.id, name: member.name },
-          client: (deps.clientInfo ?? clientInfo)(),
-        };
+        const access = clientAccess(deps, member, 'cross_check', { byApp: true });
         // Each step starts with what is being done, so the screen can tell the stages apart: "Downloading …" for a file
         // from cloud storage, "Reading …" for one in a folder on this computer, then "Checking …" as documents are compared.
         const step = (done: number, total: number, what: string) => {
@@ -231,21 +225,18 @@ export function findingMethods(
       const { member } = projectFor(finding.projectId, true);
       // The profile with the model chosen of it: any of its provider's models, not only the one it was set up with.
       const profile = ctx.models.modelFor(profileId, modelId);
-      if (!deps.modelProviderFor && missingKey({ ...profile, hasKey: secrets.has(modelKeyName(profile.id)) }))
-        throw new Error(`${profile.name} has no API key saved on this computer. Add it under Settings › AI models.`);
+      requireModelKey(profile, secrets, Boolean(deps.modelProviderFor), '');
       const provider = deps.modelProviderFor?.(profile) ?? createModelProvider(profile, secrets);
       const client = (deps.clientInfo ?? clientInfo)();
       const model = modelOf(profile);
       // Each document quoted is opened for this model, so what it was sent is on that document's record.
       const contexts: string[] = [];
       for (const c of finding.citations) {
-        const rec = evidence.open(c.evidenceId, finding.projectId, {
-          actor: member.id,
-          via: 'second-check',
-          user: { id: member.id, name: member.name },
-          client,
-          model,
-        });
+        const rec = evidence.open(
+          c.evidenceId,
+          finding.projectId,
+          memberAccess(member, 'second-check', { client, model: modelOf(profile) }),
+        );
         const text = await evidence.text(rec);
         contexts.push(inContext(text.pages[c.page - 1] ?? '', c.quote));
       }

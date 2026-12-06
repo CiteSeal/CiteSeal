@@ -8,7 +8,7 @@ import { textCopiesIn } from '../textCopies';
 import { authorize, endpointsFor, resolveVia, TokenManager } from '../oauth';
 import { forgetDocumentPasswords } from '../passwords';
 import { newId, now, sha256Hex } from '../util';
-import { clientInfo, type ApiContext, tokenKey } from './context';
+import { clientAccess, type ApiContext, tokenKey } from './context';
 import { releaseIfIdle } from './idle';
 
 /** Projects, cloud connections, their sources and files, search, and notes on files. */
@@ -373,12 +373,7 @@ export function projectMethods(
 
     async searchProject(projectId, query) {
       const { project, member } = projectFor(projectId, false);
-      const result = await search.search(project, query, {
-        actor: member.id,
-        via: 'search',
-        user: { id: member.id, name: member.name },
-        client: (deps.clientInfo ?? clientInfo)(),
-      });
+      const result = await search.search(project, query, clientAccess(deps, member, 'search'));
       releaseIfIdle(runs, evidence);
       return result;
     },

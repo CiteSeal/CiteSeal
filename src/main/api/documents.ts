@@ -28,7 +28,7 @@ import { chatSpan, chatTitle, recognizeChat } from '../../shared/whatsapp';
 import { MAILBOX_WINDOW, senderName, windowAt } from '../../shared/mailbox';
 import { csv, fileNameBase, newId, now } from '../util';
 import { xlsxBytes } from '../xlsx';
-import { clientInfo, type ApiContext } from './context';
+import { clientAccess, memberAccess, type ApiContext } from './context';
 import { releaseIfIdle } from './idle';
 import { saveExport } from './saveExport';
 
@@ -363,12 +363,7 @@ export function documentMethods(
 
     async readAgain(projectId, evidenceId) {
       const { member } = projectFor(projectId, true);
-      const record = evidence.open(evidenceId, projectId, {
-        actor: member.id,
-        via: 'read_again',
-        user: { id: member.id, name: member.name },
-        client: (deps.clientInfo ?? clientInfo)(),
-      });
+      const record = evidence.open(evidenceId, projectId, clientAccess(deps, member, 'read_again'));
       if (!evidence.canReadAgain(record))
         throw new Error('Only a PDF, a picture or a photograph, not a copy the app made, can be read again.');
       try {
@@ -436,12 +431,7 @@ export function documentMethods(
 
     async findDocumentParts(projectId, evidenceId) {
       const { member } = projectFor(projectId, false);
-      const record = evidence.open(evidenceId, projectId, {
-        actor: member.id,
-        via: 'find_parts',
-        user: { id: member.id, name: member.name },
-        client: (deps.clientInfo ?? clientInfo)(),
-      });
+      const record = evidence.open(evidenceId, projectId, clientAccess(deps, member, 'find_parts'));
       try {
         return await proposeParts(evidence, record);
       } finally {
@@ -451,12 +441,7 @@ export function documentMethods(
 
     async splitDocument(projectId, evidenceId, parts) {
       const { member } = projectFor(projectId, true);
-      const record = evidence.open(evidenceId, projectId, {
-        actor: member.id,
-        via: 'split',
-        user: { id: member.id, name: member.name },
-        client: (deps.clientInfo ?? clientInfo)(),
-      });
+      const record = evidence.open(evidenceId, projectId, clientAccess(deps, member, 'split'));
       try {
         return await evidence.addParts(
           record,
@@ -482,12 +467,7 @@ export function documentMethods(
         };
       }
       // Looking at a document is an access like any other, by a person this time.
-      const record = evidence.open(evidenceId, projectId, {
-        actor: member.id,
-        via: 'viewer',
-        user: { id: member.id, name: member.name },
-        client: (deps.clientInfo ?? clientInfo)(),
-      });
+      const record = evidence.open(evidenceId, projectId, clientAccess(deps, member, 'viewer'));
       await evidence.ensure(record);
       // Kept while the screen that asked for it opens it (it then says it has it open, see keepOpen).
       evidence.holdBriefly(record);
@@ -695,12 +675,7 @@ export function documentMethods(
       // Opening a document with its password is an access like any other. The password is checked against the
       // document before it is kept, and it is never written to the audit log: only that the document was opened.
       const { member } = projectFor(projectId, false);
-      const record = evidence.open(evidenceId, projectId, {
-        actor: member.id,
-        via: 'unlock',
-        user: { id: member.id, name: member.name },
-        client: (deps.clientInfo ?? clientInfo)(),
-      });
+      const record = evidence.open(evidenceId, projectId, clientAccess(deps, member, 'unlock'));
       if (!(await evidence.opensWith(record, password)))
         throw new Error('That password does not open this document. Check it and try again.');
       keepDocumentPassword(deps.secrets, projectId, password);
@@ -713,11 +688,7 @@ export function documentMethods(
     },
     async captureFrame(projectId, input) {
       const { member } = projectFor(projectId, true);
-      const video = evidence.open(input.evidenceId, projectId, {
-        actor: member.id,
-        via: 'viewer',
-        user: { id: member.id, name: member.name },
-      });
+      const video = evidence.open(input.evidenceId, projectId, memberAccess(member, 'viewer'));
       if (!(input.atSeconds >= 0) || !Number.isFinite(input.atSeconds))
         throw new Error('That is not a moment in the video.');
       const bytes = Buffer.from(input.jpeg, 'base64');
@@ -826,11 +797,7 @@ export function documentMethods(
 
     async freezeDocument(projectId, evidenceId) {
       const { member } = projectFor(projectId, true);
-      const record = evidence.open(evidenceId, projectId, {
-        actor: member.id,
-        via: 'freeze',
-        user: { id: member.id, name: member.name },
-      });
+      const record = evidence.open(evidenceId, projectId, memberAccess(member, 'freeze'));
       const frozen = await freeze(record, member.id);
       releaseIfIdle(runs, evidence);
       return frozen.id;
@@ -838,11 +805,7 @@ export function documentMethods(
 
     async openEmailAttachment(projectId, evidenceId, part) {
       const { member } = projectFor(projectId, false);
-      const record = evidence.open(evidenceId, projectId, {
-        actor: member.id,
-        via: 'attachment',
-        user: { id: member.id, name: member.name },
-      });
+      const record = evidence.open(evidenceId, projectId, memberAccess(member, 'attachment'));
       const attachment = await evidence.emailAttachment(record, part, member.id);
       releaseIfIdle(runs, evidence);
       return attachment.id;
@@ -850,11 +813,12 @@ export function documentMethods(
 
     async saveAnnotation(projectId, input) {
       const { project, member } = projectFor(projectId, true);
-      const saved = await saveAnnotation({ store, audit, evidence, scanLines }, project, input, {
-        actor: member.id,
-        via: 'annotate',
-        user: { id: member.id, name: member.name },
-      });
+      const saved = await saveAnnotation(
+        { store, audit, evidence, scanLines },
+        project,
+        input,
+        memberAccess(member, 'annotate'),
+      );
       releaseIfIdle(runs, evidence);
       return saved;
     },

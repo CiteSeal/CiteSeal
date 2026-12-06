@@ -37,7 +37,7 @@ import { lookAt } from '../agent/look';
 import { seesPictures } from '../../shared/vision';
 import { SyncOfflineError } from '../sync';
 import { newId, now } from '../util';
-import { clientInfo, tokenKey, type ApiContext } from './context';
+import { clientInfo, requireModelKey, tokenKey, type ApiContext } from './context';
 import { releaseIfIdle } from './idle';
 
 /** The longest name a session can be given. */
@@ -157,16 +157,8 @@ export function chatMethods(
     if (project.sources.length === 0) throw new Error('Add a folder under Sources before starting a session.');
     const opts = { thinking };
     const profile = shared?.profile ?? modelFor(chat.modelProfileId, chat.modelId);
-    if (
-      !shared &&
-      !deps.modelProviderFor &&
-      missingKey({ ...profile, hasKey: secrets.has(modelKeyName(profile.id)) })
-    ) {
-      // Said before anything is sent, instead of leaving the endpoint to refuse the request.
-      throw new Error(
-        `${profile.name} has no API key saved on this computer. Add it under Settings › AI models, then send again.`,
-      );
-    }
+    // Said before anything is sent, instead of leaving the endpoint to refuse the request.
+    if (!shared) requireModelKey(profile, secrets, Boolean(deps.modelProviderFor), ', then send again');
     const provider = shared?.provider ?? deps.modelProviderFor?.(profile) ?? createModelProvider(profile, secrets);
     // The project's backup reader on this computer reads what this model's provider refuses. Not for a shared
     // session's turn: its model is the session's own, and model profiles are per computer.

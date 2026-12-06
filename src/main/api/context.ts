@@ -25,7 +25,7 @@ import type { AuditLog } from '../audit';
 import { type Connector, createConnector } from '../connectors';
 import { FolderDrive } from '../connectors/demo';
 import { aroundDerived } from '../connectors/derived';
-import type { EvidenceStore } from '../evidence';
+import type { AccessInfo, EvidenceStore } from '../evidence';
 import { modelKeyName } from '../models';
 import { transcribeDocument, type TranscribeRun } from '../forensics/transcribe';
 import { frozenHtml } from '../forensics/freeze';
@@ -196,14 +196,40 @@ export function clientInfo(): { ip: string[]; host: string } {
 }
 
 /**
- * Stops a model call before it starts when the profile needs an API key and none is saved here. `ownClient` is true
- * when a test or the workspace supplies the client, which needs no key of its own.
+ * How a signed-in person opens a document or reads the project, for the audit log: them as the actor and the user,
+ * through `via`. `extra` adds what only some calls have (the model, the client, `byApp`).
  */
-export function requireModelKey(profile: ModelProfile, secrets: SecretStore, ownClient: boolean): void {
+export function memberAccess(
+  member: { id: string; name: string },
+  via: string,
+  extra: Partial<AccessInfo> = {},
+): AccessInfo {
+  return { actor: member.id, via, user: { id: member.id, name: member.name }, ...extra };
+}
+
+/** memberAccess with this computer recorded as the client, as most reads by a person are. */
+export function clientAccess(
+  deps: Pick<ApiDeps, 'clientInfo'>,
+  member: { id: string; name: string },
+  via: string,
+  extra: Partial<AccessInfo> = {},
+): AccessInfo {
+  return memberAccess(member, via, { client: (deps.clientInfo ?? clientInfo)(), ...extra });
+}
+
+/**
+ * Stops a model call before it starts when the profile needs an API key and none is saved here. `ownClient` is true
+ * when a test or the workspace supplies the client, which needs no key of its own. `then` is what the message tells
+ * the person to do after adding the key ("" for nothing).
+ */
+export function requireModelKey(
+  profile: ModelProfile,
+  secrets: SecretStore,
+  ownClient: boolean,
+  then = ', then try again',
+): void {
   if (!ownClient && missingKey({ ...profile, hasKey: secrets.has(modelKeyName(profile.id)) }))
-    throw new Error(
-      `${profile.name} has no API key saved on this computer. Add it under Settings › AI models, then try again.`,
-    );
+    throw new Error(`${profile.name} has no API key saved on this computer. Add it under Settings › AI models${then}.`);
 }
 
 export const tokenKey = (connectionId: string) => `cloud:${connectionId}:tokens`;

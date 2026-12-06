@@ -14,7 +14,7 @@ import { chatHtml, modelsUsed, policyUrls, reportHtml, type ReportInput } from '
 import { chronologyCsv, chronologyDocx, chronologyHtml } from '../chronologyReport';
 import { tableProgress } from '../../shared/reviewTable';
 import { fileNameBase, now, saveChosenFile } from '../util';
-import { clientInfo, type ApiContext } from './context';
+import { clientAccess, type ApiContext } from './context';
 import { releaseIfIdle } from './idle';
 import { saveExport } from './saveExport';
 
@@ -138,12 +138,7 @@ export function exportMethods(
       const freeze = deps.freeze;
       if (!freeze) throw new Error('A PDF cannot be made in this session.');
       // The original goes first when it is a PDF. Reading it for the export is an access like any other.
-      const record = evidence.open(found.id, projectId, {
-        actor: member.id,
-        via: 'export',
-        user: { id: member.id, name: member.name },
-        client: (deps.clientInfo ?? clientInfo)(),
-      });
+      const record = evidence.open(found.id, projectId, clientAccess(deps, member, 'export'));
       await evidence.ensure(record);
       // A file too large for memory (an Outlook data file) is never a PDF, and is not read whole to find that out.
       const original = record.size > evidence.limits.inMemory ? null : evidence.readVerified(record);
@@ -469,12 +464,7 @@ export function exportMethods(
         throw new Error('Only a copy the app made can be saved from here. Open the original where it is stored.');
       const file = await deps.chooseSavePath(found.name);
       if (!file) return null;
-      const record = evidence.open(found.id, projectId, {
-        actor: member.id,
-        via: 'export',
-        user: { id: member.id, name: member.name },
-        client: (deps.clientInfo ?? clientInfo)(),
-      });
+      const record = evidence.open(found.id, projectId, clientAccess(deps, member, 'export'));
       await evidence.ensure(record);
       const bytes = evidence.readVerified(record);
       saveExport(ctx, file, bytes, { actor: member.id, projectId, action: 'evidence.save_copy' }, (saved) => ({
@@ -490,12 +480,7 @@ export function exportMethods(
       const found = evidence.get(evidenceId, projectId);
       const file = await deps.chooseSavePath(found.name.replace(/\.pdf$/i, '') + '-searchable.pdf');
       if (!file) return null;
-      const record = evidence.open(found.id, projectId, {
-        actor: member.id,
-        via: 'export',
-        user: { id: member.id, name: member.name },
-        client: (deps.clientInfo ?? clientInfo)(),
-      });
+      const record = evidence.open(found.id, projectId, clientAccess(deps, member, 'export'));
       try {
         const copy = await evidence.searchableCopy(record);
         if (!copy)

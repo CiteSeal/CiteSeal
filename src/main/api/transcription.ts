@@ -7,7 +7,7 @@ import { NO_PICTURES } from '../../shared/vision';
 import { formatFromOcr } from '../forensics/format';
 import { submitBatch } from '../forensics/pagejob';
 import { now } from '../util';
-import { clientInfo, requireModelKey, type ApiContext } from './context';
+import { clientAccess, memberAccess, clientInfo, requireModelKey, type ApiContext } from './context';
 import { releaseIfIdle } from './idle';
 
 /** Transcripts: by a model page by page, as a batch, and of speech in recordings. */
@@ -50,13 +50,11 @@ export function transcriptionMethods(
       requireModelKey(profile, secrets, Boolean(deps.modelProviderFor));
       const provider = deps.modelProviderFor?.(profile) ?? createModelProvider(profile, secrets);
       const client = (deps.clientInfo ?? clientInfo)();
-      const record = evidence.open(evidenceId, projectId, {
-        actor: member.id,
-        via: 'transcribe',
-        user: { id: member.id, name: member.name },
-        client,
-        model: modelOf(profile),
-      });
+      const record = evidence.open(
+        evidenceId,
+        projectId,
+        memberAccess(member, 'transcribe', { client, model: modelOf(profile) }),
+      );
       let ended: ((stage: 'done' | 'failed') => void) | undefined;
       try {
         const runWith =
@@ -121,13 +119,11 @@ export function transcriptionMethods(
         throw new Error('A batch for this document is already waiting for its answers.');
       }
       const client = (deps.clientInfo ?? clientInfo)();
-      const record = evidence.open(evidenceId, projectId, {
-        actor: member.id,
-        via: 'transcribe',
-        user: { id: member.id, name: member.name },
-        client,
-        model: modelOf(profile),
-      });
+      const record = evidence.open(
+        evidenceId,
+        projectId,
+        memberAccess(member, 'transcribe', { client, model: modelOf(profile) }),
+      );
       const runInfo = {
         profile,
         client: { clientIp: client.ip, clientHost: client.host, clientPublicIp: await publicIpFor(profile, project) },
@@ -227,12 +223,7 @@ export function transcriptionMethods(
       const controller = new AbortController();
       speechRuns.set(evidenceId, controller);
       try {
-        const record = evidence.open(evidenceId, projectId, {
-          actor: member.id,
-          via: 'speech',
-          user: { id: member.id, name: member.name },
-          client: (deps.clientInfo ?? clientInfo)(),
-        });
+        const record = evidence.open(evidenceId, projectId, clientAccess(deps, member, 'speech'));
         return (
           await speech(record, member.id, language, controller.signal, {
             job: `speech:${evidenceId}`,

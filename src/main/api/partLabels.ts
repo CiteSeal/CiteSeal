@@ -3,7 +3,7 @@ import { modelOf } from '../../shared/providers';
 import { NO_PICTURES } from '../../shared/vision';
 import { readPageLabels } from '../forensics/pageLabels';
 import { createModelProvider, describeModelError } from '../models';
-import { clientInfo, requireModelKey, type ApiContext } from './context';
+import { memberAccess, clientInfo, requireModelKey, type ApiContext } from './context';
 import { releaseIfIdle } from './idle';
 
 /**
@@ -33,13 +33,11 @@ export function partLabelMethods(
       const provider = deps.modelProviderFor?.(profile) ?? createModelProvider(profile, secrets);
       const client = (deps.clientInfo ?? clientInfo)();
       try {
-        const record = evidence.open(evidenceId, projectId, {
-          actor: member.id,
-          via: 'read_labels',
-          user: { id: member.id, name: member.name },
-          client,
-          model: modelOf(profile),
-        });
+        const record = evidence.open(
+          evidenceId,
+          projectId,
+          memberAccess(member, 'read_labels', { client, model: modelOf(profile) }),
+        );
         const wanted = [...new Set(pages)].sort((a, b) => a - b);
         const job = `read-labels:${evidenceId}`;
         const labels = await readPageLabels(
