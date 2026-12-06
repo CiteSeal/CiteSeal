@@ -9,7 +9,7 @@ import { textCopiesIn, textCopyLink } from '../../textCopies';
 import { sheetCells } from '../../spreadsheet';
 import { columnName } from '../../util';
 import { type Cell, dateSerial, type Sheet, xlsxBytes } from '../../xlsx';
-import { pageOf, whoOf } from './define';
+import { pageOf, rejectUnverified, whoOf } from './define';
 import { type AgentTool, defineTool, type ToolKit } from './define';
 
 type Cited = { rec: EvidenceRecord; text: ExtractedText };
@@ -42,6 +42,23 @@ const mentionGrounds = (mentions: FileMention[]): string =>
 // Labels and links on files, and the copies and documents the assistant may add. Nothing here changes a file that is already there.
 export function fileTools(kit: ToolKit): AgentTool[] {
   const { ctx, project, store, evidence, audit, agentActor, open, fileIn } = kit;
+
+  /** Refuses a save whose citations did not check out: logged, with the first forty problems for the model to fix. */
+  const rejectWritten = (
+    detail: { problems: string[] } & Record<string, unknown>,
+    lead: string,
+    drop: string,
+  ): never => {
+    const shown = detail.problems.slice(0, 40);
+    return rejectUnverified(
+      kit,
+      'document.rejected_unverified',
+      detail,
+      `Nothing was saved: ${lead}.\n` +
+        `${shown.join('\n')}${detail.problems.length > shown.length ? `\n…and ${detail.problems.length - shown.length} more.` : ''}\n` +
+        `Re-read each page and quote it exactly, or drop the ${drop}.`,
+    );
+  };
 
   /**
    * The citations written in something the assistant is saving, each checked as a finding's quotation is: the page
@@ -278,17 +295,10 @@ export function fileTools(kit: ToolKit): AgentTool[] {
           problems,
         );
         if (problems.length > 0) {
-          audit.append({
-            actor: agentActor,
-            projectId: project.id,
-            action: 'document.rejected_unverified',
-            detail: { chatId: ctx.chatId, title, citations: citations.length, problems },
-          });
-          const shown = problems.slice(0, 40);
-          throw new Error(
-            `Nothing was saved: ${problems.length === 1 ? 'one citation' : `${problems.length} citations`} could not be checked.\n` +
-              `${shown.join('\n')}${problems.length > shown.length ? `\n…and ${problems.length - shown.length} more.` : ''}\n` +
-              'Re-read each page and quote it exactly, or drop the quotation, then save the whole document again.',
+          rejectWritten(
+            { title, citations: citations.length, problems },
+            `${problems.length === 1 ? 'one citation' : `${problems.length} citations`} could not be checked`,
+            'quotation, then save the whole document again',
           );
         }
         const cited = new Map<string, Cited>();
@@ -391,17 +401,10 @@ export function fileTools(kit: ToolKit): AgentTool[] {
         }
         const read = await checkWritten(found, 'save_spreadsheet', problems);
         if (problems.length > 0) {
-          audit.append({
-            actor: agentActor,
-            projectId: project.id,
-            action: 'document.rejected_unverified',
-            detail: { chatId: ctx.chatId, title, citations: found.length, problems },
-          });
-          const shown = problems.slice(0, 40);
-          throw new Error(
-            `Nothing was saved: ${problems.length === 1 ? 'one problem' : `${problems.length} problems`}.\n` +
-              `${shown.join('\n')}${problems.length > shown.length ? `\n…and ${problems.length - shown.length} more.` : ''}\n` +
-              'Re-read each page and quote it exactly, or drop the quotation, then save the whole spreadsheet again.',
+          rejectWritten(
+            { title, citations: found.length, problems },
+            `${problems.length === 1 ? 'one problem' : `${problems.length} problems`}`,
+            'quotation, then save the whole spreadsheet again',
           );
         }
         const cited = new Map<string, Cited>();

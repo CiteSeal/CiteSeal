@@ -2,24 +2,24 @@ import { z } from 'zod';
 import { withdrawnByAssistant } from '../../../shared/assistantChanges';
 import { compareFacts, factDateBounds, FACT_DATE_HINT, normalFactDate } from '../../../shared/chronology';
 import { clip } from '../../../shared/text';
-import type { Citation, Fact } from '../../../shared/types';
+import type { Fact } from '../../../shared/types';
 import { factDetail, factFields, sameFact } from '../../facts';
 import { personDetail } from '../../people';
 import { DATE_BUCKET, dateDensity } from '../../forensics/analysis';
 import { checkCitations } from '../../quoteCheck';
 import { changedFields, newId, now } from '../../util';
-import { type AgentTool, citationsSchema, defineTool, pageOf, type ToolKit, whoOf } from './define';
+import {
+  type AgentTool,
+  citationsSchema,
+  citeKey,
+  cited,
+  defineTool,
+  pageOf,
+  rejectUnverified,
+  type ToolKit,
+  whoOf,
+} from './define';
 import { reasonSchema, refuseUnlessOwnProposal } from './ownProposals';
-
-/** A citation as the audit log keeps it when a fact's quotations change: enough to see which passage it was. */
-const cited = (c: Citation) => ({
-  evidenceId: c.evidenceId,
-  page: c.page,
-  sha256: c.sha256,
-  quote: clip(c.quote, 300),
-});
-const citeKey = (c: Pick<Citation, 'evidenceId' | 'page' | 'quote'>) =>
-  `${c.evidenceId}\u0000${c.page}\u0000${c.quote.replace(/\s+/g, ' ').trim()}`;
 
 // The project's chronology: dated events, each backed by a quotation checked like a finding's.
 export function chronologyTools(kit: ToolKit): AgentTool[] {
@@ -81,13 +81,10 @@ export function chronologyTools(kit: ToolKit): AgentTool[] {
           input.citations,
         );
         if (problems.length > 0) {
-          audit.append({
-            actor: agentActor,
-            projectId: project.id,
-            action: 'fact.rejected_unverified',
-            detail: { chatId: ctx.chatId, date: fields.date, statement: clip(fields.statement, 300), problems },
-          });
-          throw new Error(
+          rejectUnverified(
+            kit,
+            'fact.rejected_unverified',
+            { date: fields.date, statement: clip(fields.statement, 300), problems },
             `Not added to the chronology because citations could not be verified:\n${problems.join('\n')}\n` +
               'Re-read the page and quote it exactly, or leave the event out.',
           );
@@ -169,19 +166,10 @@ export function chronologyTools(kit: ToolKit): AgentTool[] {
             citations,
           );
           if (problems.length > 0) {
-            audit.append({
-              actor: agentActor,
-              projectId: project.id,
-              action: 'fact.rejected_unverified',
-              detail: {
-                chatId: ctx.chatId,
-                factId: fact.id,
-                amending: true,
-                statement: clip(next.statement, 300),
-                problems,
-              },
-            });
-            throw new Error(
+            rejectUnverified(
+              kit,
+              'fact.rejected_unverified',
+              { factId: fact.id, amending: true, statement: clip(next.statement, 300), problems },
               `Not amended because citations could not be verified:\n${problems.join('\n')}\n` +
                 'Re-read the page and quote it exactly. The event is unchanged.',
             );

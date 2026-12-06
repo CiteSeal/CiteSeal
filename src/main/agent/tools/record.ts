@@ -12,7 +12,7 @@ import { annotationsFor, saveAnnotation } from '../../annotations';
 import { checkOnOriginal } from '../../quoteCheck';
 import { MAX_REPLY, repliesTo, replyToThread } from '../../threads';
 import { newId, now } from '../../util';
-import { citationsSchema, pageOf, whoOf } from './define';
+import { citationsSchema, pageOf, rejectUnverified, whoOf } from './define';
 import { type AgentTool, defineTool, type ToolKit } from './define';
 
 // What the assistant leaves for the reviewers: findings, highlights, and questions put to them.
@@ -52,13 +52,10 @@ export function recordTools(kit: ToolKit): AgentTool[] {
           }
         }
         if (problems.length > 0) {
-          audit.append({
-            actor: agentActor,
-            projectId: project.id,
-            action: 'finding.rejected_unverified',
-            detail: { chatId: ctx.chatId, title, problems },
-          });
-          throw new Error(
+          rejectUnverified(
+            kit,
+            'finding.rejected_unverified',
+            { title, problems },
             `Finding not recorded because citations could not be verified:\n${problems.join('\n')}\n` +
               'Re-read the page and quote it exactly, or drop the claim.',
           );

@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import type { EvidenceRecord, Finding, ImageRef, Project, Source } from '../../../shared/types';
+import { clip } from '../../../shared/text';
+import type { Citation, EvidenceRecord, Finding, ImageRef, Project, Source } from '../../../shared/types';
 import type { AuditLog } from '../../audit';
 import type { Connector } from '../../connectors/types';
 import type { AccessInfo, EvidenceStore } from '../../evidence';
@@ -203,3 +204,35 @@ export function describeEntry(e: CloudEntry) {
     ...(e.modifiedAt ? { modified: e.modifiedAt } : {}),
   };
 }
+
+/**
+ * Logs that a write was refused because its citations did not check out, then stops the tool with `message` for the
+ * model to act on. Every tool that takes citations ends a failed check this way: the same audit entry, with the chat
+ * it happened in, and the same refusal.
+ */
+export function rejectUnverified(
+  kit: Pick<ToolKit, 'audit' | 'agentActor' | 'project' | 'ctx'>,
+  action: string,
+  detail: Record<string, unknown>,
+  message: string,
+): never {
+  kit.audit.append({
+    actor: kit.agentActor,
+    projectId: kit.project.id,
+    action,
+    detail: { chatId: kit.ctx.chatId, ...detail },
+  });
+  throw new Error(message);
+}
+
+/** A citation as the audit log keeps it when a record's quotations change: enough to see which passage it was. */
+export const cited = (c: Citation) => ({
+  evidenceId: c.evidenceId,
+  page: c.page,
+  sha256: c.sha256,
+  quote: clip(c.quote, 300),
+});
+
+/** A citation's identity for telling whether a quotation was already there: the document, the page and the words. */
+export const citeKey = (c: Pick<Citation, 'evidenceId' | 'page' | 'quote'>) =>
+  `${c.evidenceId}\u0000${c.page}\u0000${c.quote.replace(/\s+/g, ' ').trim()}`;

@@ -27,7 +27,7 @@ import { isArchiveEntry, standsAlone } from '../../../shared/parts';
 import { walkFolder } from '../../connectors/walk';
 import { OutOfScopeError } from '../../evidence';
 import { now, newId } from '../../util';
-import { type AgentTool, defineTool, LIST_PAGE, type ToolKit, whoOf } from './define';
+import { type AgentTool, defineTool, LIST_PAGE, rejectUnverified, type ToolKit, whoOf } from './define';
 
 /** How each form of answer is written, for the model. */
 const HOW: Record<ReviewCell['kind'], string> = {
@@ -292,12 +292,10 @@ export function reviewTableTools(kit: ToolKit): AgentTool[] {
           input.citations.map((c) => ({ ...c, evidence_id: input.evidence_id })),
         );
         if (problems.length > 0) {
-          audit.append({
-            actor: agentActor,
-            projectId: project.id,
-            action: 'cell.rejected_unverified',
-            detail: {
-              chatId: ctx.chatId,
+          rejectUnverified(
+            kit,
+            'cell.rejected_unverified',
+            {
               tableId: table.id,
               columnId: column.id,
               rowKey: row.key,
@@ -305,8 +303,6 @@ export function reviewTableTools(kit: ToolKit): AgentTool[] {
               answer: clip(answer, 300),
               problems,
             },
-          });
-          throw new Error(
             `Not answered because citations could not be verified:\n${problems.join('\n')}\n` +
               "Re-read the page of the row's document and quote it exactly.",
           );

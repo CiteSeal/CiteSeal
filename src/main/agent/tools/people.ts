@@ -5,17 +5,18 @@ import type { Citation, Person } from '../../../shared/types';
 import { nameClash, namesNotQuoted, personDetail, personFields } from '../../people';
 import { checkCitations } from '../../quoteCheck';
 import { changedFields, newId, now } from '../../util';
-import { type AgentTool, citationsSchema, defineTool, pageOf, type ToolKit, whoOf } from './define';
+import {
+  type AgentTool,
+  citationsSchema,
+  citeKey,
+  cited,
+  defineTool,
+  pageOf,
+  rejectUnverified,
+  type ToolKit,
+  whoOf,
+} from './define';
 import { reasonSchema, refuseUnlessOwnProposal } from './ownProposals';
-
-const citeKey = (c: Pick<Citation, 'evidenceId' | 'page' | 'quote'>) =>
-  `${c.evidenceId}\u0000${c.page}\u0000${c.quote.replace(/\s+/g, ' ').trim()}`;
-const cited = (c: Citation) => ({
-  evidenceId: c.evidenceId,
-  page: c.page,
-  sha256: c.sha256,
-  quote: clip(c.quote, 300),
-});
 
 // Who's who: the people and organizations in the documents, each backed by quotations that name them.
 export function peopleTools(kit: ToolKit): AgentTool[] {
@@ -47,13 +48,10 @@ export function peopleTools(kit: ToolKit): AgentTool[] {
       for (const n of missing) problems.push(`"${n}" does not appear in any of the quotations.`);
     }
     if (problems.length > 0) {
-      audit.append({
-        actor: agentActor,
-        projectId: project.id,
-        action: 'person.rejected_unverified',
-        detail: { chatId: ctx.chatId, ...refused, problems },
-      });
-      throw new Error(
+      rejectUnverified(
+        kit,
+        'person.rejected_unverified',
+        { ...refused, problems },
         `Not added to who's who:\n${problems.join('\n')}\n` +
           'Quote the passage word for word, with each name exactly as it is written there, or leave the name out.',
       );
@@ -231,13 +229,10 @@ export function peopleTools(kit: ToolKit): AgentTool[] {
           ))
             problems.push(`"${n}" does not appear in any of the quotations.`);
         if (problems.length > 0) {
-          audit.append({
-            actor: agentActor,
-            projectId: project.id,
-            action: 'person.rejected_unverified',
-            detail: { chatId: ctx.chatId, personId: person.id, name: next.name, amending: true, problems },
-          });
-          throw new Error(
+          rejectUnverified(
+            kit,
+            'person.rejected_unverified',
+            { personId: person.id, name: next.name, amending: true, problems },
             `Not amended:\n${problems.join('\n')}\n` +
               'Quote the passage word for word, with each name exactly as it is written there. The entry is unchanged.',
           );
